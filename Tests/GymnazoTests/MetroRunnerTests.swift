@@ -372,7 +372,7 @@ struct MetroRunnerTests {
     func registryAndParallelValueVectorsSupportMetroRun() async throws {
         var env = try await Gymnazo.make("MetroRunner-v0")
         #expect(env.spec?.id == "MetroRunner-v0")
-        #expect(env.spec?.metadata.renderModes == [.human, .ansi])
+        #expect(env.spec?.metadata.renderModes == [.human, .ansi, .rgbArray])
         let reset = try env.reset(seed: 7)
         #expect(env.observationSpace.shape == [2089])
         #expect(env.observationSpace.contains(reset.obs))

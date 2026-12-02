@@ -191,14 +191,14 @@ struct P1WrapperTests {
     }
 
     @Test
-    func registryUsesUnversionedIDsAndTypedMetadata() async throws {
+    func registryHasVersionedAliasesAndTypedMetadata() async throws {
         let compatibility = await Gymnazo.registry()
         let typed = await Gymnazo.valueRegistry()
         #expect(compatibility["CartPole"]?.metadata.renderFPS == 50)
         #expect(typed["FrozenLake"]?.metadata.renderModes.contains(.ansi) == true)
-        #expect(compatibility["CartPole-v1"] == nil)
-        #expect(typed["CartPole-v1"] == nil)
+        #expect(compatibility["CartPole-v1"]?.maxEpisodeSteps == 500)
+        #expect(typed["CartPole-v0"]?.maxEpisodeSteps == 200)
         #expect(typed["FrozenLake8x8"]?.maxEpisodeSteps == 200)
-        #expect(EnvMetadata.bundled(id: "CartPole-v1") == EnvMetadata())
+        #expect(EnvMetadata.bundled(id: "CartPole-v1") == EnvMetadata.bundled(id: "CartPole"))
     }
 }
