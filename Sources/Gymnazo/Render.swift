@@ -21,6 +21,25 @@ public enum RenderOutput {
     case collection([RenderOutput])
 }
 
+#if canImport(CoreGraphics)
+    extension RenderOutput {
+        /// The image of an `rgb_array` or `state_pixels` frame, or `nil` for other outputs.
+        public var image: CGImage? {
+            switch self {
+            case .rgbArray(let image), .statePixels(let image):
+                return image
+            default:
+                return nil
+            }
+        }
+
+        /// Wraps an optional `rgb_array` image.
+        static func frame(_ image: CGImage?) -> RenderOutput? {
+            image.map { .rgbArray($0) }
+        }
+    }
+#endif
+
 /// Rendering capabilities and timing metadata for an environment.
 public struct EnvMetadata: Sendable, Codable, Equatable {
     public let renderModes: [RenderMode]
@@ -39,7 +58,7 @@ public struct EnvMetadata: Sendable, Codable, Equatable {
     static func bundled(id: String) -> EnvMetadata {
         switch id {
         case "MetroRunner-v0":
-            return EnvMetadata(renderModes: [.human, .ansi], renderFPS: 15)
+            return EnvMetadata(renderModes: [.human, .ansi, .rgbArray], renderFPS: 15)
         case "FrozenLake", "FrozenLake8x8", "Taxi", "CliffWalking":
             return EnvMetadata(renderModes: [.human, .ansi, .rgbArray], renderFPS: 4)
         case "Blackjack":
@@ -64,6 +83,13 @@ public struct EnvMetadata: Sendable, Codable, Equatable {
                 renderFPS: 50
             )
         default:
+            // Versioned ids (`CartPole-v1`) share their base environment's metadata.
+            if let dash = id.lastIndex(of: "-"),
+                id[id.index(after: dash)...].first == "v",
+                Int(id[id.index(dash, offsetBy: 2)...]) != nil
+            {
+                return bundled(id: String(id[..<dash]))
+            }
             return EnvMetadata()
         }
     }

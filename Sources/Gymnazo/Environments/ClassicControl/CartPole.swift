@@ -98,10 +98,20 @@ public struct CartPole: Env {
     public var spec: EnvSpec? = nil
     public var renderMode: RenderMode? = nil
 
+    /// Uses Sutton and Barto's reward: `0` per step and `-1` on termination.
+    public let suttonBartoReward: Bool
+
     private var randomGenerator: SeededGenerator?
 
-    public init(renderMode: RenderMode? = nil) {
+    /// Creates a CartPole environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode.
+    ///   - suttonBartoReward: When `true`, rewards are `0` per step and `-1` on (and after)
+    ///     termination, as in Gymnasium's `sutton_barto_reward`. Default `false` gives `+1` per step.
+    public init(renderMode: RenderMode? = nil, suttonBartoReward: Bool = false) {
         self.renderMode = renderMode
+        self.suttonBartoReward = suttonBartoReward
 
         self.total_mass = masscart + masspole
         self.polemass_length = masspole * length
@@ -188,10 +198,10 @@ public struct CartPole: Env {
 
         var reward: Double = 0.0
         if !terminated {
-            reward = 1.0
+            reward = suttonBartoReward ? 0.0 : 1.0
         } else if steps_beyond_terminated == nil {
             steps_beyond_terminated = 0
-            reward = 1.0
+            reward = suttonBartoReward ? -1.0 : 1.0
         } else {
             if steps_beyond_terminated == 0 {
                 print(
@@ -199,7 +209,7 @@ public struct CartPole: Env {
                 )
             }
             steps_beyond_terminated! += 1
-            reward = 0.0
+            reward = suttonBartoReward ? -1.0 : 0.0
         }
 
         return Step(
@@ -251,7 +261,7 @@ public struct CartPole: Env {
                 return nil
             #endif
         case .rgbArray:
-            return nil
+            return .frame(ClassicControlImageRenderer.image(cartPole: currentSnapshot, poleLength: length))
         case .ansi, .statePixels:
             return nil
         }

@@ -14,6 +14,9 @@ public struct CartPoleValueEnvironment: ValueEnvironment {
     public let valueObservationSpace: BoxValueSpace
     public let valueActionSpace: DiscreteValueSpace
 
+    /// Uses Sutton and Barto's reward: `0` per step and `-1` on termination.
+    public let suttonBartoReward: Bool
+
     public private(set) var state: [Float]?
 
     private let totalMass: Float
@@ -23,7 +26,11 @@ public struct CartPoleValueEnvironment: ValueEnvironment {
     private var isClosed = false
 
     /// Creates a CartPole environment with the standard dynamics.
-    public init() throws {
+    ///
+    /// - Parameter suttonBartoReward: When `true`, rewards are `0` per step and `-1` on
+    ///   termination. Default `false` gives `+1` per step.
+    public init(suttonBartoReward: Bool = false) throws {
+        self.suttonBartoReward = suttonBartoReward
         self.totalMass = cartMass + poleMass
         self.poleMassLength = poleMass * poleHalfLength
         self.valueActionSpace = try DiscreteValueSpace(n: 2)
@@ -123,7 +130,7 @@ public struct CartPoleValueEnvironment: ValueEnvironment {
 
         return ValueStep(
             observation: try observation(),
-            reward: 1,
+            reward: suttonBartoReward ? (terminated ? -1 : 0) : 1,
             terminated: terminated,
             truncated: false
         )

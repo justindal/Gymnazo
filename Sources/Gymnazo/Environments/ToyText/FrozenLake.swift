@@ -10,9 +10,6 @@ import MLX
         import UIKit
     #endif
 #endif
-#if canImport(PlaygroundSupport)
-    import PlaygroundSupport
-#endif
 
 /// Frozen lake involves crossing a frozen lake from start to goal without falling into any holes
 /// by walking over the frozen lake.
@@ -102,6 +99,25 @@ import MLX
 /// ## Version History
 ///
 /// - v1: Initial Swift port
+/// Rewards for reaching each kind of FrozenLake tile, matching Gymnasium's `reward_schedule`.
+public struct FrozenLakeRewardSchedule: Sendable, Equatable, Codable {
+    /// Reward for reaching the goal (`G`).
+    public var goal: Double
+    /// Reward for falling into a hole (`H`).
+    public var hole: Double
+    /// Reward for landing on frozen ice or the start tile (`F`, `S`).
+    public var frozen: Double
+
+    public init(goal: Double = 1, hole: Double = 0, frozen: Double = 0) {
+        self.goal = goal
+        self.hole = hole
+        self.frozen = frozen
+    }
+
+    /// Gymnasium's default `(1, 0, 0)`.
+    public static let standard = FrozenLakeRewardSchedule()
+}
+
 public final class FrozenLake: Env {
     private enum Direction: Int, CaseIterable {
         case left = 0
@@ -259,10 +275,11 @@ public final class FrozenLake: Env {
         desc: [String]? = nil,
         map_name: String = "4x4",
         isSlippery: Bool = true,
-        successRate: Float = (1.0 / 3.0)
+        successRate: Float = (1.0 / 3.0),
+        rewardSchedule: FrozenLakeRewardSchedule = .standard
     ) throws {
         self.renderMode = renderMode
-        let reward_schedule: (Double, Double, Double) = (1.0, 0.0, 0.0)
+        let reward_schedule = (rewardSchedule.goal, rewardSchedule.hole, rewardSchedule.frozen)
 
         var mapDesc: [String]
         if let desc {
@@ -492,7 +509,11 @@ public final class FrozenLake: Env {
                 return nil
             #endif
         case .rgbArray:
-            return nil
+            #if canImport(SwiftUI)
+                return .frame(renderRGBArray())
+            #else
+                return nil
+            #endif
         case .statePixels:
             print("[Gymnazo] Unsupported renderMode \(mode.rawValue).")
             return nil
@@ -516,55 +537,14 @@ public final class FrozenLake: Env {
         return rows.joined(separator: "\n")
     }
 
-    @MainActor
-    private static func _renderGUI(snapshot: FrozenLakeRenderSnapshot, mode: RenderMode) -> CGImage?
-    {
-        #if canImport(SwiftUI)
-            let view = FrozenLakeCanvasView(snapshot: snapshot)
-
-            switch mode {
-            case .human:
-                #if canImport(PlaygroundSupport)
-                    PlaygroundPage.current.setLiveView(view)
-                #else
-                    print(
-                        "[Gymnazo] SwiftUI Canvas available via FrozenLakeCanvasView; integrate it into your app UI."
-                    )
-                #endif
-                return nil
-            case .rgbArray:
-                if #available(macOS 13.0, iOS 16.0, *) {
-                    let renderer = ImageRenderer(content: view)
-                    #if os(macOS)
-                        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2.0
-                    #else
-                        renderer.scale = UIScreen.main.scale
-                    #endif
-                    return renderer.cgImage
-                } else {
-                    print("[Gymnazo] rgb_array rendering requires macOS 13/iOS 16.")
-                    return nil
-                }
-            case .ansi:
-                return nil
-            case .statePixels:
-                return nil
-            }
-        #else
-            print("[Gymnazo] SwiftUI is not available; falling back to ANSI render.")
-            return nil
-        #endif
-    }
-
     #if canImport(SwiftUI)
         /// last rendered rgb frame when using the "rgb_array" render mode.
         public var latestRGBFrame: CGImage? {
             lastRGBFrame
         }
 
-        @MainActor
         public func renderRGBArray() -> CGImage? {
-            let image = Self._renderGUI(snapshot: currentSnapshot, mode: .rgbArray)
+            let image = ToyTextImageRenderer.image(frozenLake: currentSnapshot)
             lastRGBFrame = image
             return image
         }
@@ -608,108 +588,21 @@ public final class FrozenLake: Env {
     /// SwiftUI Canvas view that renders a snapshot of FrozenLake.
     public struct FrozenLakeCanvasView: View {
         let snapshot: FrozenLakeRenderSnapshot
-        /// Creates a canvas view for a given snapshot.
+
         public init(snapshot: FrozenLakeRenderSnapshot) {
             self.snapshot = snapshot
         }
 
         public var body: some View {
-            GeometryReader { proxy in
-                Canvas { context, size in
-                    drawBackground(context: &context, size: size)
-                    drawGrid(context: &context, size: size)
-                    drawPlayer(context: &context, size: size)
+            Canvas { context, size in
+                context.withCGContext { cgContext in
+                    ToyTextImageRenderer.draw(
+                        frozenLake: snapshot,
+                        on: FrameCanvas(context: cgContext, size: size, origin: .topLeft)
+                    )
                 }
             }
             .aspectRatio(CGFloat(snapshot.cols) / CGFloat(snapshot.rows), contentMode: .fit)
-        }
-
-        private func cellSize(for size: CGSize) -> CGSize {
-            CGSize(
-                width: size.width / CGFloat(snapshot.cols),
-                height: size.height / CGFloat(snapshot.rows))
-        }
-
-        private func drawBackground(context: inout GraphicsContext, size: CGSize) {
-            let cell = cellSize(for: size)
-            for row in 0..<snapshot.rows {
-                for col in 0..<snapshot.cols {
-                    let rect = CGRect(
-                        x: CGFloat(col) * cell.width,
-                        y: CGFloat(row) * cell.height,
-                        width: cell.width,
-                        height: cell.height
-                    )
-                    let tile = snapshot.tiles[row][col]
-                    let color: Color
-                    switch tile {
-                    case "S": color = Color(red: 0.6, green: 0.8, blue: 1.0)
-                    case "G": color = Color.green.opacity(0.8)
-                    case "H": color = Color.blue.opacity(0.5)
-                    default: color = Color.cyan.opacity(0.7)
-                    }
-                    context.fill(Path(rect), with: .color(color))
-                }
-            }
-        }
-
-        private func drawGrid(context: inout GraphicsContext, size: CGSize) {
-            let cell = cellSize(for: size)
-            let stroke = StrokeStyle(lineWidth: 1)
-            for row in 0..<snapshot.rows {
-                for col in 0..<snapshot.cols {
-                    let rect = CGRect(
-                        x: CGFloat(col) * cell.width,
-                        y: CGFloat(row) * cell.height,
-                        width: cell.width,
-                        height: cell.height
-                    )
-                    context.stroke(
-                        Path(rect), with: .color(Color.white.opacity(0.4)), style: stroke)
-                }
-            }
-        }
-
-        private func drawPlayer(context: inout GraphicsContext, size: CGSize) {
-            let cell = cellSize(for: size)
-            let row = snapshot.playerIndex / snapshot.cols
-            let col = snapshot.playerIndex % snapshot.cols
-            let rect = CGRect(
-                x: CGFloat(col) * cell.width,
-                y: CGFloat(row) * cell.height,
-                width: cell.width,
-                height: cell.height
-            )
-
-            var path = Path()
-            let insetRect = rect.insetBy(dx: cell.width * 0.2, dy: cell.height * 0.2)
-            path.addRoundedRect(in: insetRect, cornerSize: CGSize(width: 6, height: 6))
-            let tile = snapshot.tile(at: snapshot.playerIndex)
-            let fillColor: Color = tile == "H" ? .red : .orange
-            context.fill(path, with: .color(fillColor))
-
-            if let direction = snapshot.lastAction {
-                let indicatorSize = CGSize(width: cell.width * 0.2, height: cell.height * 0.2)
-                var indicatorRect = CGRect(
-                    x: insetRect.midX - indicatorSize.width / 2,
-                    y: insetRect.midY - indicatorSize.height / 2,
-                    width: indicatorSize.width,
-                    height: indicatorSize.height
-                )
-                let offset: CGPoint
-                switch direction {
-                case 0: offset = CGPoint(x: -indicatorSize.width, y: 0)
-                case 1: offset = CGPoint(x: 0, y: indicatorSize.height)
-                case 2: offset = CGPoint(x: indicatorSize.width, y: 0)
-                case 3: offset = CGPoint(x: 0, y: -indicatorSize.height)
-                default: offset = .zero
-                }
-                indicatorRect.origin.x += offset.x
-                indicatorRect.origin.y += offset.y
-                context.fill(
-                    Path(roundedRect: indicatorRect, cornerRadius: 4),
-                    with: .color(.white.opacity(0.9)))
-            }
         }
     }
 #endif

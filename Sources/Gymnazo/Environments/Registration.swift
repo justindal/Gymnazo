@@ -131,6 +131,7 @@ extension GymnazoRegistry {
         registerClassicControl()
         registerArcade()
         registerBox2D()
+        registerGymnasiumAliases()
     }
 
     private func registerIfNeeded(
@@ -156,23 +157,40 @@ extension GymnazoRegistry {
         )
     }
 
-    private func registerToyText() {
-        registerFrozenLake()
-        registerBlackjack()
-        registerTaxi()
-        registerCliffWalking()
+    /// Registers Gymnasium's versioned ids (`CartPole-v1`, `LunarLander-v3`, …) on top of
+    /// the bundled environments, with Gymnasium's own options, limits and thresholds.
+    private func registerGymnasiumAliases() {
+        for alias in GymnasiumAlias.all {
+            guard !isRegistered(alias.id), let base = spec(for: alias.base) else { continue }
+            var aliasSpec = EnvSpec(
+                id: alias.id,
+                entryPoint: base.entryPoint,
+                displayName: base.displayName,
+                description: base.description,
+                category: base.category,
+                metadata: base.metadata,
+                rewardThreshold: alias.rewardThreshold,
+                nondeterministic: base.nondeterministic,
+                maxEpisodeSteps: alias.maxEpisodeSteps,
+                options: base.options.merging(alias.options)
+            )
+            aliasSpec.orderEnforce = base.orderEnforce
+            aliasSpec.disableEnvChecker = base.disableEnvChecker
+            register(aliasSpec)
+        }
     }
 
-    private func registerFrozenLake() {
+    private func registerToyText() {
         registerIfNeeded(
             id: "FrozenLake",
             displayName: "Frozen Lake",
             description: "Navigate a frozen lake from start to goal without falling into holes.",
             category: .toyText,
             entryPoint: { options in
-                try RegistrationSupport.createFrozenLake(options: options, defaultMap: "4x4")
+                try RegistrationSupport.createFrozenLake(options: options, defaultMap: "4x4", id: "FrozenLake")
             },
-            maxEpisodeSteps: 100
+            maxEpisodeSteps: 100,
+            rewardThreshold: 0.70
         )
 
         registerIfNeeded(
@@ -182,28 +200,29 @@ extension GymnazoRegistry {
                 "Navigate a larger frozen lake from start to goal without falling into holes.",
             category: .toyText,
             entryPoint: { options in
-                try RegistrationSupport.createFrozenLake(options: options, defaultMap: "8x8")
+                try RegistrationSupport.createFrozenLake(
+                    options: options, defaultMap: "8x8", id: "FrozenLake8x8")
             },
-            maxEpisodeSteps: 200
+            maxEpisodeSteps: 200,
+            rewardThreshold: 0.85
         )
-    }
 
-    private func registerBlackjack() {
         registerIfNeeded(
             id: "Blackjack",
             displayName: "Blackjack",
             description: "Play Blackjack against a dealer by learning when to hit or stand.",
             category: .toyText,
             entryPoint: { options in
-                let renderMode = RegistrationSupport.renderMode(from: options)
-                let natural = options["natural"] as? Bool ?? false
-                let sab = options["sab"] as? Bool ?? false
-                return Blackjack(renderMode: renderMode, natural: natural, sab: sab)
+                try EnvOptionParser.validate(
+                    options, supported: ["render_mode", "natural", "sab"], environment: "Blackjack")
+                return Blackjack(
+                    renderMode: try EnvOptionParser.renderMode(options),
+                    natural: try EnvOptionParser.bool(options, "natural", default: false),
+                    sab: try EnvOptionParser.bool(options, "sab", default: false)
+                )
             }
         )
-    }
 
-    private func registerTaxi() {
         registerIfNeeded(
             id: "Taxi",
             displayName: "Taxi",
@@ -211,29 +230,41 @@ extension GymnazoRegistry {
                 "Navigate a taxi to pick up and drop off passengers at designated locations.",
             category: .toyText,
             entryPoint: { options in
-                let renderMode = RegistrationSupport.renderMode(from: options)
-                let isRainy = options["is_rainy"] as? Bool ?? false
-                let ficklePassenger = options["fickle_passenger"] as? Bool ?? false
+                try EnvOptionParser.validate(
+                    options,
+                    supported: [
+                        "render_mode", "is_rainy", "fickle_passenger",
+                        "rainy_probability", "fickle_probability",
+                    ],
+                    environment: "Taxi"
+                )
                 return Taxi(
-                    renderMode: renderMode,
-                    isRainy: isRainy,
-                    ficklePassenger: ficklePassenger
+                    renderMode: try EnvOptionParser.renderMode(options),
+                    isRainy: try EnvOptionParser.bool(options, "is_rainy", default: false),
+                    ficklePassenger: try EnvOptionParser.bool(
+                        options, "fickle_passenger", default: false),
+                    rainyProbability: try EnvOptionParser.probability(
+                        options, "rainy_probability", default: 0.8),
+                    fickleProbability: try EnvOptionParser.probability(
+                        options, "fickle_probability", default: 0.3)
                 )
             },
-            maxEpisodeSteps: 200
+            maxEpisodeSteps: 200,
+            rewardThreshold: 8
         )
-    }
 
-    private func registerCliffWalking() {
         registerIfNeeded(
             id: "CliffWalking",
             displayName: "Cliff Walking",
             description: "Reach the end while avoiding falling off the cliff.",
             category: .toyText,
             entryPoint: { options in
-                let renderMode = RegistrationSupport.renderMode(from: options)
-                let isSlippery = options["is_slippery"] as? Bool ?? false
-                return CliffWalking(renderMode: renderMode, isSlippery: isSlippery)
+                try EnvOptionParser.validate(
+                    options, supported: ["render_mode", "is_slippery"], environment: "CliffWalking")
+                return CliffWalking(
+                    renderMode: try EnvOptionParser.renderMode(options),
+                    isSlippery: try EnvOptionParser.bool(options, "is_slippery", default: false)
+                )
             },
             maxEpisodeSteps: 200
         )
@@ -246,10 +277,16 @@ extension GymnazoRegistry {
             description: "Balance a pole on a moving cart by applying left or right forces.",
             category: .classicControl,
             entryPoint: { options in
-                let renderMode = RegistrationSupport.renderMode(from: options)
-                return CartPole(renderMode: renderMode)
+                try EnvOptionParser.validate(
+                    options, supported: ["render_mode", "sutton_barto_reward"], environment: "CartPole")
+                return CartPole(
+                    renderMode: try EnvOptionParser.renderMode(options),
+                    suttonBartoReward: try EnvOptionParser.bool(
+                        options, "sutton_barto_reward", default: false)
+                )
             },
-            maxEpisodeSteps: 500
+            maxEpisodeSteps: 500,
+            rewardThreshold: 475
         )
 
         registerIfNeeded(
@@ -258,14 +295,15 @@ extension GymnazoRegistry {
             description: "Drive a car up a steep hill using momentum.",
             category: .classicControl,
             entryPoint: { options in
-                let renderMode = RegistrationSupport.renderMode(from: options)
-                let goalVelocity = RegistrationSupport.floatValue(
-                    from: options["goal_velocity"],
-                    default: 0.0
+                try EnvOptionParser.validate(
+                    options, supported: ["render_mode", "goal_velocity"], environment: "MountainCar")
+                return MountainCar(
+                    renderMode: try EnvOptionParser.renderMode(options),
+                    goal_velocity: try EnvOptionParser.float(options, "goal_velocity", default: 0)
                 )
-                return MountainCar(renderMode: renderMode, goal_velocity: goalVelocity)
             },
-            maxEpisodeSteps: 200
+            maxEpisodeSteps: 200,
+            rewardThreshold: -110
         )
 
         registerIfNeeded(
@@ -274,17 +312,18 @@ extension GymnazoRegistry {
             description: "Drive a car up a steep hill using continuous force.",
             category: .classicControl,
             entryPoint: { options in
-                let renderMode = RegistrationSupport.renderMode(from: options)
-                let goalVelocity = RegistrationSupport.floatValue(
-                    from: options["goal_velocity"],
-                    default: 0.0
+                try EnvOptionParser.validate(
+                    options,
+                    supported: ["render_mode", "goal_velocity"],
+                    environment: "MountainCarContinuous"
                 )
                 return MountainCarContinuous(
-                    renderMode: renderMode,
-                    goal_velocity: goalVelocity
+                    renderMode: try EnvOptionParser.renderMode(options),
+                    goal_velocity: try EnvOptionParser.float(options, "goal_velocity", default: 0)
                 )
             },
-            maxEpisodeSteps: 999
+            maxEpisodeSteps: 999,
+            rewardThreshold: 90
         )
 
         registerIfNeeded(
@@ -293,12 +332,22 @@ extension GymnazoRegistry {
             description: "Swing a two-link robotic arm to reach target height.",
             category: .classicControl,
             entryPoint: { options in
-                let renderMode = RegistrationSupport.renderMode(from: options)
-                let torqueNoiseMax = RegistrationSupport.floatValue(
-                    from: options["torque_noise_max"],
-                    default: 0.0
+                try EnvOptionParser.validate(
+                    options,
+                    supported: ["render_mode", "torque_noise_max", "book_or_nips"],
+                    environment: "Acrobot"
                 )
-                return Acrobot(renderMode: renderMode, torque_noise_max: torqueNoiseMax)
+                let mode = try EnvOptionParser.string(options, "book_or_nips", default: "book")
+                guard mode == "book" || mode == "nips" else {
+                    throw GymnazoError.invalidConfiguration("book_or_nips must be book or nips.")
+                }
+                var acrobot = Acrobot(
+                    renderMode: try EnvOptionParser.renderMode(options),
+                    torque_noise_max: try EnvOptionParser.float(
+                        options, "torque_noise_max", default: 0)
+                )
+                acrobot.bookOrNips = mode
+                return acrobot
             },
             maxEpisodeSteps: 500,
             rewardThreshold: -100
@@ -310,9 +359,12 @@ extension GymnazoRegistry {
             description: "Swing up and balance an inverted pendulum using torque.",
             category: .classicControl,
             entryPoint: { options in
-                let renderMode = RegistrationSupport.renderMode(from: options)
-                let g = RegistrationSupport.floatValue(from: options["g"], default: 10.0)
-                return Pendulum(renderMode: renderMode, g: g)
+                try EnvOptionParser.validate(
+                    options, supported: ["render_mode", "g"], environment: "Pendulum")
+                return Pendulum(
+                    renderMode: try EnvOptionParser.renderMode(options),
+                    g: try EnvOptionParser.float(options, "g", default: 10)
+                )
             },
             maxEpisodeSteps: 200
         )
@@ -325,8 +377,10 @@ extension GymnazoRegistry {
             description: "Dodge trains and barriers in a three-lane runner approximation.",
             category: .arcade,
             entryPoint: { options in
-                try MetroRunner(renderMode: RegistrationSupport.renderMode(from: options),
-                                config: MetroRunnerConfig.from(options: options))
+                try MetroRunner(
+                    renderMode: try EnvOptionParser.renderMode(options),
+                    config: MetroRunnerConfig.from(options: options)
+                )
             }
         )
 
@@ -336,8 +390,8 @@ extension GymnazoRegistry {
             description: "Fly through moving pipe gaps by choosing when to flap.",
             category: .arcade,
             entryPoint: { options in
-                let renderMode = RegistrationSupport.renderMode(from: options)
-                return FlappyBird(renderMode: renderMode)
+                try EnvOptionParser.validate(options, supported: ["render_mode"], environment: "FlappyBird")
+                return FlappyBird(renderMode: try EnvOptionParser.renderMode(options))
             },
             maxEpisodeSteps: 10_000
         )
@@ -348,8 +402,8 @@ extension GymnazoRegistry {
             description: "Grow a snake by collecting food without hitting walls or its body.",
             category: .arcade,
             entryPoint: { options in
-                let renderMode = RegistrationSupport.renderMode(from: options)
-                return Snake(renderMode: renderMode)
+                try EnvOptionParser.validate(options, supported: ["render_mode"], environment: "Snake")
+                return Snake(renderMode: try EnvOptionParser.renderMode(options))
             },
             maxEpisodeSteps: 1_000
         )
@@ -360,8 +414,8 @@ extension GymnazoRegistry {
             description: "Combine matching tiles to reach the highest possible value.",
             category: .arcade,
             entryPoint: { options in
-                let renderMode = RegistrationSupport.renderMode(from: options)
-                return TwentyFortyEight(renderMode: renderMode)
+                try EnvOptionParser.validate(options, supported: ["render_mode"], environment: "2048")
+                return TwentyFortyEight(renderMode: try EnvOptionParser.renderMode(options))
             },
             maxEpisodeSteps: 10_000
         )
@@ -374,16 +428,11 @@ extension GymnazoRegistry {
             description: "Safely land a rocket on the moon by controlling thrusters.",
             category: .box2D,
             entryPoint: { options in
-                let settings = RegistrationSupport.lunarLanderSettings(from: options)
-                return try LunarLander(
-                    renderMode: settings.renderMode,
-                    gravity: settings.gravity,
-                    enableWind: settings.enableWind,
-                    windPower: settings.windPower,
-                    turbulencePower: settings.turbulencePower
-                )
+                try RegistrationSupport.createLunarLander(
+                    options: options, continuousDefault: false, id: "LunarLander")
             },
-            maxEpisodeSteps: 1000
+            maxEpisodeSteps: 1000,
+            rewardThreshold: 200
         )
 
         registerIfNeeded(
@@ -392,16 +441,11 @@ extension GymnazoRegistry {
             description: "Safely land a rocket on the moon using continuous thrust control.",
             category: .box2D,
             entryPoint: { options in
-                let settings = RegistrationSupport.lunarLanderSettings(from: options)
-                return try LunarLanderContinuous(
-                    renderMode: settings.renderMode,
-                    gravity: settings.gravity,
-                    enableWind: settings.enableWind,
-                    windPower: settings.windPower,
-                    turbulencePower: settings.turbulencePower
-                )
+                try RegistrationSupport.createLunarLander(
+                    options: options, continuousDefault: true, id: "LunarLanderContinuous")
             },
-            maxEpisodeSteps: 1000
+            maxEpisodeSteps: 1000,
+            rewardThreshold: 200
         )
 
         registerIfNeeded(
@@ -410,12 +454,8 @@ extension GymnazoRegistry {
             description: "Race a car around a generated track using continuous controls.",
             category: .box2D,
             entryPoint: { options in
-                let settings = RegistrationSupport.carRacingSettings(from: options)
-                return CarRacing(
-                    renderMode: settings.renderMode,
-                    lapCompletePercent: settings.lapCompletePercent,
-                    domainRandomize: settings.domainRandomize
-                )
+                try RegistrationSupport.createCarRacing(
+                    options: options, continuousDefault: true, id: "CarRacing")
             },
             maxEpisodeSteps: 1000,
             rewardThreshold: 900
@@ -427,86 +467,99 @@ extension GymnazoRegistry {
             description: "Race a car around a generated track using discrete controls.",
             category: .box2D,
             entryPoint: { options in
-                let settings = RegistrationSupport.carRacingSettings(from: options)
-                return CarRacingDiscrete(
-                    renderMode: settings.renderMode,
-                    lapCompletePercent: settings.lapCompletePercent,
-                    domainRandomize: settings.domainRandomize
-                )
+                try RegistrationSupport.createCarRacing(
+                    options: options, continuousDefault: false, id: "CarRacingDiscrete")
             },
             maxEpisodeSteps: 1000,
             rewardThreshold: 900
         )
     }
-
 }
 
-private struct RegistrationSupport {
-    static func createFrozenLake(options: EnvOptions, defaultMap: String) throws -> FrozenLake {
-        let renderMode = renderMode(from: options)
-        let mapName = options["map_name"] as? String ?? defaultMap
-        let isSlippery = options["is_slippery"] as? Bool ?? true
-        let successRate = floatValue(from: options["success_rate"], default: 1.0 / 3.0)
-        let desc = options["desc"] as? [String]
-
+private enum RegistrationSupport {
+    static func createFrozenLake(options: EnvOptions, defaultMap: String, id: String) throws -> FrozenLake {
+        try EnvOptionParser.validate(
+            options,
+            supported: [
+                "render_mode", "desc", "map_name", "is_slippery", "success_rate", "reward_schedule",
+            ],
+            environment: id
+        )
         return try FrozenLake(
+            renderMode: try EnvOptionParser.renderMode(options),
+            desc: try EnvOptionParser.stringArray(options, "desc"),
+            map_name: try EnvOptionParser.string(options, "map_name", default: defaultMap),
+            isSlippery: try EnvOptionParser.bool(options, "is_slippery", default: true),
+            successRate: Float(try EnvOptionParser.probability(options, "success_rate", default: 1.0 / 3.0)),
+            rewardSchedule: try EnvOptionParser.rewardSchedule(options)
+        )
+    }
+
+    /// Builds LunarLander or LunarLanderContinuous. Gymnasium's `continuous` option picks
+    /// the variant, so `LunarLander` with `continuous: true` matches `LunarLanderContinuous`.
+    static func createLunarLander(
+        options: EnvOptions,
+        continuousDefault: Bool,
+        id: String
+    ) throws -> any Env {
+        try EnvOptionParser.validate(
+            options,
+            supported: [
+                "render_mode", "continuous", "gravity", "enable_wind", "wind_power",
+                "turbulence_power",
+            ],
+            environment: id
+        )
+        let renderMode = try EnvOptionParser.renderMode(options)
+        let gravity = try EnvOptionParser.float(options, "gravity", default: -10.0)
+        let enableWind = try EnvOptionParser.bool(options, "enable_wind", default: false)
+        let windPower = try EnvOptionParser.float(options, "wind_power", default: 15.0)
+        let turbulencePower = try EnvOptionParser.float(options, "turbulence_power", default: 1.5)
+        if try EnvOptionParser.bool(options, "continuous", default: continuousDefault) {
+            return try LunarLanderContinuous(
+                renderMode: renderMode,
+                gravity: gravity,
+                enableWind: enableWind,
+                windPower: windPower,
+                turbulencePower: turbulencePower
+            )
+        }
+        return try LunarLander(
             renderMode: renderMode,
-            desc: desc,
-            map_name: mapName,
-            isSlippery: isSlippery,
-            successRate: successRate
+            gravity: gravity,
+            enableWind: enableWind,
+            windPower: windPower,
+            turbulencePower: turbulencePower
         )
     }
 
-    static func renderMode(from options: EnvOptions) -> RenderMode? {
-        if let mode = options["render_mode"] as? RenderMode {
-            return mode
-        }
-        if let raw = options["render_mode"] as? String {
-            return RenderMode(rawValue: raw)
-        }
-        return nil
-    }
-
-    static func lunarLanderSettings(from options: EnvOptions) -> (
-        renderMode: RenderMode?,
-        gravity: Float,
-        enableWind: Bool,
-        windPower: Float,
-        turbulencePower: Float
-    ) {
-        let renderMode = renderMode(from: options)
-        let gravity = floatValue(from: options["gravity"], default: -10.0)
-        let enableWind = options["enable_wind"] as? Bool ?? false
-        let windPower = floatValue(from: options["wind_power"], default: 15.0)
-        let turbulencePower = floatValue(from: options["turbulence_power"], default: 1.5)
-        return (renderMode, gravity, enableWind, windPower, turbulencePower)
-    }
-
-    static func carRacingSettings(from options: EnvOptions) -> (
-        renderMode: RenderMode?,
-        lapCompletePercent: Float,
-        domainRandomize: Bool
-    ) {
-        let renderMode = renderMode(from: options)
-        let lapCompletePercent = floatValue(
-            from: options["lap_complete_percent"],
-            default: 0.95
+    /// Builds CarRacing or CarRacingDiscrete. Gymnasium's `continuous: false` selects the
+    /// five-action variant.
+    static func createCarRacing(
+        options: EnvOptions,
+        continuousDefault: Bool,
+        id: String
+    ) throws -> any Env {
+        try EnvOptionParser.validate(
+            options,
+            supported: ["render_mode", "continuous", "lap_complete_percent", "domain_randomize"],
+            environment: id
         )
-        let domainRandomize = options["domain_randomize"] as? Bool ?? false
-        return (renderMode, lapCompletePercent, domainRandomize)
-    }
-
-    static func floatValue(from value: (any Sendable)?, default defaultValue: Float) -> Float {
-        switch value {
-        case let float as Float:
-            return float
-        case let double as Double:
-            return Float(double)
-        case let int as Int:
-            return Float(int)
-        default:
-            return defaultValue
+        let renderMode = try EnvOptionParser.renderMode(options)
+        let lapCompletePercent = Float(
+            try EnvOptionParser.probability(options, "lap_complete_percent", default: 0.95))
+        let domainRandomize = try EnvOptionParser.bool(options, "domain_randomize", default: false)
+        if try EnvOptionParser.bool(options, "continuous", default: continuousDefault) {
+            return CarRacing(
+                renderMode: renderMode,
+                lapCompletePercent: lapCompletePercent,
+                domainRandomize: domainRandomize
+            )
         }
+        return CarRacingDiscrete(
+            renderMode: renderMode,
+            lapCompletePercent: lapCompletePercent,
+            domainRandomize: domainRandomize
+        )
     }
 }

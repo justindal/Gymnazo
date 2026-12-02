@@ -186,7 +186,12 @@ public struct Pendulum: Env {
                 return nil
             #endif
         case .rgbArray:
-            return nil
+            return .frame(
+                ClassicControlImageRenderer.image(
+                    pendulum: currentSnapshot ?? .zero,
+                    maxTorque: maxTorque
+                )
+            )
         case .ansi, .statePixels:
             return nil
         }
