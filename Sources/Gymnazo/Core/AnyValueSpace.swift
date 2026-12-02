@@ -14,6 +14,7 @@ public protocol SpaceValueConvertible: ValueSpace {
 
 /// Type-erases a typed space while preserving validation and batching.
 public struct AnyValueSpace: ValueBatchingSpace {
+    private let erased: any ValueSpace
     private let contains: @Sendable (SpaceValue) -> Bool
     private let sampleValue: @Sendable (inout SeededGenerator) throws -> SpaceValue
     private let flatten: @Sendable (SpaceValue) throws -> FlattenedValue
@@ -24,6 +25,7 @@ public struct AnyValueSpace: ValueBatchingSpace {
     ///
     /// - Parameter base: The typed space to erase.
     public init<Base: SpaceValueConvertible>(_ base: Base) {
+        self.erased = base
         self.contains = { value in
             guard let decoded = base.decodeValue(value) else { return false }
             return base.containsValue(decoded)
@@ -50,6 +52,7 @@ public struct AnyValueSpace: ValueBatchingSpace {
     ///
     /// - Parameter base: The flattening space to erase.
     public init<Base: ValueFlatteningSpace>(_ base: Base) {
+        self.erased = base
         self.contains = { value in
             guard let decoded = base.decodeValue(value) else { return false }
             return base.containsValue(decoded)
@@ -67,6 +70,19 @@ public struct AnyValueSpace: ValueBatchingSpace {
             base.encodeValue(try base.unflattenValue(value))
         }
         self.flatDimension = base.flatDimension
+    }
+
+    /// Returns the underlying typed space when it has the requested type.
+    ///
+    /// - Parameter type: The concrete space type to recover.
+    /// - Returns: The typed space, or nil when the erased space has another type.
+    public func typedSpace<Space: ValueSpace>(as type: Space.Type = Space.self) -> Space? {
+        erased as? Space
+    }
+
+    /// The name of the underlying typed space, used in error messages.
+    var erasedTypeName: String {
+        String(describing: type(of: erased))
     }
 
     /// Returns whether the erased value belongs to the space.
