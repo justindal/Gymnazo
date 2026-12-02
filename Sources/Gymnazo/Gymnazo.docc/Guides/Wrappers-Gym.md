@@ -92,6 +92,10 @@ Call flow: `Your code → NormalizeObservation → [make() wrappers] → CartPol
 | `.actionsRescaled(from:)`      | `RescaleAction`                    | Rescales action range         |
 | `.validated()`                 | PassiveEnvChecker + OrderEnforcing | Standard validation stack     |
 | `.validated(maxSteps:)`        | + TimeLimit                        | Validation with time limit    |
+| `.recordingVideo(to:...)`      | `RecordVideo`                      | Records MP4 or GIF videos     |
+| `.humanRendered(stream:)`      | `HumanRendering`                   | Publishes frames for display  |
+| `.renderObservation()`         | `AddRenderObservation`             | Uses frames as observations   |
+| `.collectingRenders(...)`      | `RenderCollection`                 | Collects frames across steps  |
 
 ## Manual Wrapper Application
 
@@ -242,6 +246,15 @@ var env: any Env = RescaleAction(
 // Your agent outputs [-1, 1], wrapper rescales to env's actual range
 ```
 
+### Rendering Wrappers
+
+``RecordVideo``, ``HumanRendering``, ``AddRenderObservation`` and ``RenderCollection`` need an environment created with `renderMode: .rgbArray`. See <doc:Rendering-and-Video>.
+
+```swift
+var env = try CartPole(renderMode: .rgbArray)
+    .recordingVideo(to: folder, episodeTrigger: { $0 % 100 == 0 })
+```
+
 ## Wrapper Chaining
 
 When applying wrappers manually, they chain inside-out—the last wrapper applied is the first to handle calls:
@@ -387,3 +400,10 @@ var env: any Env = CartPole().autoReset(mode: .sameStep)
 
 - ``ClipAction``
 - ``RescaleAction``
+
+### Rendering Wrappers
+
+- ``RecordVideo``
+- ``HumanRendering``
+- ``AddRenderObservation``
+- ``RenderCollection``

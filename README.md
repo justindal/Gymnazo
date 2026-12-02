@@ -172,6 +172,8 @@ let chainedEnv = try CartPole()
     .observationsNormalized()
 ```
 
+Rendering wrappers mirror Gymnasium's: `RecordVideo` (MP4 or GIF), `HumanRendering` (live frames for SwiftUI through `FrameStream`), `AddRenderObservation` (pixel observations), and `RenderCollection`. See [Rendering & Video](#rendering--video).
+
 Typed value environments provide the same composition model without `MLXArray` crossing environment boundaries. Available typed wrappers include time limits, autoreset, episode statistics, observation/action/reward transforms, reshape, delay, time-aware observations, max-and-skip, sticky actions, reward clipping, and dictionary/tuple filtering.
 
 ## Environment Catalog
@@ -185,7 +187,40 @@ Gymnazo currently contains the following environments:
 | **Box2D**           | `LunarLander`, `LunarLanderContinuous`, `CarRacing`, `CarRacingDiscrete`     |
 | **ToyText**         | `FrozenLake`, `Taxi`, `CliffWalking`, `Blackjack`                            |
 
+### Gymnasium IDs and options
+
+Unversioned IDs keep Gymnazo's defaults. Gymnasium's versioned IDs are also registered, with Gymnasium's registered options, episode limits, and reward thresholds, so ported code behaves the same:
+
+`CartPole-v0`, `CartPole-v1`, `MountainCar-v0`, `MountainCarContinuous-v0`, `Pendulum-v1`, `Acrobot-v1`, `Blackjack-v1` (`sab: true`), `FrozenLake-v1`, `FrozenLake8x8-v1`, `CliffWalking-v1`, `CliffWalkingSlippery-v1`, `Taxi-v4`, `LunarLander-v3`, `LunarLanderContinuous-v3`, `CarRacing-v3`
+
+Creation options use Gymnasium's names, for example `sutton_barto_reward` (CartPole), `reward_schedule` (FrozenLake), `rainy_probability` (Taxi), and `continuous` (LunarLander, CarRacing). Bundled environments throw `GymnazoError.invalidConfiguration` for an unknown option or a value of the wrong type, as Gymnasium raises on unexpected keyword arguments.
+
+```swift
+var env = try await Gymnazo.make(
+    "LunarLander-v3",
+    options: ["continuous": true, "enable_wind": true, "render_mode": "rgb_array"]
+)
+```
+
 See the [documentation](https://swiftpackageindex.com/justindal/gymnazo/main/documentation/gymnazo/creating-environments#Registering-a-custom-environment) to learn more about the included environments and how to register custom environments.
+
+## Rendering & Video
+
+Every bundled environment supports `rgb_array` rendering, returning a `CGImage` drawn with CoreGraphics (no main actor required). Use it to record videos, show live frames, or train on pixels:
+
+```swift
+import Gymnazo
+
+let folder = URL.documentsDirectory.appending(path: "videos")
+var env = try CartPole(renderMode: .rgbArray)
+    .recordingVideo(to: folder, episodeTrigger: { $0 % 10 == 0 }, format: .mp4)
+
+_ = try env.reset(seed: 0)
+let frame = try env.render()?.image   // 600 × 400 CGImage
+env.close()                           // finishes the open video
+```
+
+`saveVideo(frames:videoFolder:...)` writes frames you already collected, like `gymnasium.utils.save_video`. See the [Rendering & Video guide](https://swiftpackageindex.com/justindal/Gymnazo/main/documentation/gymnazo/rendering-and-video).
 
 ## Spaces
 

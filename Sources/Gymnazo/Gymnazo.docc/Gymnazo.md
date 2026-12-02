@@ -21,6 +21,7 @@ Gymnazo provides a collection of environments and utilities for developing and t
 - <doc:Typed-Value-Boundary>
 - <doc:Wrappers-Gym>
 - <doc:Vector-Environments>
+- <doc:Rendering-and-Video>
 
 ### Environment Catalog
 
@@ -73,6 +74,9 @@ Gymnazo provides a collection of environments and utilities for developing and t
 - ``ClipAction``
 - ``RescaleAction``
 - ``RenderCollection``
+- ``RecordVideo``
+- ``HumanRendering``
+- ``AddRenderObservation``
 
 ### Reinforcement Learning
 
