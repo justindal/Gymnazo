@@ -45,6 +45,7 @@ public actor GymnazoRegistry {
     ///   - maxEpisodeSteps: Optional maximum steps per episode.
     ///   - rewardThreshold: Optional reward threshold for solving the environment.
     ///   - nondeterministic: Whether the environment is nondeterministic.
+    ///   - options: Default creation options, merged under the caller's options in `make`.
     public func register(
         id: String,
         displayName: String? = nil,
@@ -54,7 +55,8 @@ public actor GymnazoRegistry {
         entryPoint: @escaping @Sendable (EnvOptions) throws -> any Env,
         maxEpisodeSteps: Int? = nil,
         rewardThreshold: Double? = nil,
-        nondeterministic: Bool = false
+        nondeterministic: Bool = false,
+        options: EnvOptions = [:]
     ) {
         let spec = EnvSpec(
             id: id,
@@ -65,9 +67,15 @@ public actor GymnazoRegistry {
             metadata: metadata,
             rewardThreshold: rewardThreshold,
             nondeterministic: nondeterministic,
-            maxEpisodeSteps: maxEpisodeSteps
+            maxEpisodeSteps: maxEpisodeSteps,
+            options: options
         )
         registry[id] = spec
+    }
+
+    /// Registers a fully formed spec under its id, replacing any existing entry.
+    func register(_ spec: EnvSpec) {
+        registry[spec.id] = spec
     }
 
     /// Returns true if an environment is registered for the given ID.
@@ -117,6 +125,7 @@ public enum Gymnazo {
     ///   - maxEpisodeSteps: Optional maximum steps per episode.
     ///   - rewardThreshold: Optional reward threshold for solving the environment.
     ///   - nondeterministic: Whether the environment is nondeterministic.
+    ///   - options: Default creation options, merged under the caller's options in `make`.
     public static func register(
         id: String,
         displayName: String? = nil,
@@ -126,7 +135,8 @@ public enum Gymnazo {
         entryPoint: @escaping @Sendable (EnvOptions) throws -> any Env,
         maxEpisodeSteps: Int? = nil,
         rewardThreshold: Double? = nil,
-        nondeterministic: Bool = false
+        nondeterministic: Bool = false,
+        options: EnvOptions = [:]
     ) async {
         await GymnazoRegistry.shared.register(
             id: id,
@@ -137,7 +147,8 @@ public enum Gymnazo {
             entryPoint: entryPoint,
             maxEpisodeSteps: maxEpisodeSteps,
             rewardThreshold: rewardThreshold,
-            nondeterministic: nondeterministic
+            nondeterministic: nondeterministic,
+            options: options
         )
     }
 

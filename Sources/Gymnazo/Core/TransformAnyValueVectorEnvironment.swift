@@ -1,10 +1,11 @@
 /// Applies typed observation, action, and reward transforms to a vector actor.
-public actor TransformAnyValueVectorEnvironment {
+public actor TransformAnyValueVectorEnvironment: ValueVectorEnvironment {
     public nonisolated let numEnvs: Int
     public nonisolated let observationSpace: AnyValueSpace
     public nonisolated let actionSpace: AnyValueSpace
+    public nonisolated let autoresetMode: AutoresetMode
 
-    private let base: AnyValueVectorEnvironment
+    private let base: any ValueVectorEnvironment
     private let transformObservations: @Sendable ([SpaceValue]) throws -> [SpaceValue]
     private let transformActions: @Sendable ([SpaceValue]) throws -> [SpaceValue]
     private let transformRewards: @Sendable ([Double]) throws -> [Double]
@@ -20,7 +21,7 @@ public actor TransformAnyValueVectorEnvironment {
     ///   - transformActions: Batch action transform applied before stepping.
     ///   - transformRewards: Batch reward transform.
     public init(
-        _ base: AnyValueVectorEnvironment,
+        _ base: any ValueVectorEnvironment,
         observationSpace: AnyValueSpace? = nil,
         actionSpace: AnyValueSpace? = nil,
         transformObservations: @escaping @Sendable ([SpaceValue]) throws -> [SpaceValue] = { $0 },
@@ -29,6 +30,7 @@ public actor TransformAnyValueVectorEnvironment {
     ) {
         self.base = base
         self.numEnvs = base.numEnvs
+        self.autoresetMode = base.autoresetMode
         self.observationSpace = observationSpace ?? base.observationSpace
         self.actionSpace = actionSpace ?? base.actionSpace
         self.transformObservations = transformObservations

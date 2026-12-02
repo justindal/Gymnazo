@@ -153,6 +153,51 @@ let env = try SyncVectorEnv(
 )
 ```
 
+## Vector Wrappers
+
+Wrap a ``VectorEnv`` to change its observations, actions, or rewards across every sub-environment at once. The wrappers live in ``VectorWrappers`` and use Gymnasium's names, so `VectorWrappers.NormalizeObservation` is the vector counterpart of ``NormalizeObservation``. Each one has a chainable constructor on ``VectorEnv``:
+
+```swift
+let envs = try await Gymnazo.makeVec("Pendulum", numEnvs: 8)
+    .actionsClipped()
+    .observationsNormalized()
+    .rewardsNormalized(gamma: 0.99)
+    .recordingEpisodeStatistics()
+
+_ = try envs.reset(seed: 42)
+let result = try envs.step(actions)
+for info in result.infos {
+    if let episode = info["episode"]?.object {
+        print("return", episode["r"]?.double ?? 0, "length", episode["l"]?.int ?? 0)
+    }
+}
+envs.close()  // Closes every layer and the sub-environments.
+```
+
+| Wrapper | Chain method | Notes |
+| --- | --- | --- |
+| `RecordEpisodeStatistics` | `recordingEpisodeStatistics(bufferLength:statsKey:)` | Writes `episode` (`r`, `l`, `t`) into finished slots' infos and keeps `returnQueue`, `lengthQueue`, `timeQueue`. |
+| `TransformObservation` | `observationsTransformed(_:)`, `eachObservationTransformed(_:)` | Batched closure or one closure per sub-environment. |
+| `FlattenObservation` | `observationsFlattened()` | |
+| `ResizeObservation` | `resized(to:)` | |
+| `GrayscaleObservation` | `grayscale(keepDim:)` | |
+| `ReshapeObservation` | `observationsReshaped(to:)` | |
+| `RescaleObservation` | `observationsRescaled(min:max:)` | Needs a bounded ``Box``. |
+| `DtypeObservation` | `observationsCast(to:)` | |
+| `NormalizeObservation` | `observationsNormalized(epsilon:)` | Shared running statistics; set `updateRunningMean = false` to freeze them. |
+| `TransformAction` | `actionsTransformed(_:)`, `eachActionTransformed(_:)` | The batched closure gets actions stacked on axis 0. |
+| `ClipAction` | `actionsClipped()` | |
+| `RescaleAction` | `actionsRescaled(from:to:)` | Exposes the source range as `singleActionSpace`. |
+| `TransformReward` | `rewardsTransformed(_:)`, `eachRewardTransformed(_:)` | |
+| `ClipReward` | `rewardsClipped(min:max:)` | |
+| `NormalizeReward` | `rewardsNormalized(gamma:epsilon:)` | Per-slot discounted return, zeroed when the episode ends. |
+
+The observation wrappers share their transforms with the single-environment wrappers, through each wrapper's static `transformedSpace` and `transform` functions. Observation wrappers also transform `info["final_observation"]`, so terminal observations match the wrapped observation space. Under ``AutoresetMode/nextStep``, `RecordEpisodeStatistics` and `NormalizeReward` ignore the reset-only step that follows an episode end.
+
+To write your own, subclass ``VectorObservationWrapper``, ``VectorActionWrapper``, or ``VectorRewardWrapper``, or conform to ``VectorWrapper``, which forwards every member you don't implement.
+
+Gymnasium's `FilterObservation` and `DictInfoToList` have no vector counterpart: ``VectorEnv`` observations are always one batched `MLXArray`, never a `Dict`, and infos are already a per-slot `[Info]` list.
+
 ## Typed Vector Environment
 
 Use ``Gymnazo/makeValueVec(_:numEnvs:mode:autoresetMode:maxEpisodeSteps:options:)`` when observations, actions, and info should remain typed Swift values:
@@ -173,6 +218,39 @@ try await env.close()
 ```
 
 Use ``ValueCollectionSession`` when one batched policy closure should own collection and overlapping sessions must be rejected. See <doc:Typed-Value-Boundary> for the complete typed workflow.
+
+### Typed Vector Wrappers
+
+Every typed vector conforms to ``ValueVectorEnvironment``, so wrappers stack in any order. Each wrapper is an actor that accepts `any ValueVectorEnvironment`, and chaining methods mirror the single-environment value wrappers:
+
+```swift
+let env = try await Gymnazo.makeValueVec("CartPole", numEnvs: 4, autoresetMode: .sameStep)
+    .observationsNormalized()
+    .rewardsNormalized(gamma: 0.99)
+    .recordingStatistics(bufferLength: 100)
+
+_ = try await env.reset(seed: 42)
+let result = try await env.step([.discrete(0), .discrete(1), .discrete(0), .discrete(1)])
+// Finished slots carry ["episode": ["r": ..., "l": ..., "t": ...]] in infos and finalInfos.
+try await env.close()  // Closes every wrapped layer and the base vector.
+```
+
+| Wrapper | Chaining method | Notes |
+| --- | --- | --- |
+| ``RecordEpisodeStatisticsValueVectorEnvironment`` | `recordingStatistics(bufferLength:statsKey:)` | Per-slot return, length, and time, under both `.nextStep` and `.sameStep` |
+| ``NormalizeObservationValueVectorEnvironment`` | `observationsNormalized(epsilon:updateRunningMean:)` | Box observations only |
+| ``NormalizeRewardValueVectorEnvironment`` | `rewardsNormalized(gamma:epsilon:updateRunningMean:)` | Per-slot discounted return, zeroed when a slot finishes |
+| ``ClipActionValueVectorEnvironment`` | `actionsClipped()` | Box actions |
+| ``RescaleActionValueVectorEnvironment`` | `actionsRescaled(min:max:)` | Finite box actions |
+| ``ClipRewardValueVectorEnvironment`` | `rewardsClipped(min:max:)` | |
+| ``FlattenObservationValueVectorEnvironment`` | `observationsFlattened()` | Any fixed-size ``ValueFlatteningSpace`` |
+| ``ReshapeObservationValueVectorEnvironment`` | `observationsReshaped(to:)` | Box observations |
+| ``RescaleObservationValueVectorEnvironment`` | `observationsRescaled(min:max:)` | Finite box observations |
+| ``DtypeObservationValueVectorEnvironment`` | `observationsCasted(to:_:)` | Per-observation conversion |
+| ``FilterObservationValueVectorEnvironment`` | `filteringObservation(keys:)` / `filteringObservation(indices:)` | Dictionary or tuple observations |
+| ``TransformAnyValueVectorEnvironment`` | `transformed(...)` | Custom batch transforms |
+
+Observation wrappers also transform `finalObservations`. Normalization uses ``RunningMeanStd``, which reports the unbiased sample variance. Wrappers that need a particular space throw ``GymnazoError/unsupportedSpaceOperation(operation:spaceType:)`` for any other space.
 
 ## Async Vector Environment
 
@@ -265,10 +343,20 @@ func trainWithVectorEnv() async throws {
 - ``VectorEnv``
 - ``SyncVectorEnv``
 - ``AsyncVectorEnv``
+- ``ValueVectorEnvironment``
 - ``AnyValueVectorEnvironment``
+- ``TransformAnyValueVectorEnvironment``
 - ``SyncValueVectorEnvironment``
 - ``ParallelValueVectorEnvironment``
 - ``ValueCollectionSession``
+
+### Vector Wrappers
+
+- ``VectorWrapper``
+- ``VectorObservationWrapper``
+- ``VectorActionWrapper``
+- ``VectorRewardWrapper``
+- ``VectorWrappers``
 
 ### Configuration
 

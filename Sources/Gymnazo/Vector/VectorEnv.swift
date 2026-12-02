@@ -100,6 +100,9 @@ public protocol VectorEnv: AnyObject {
     /// Whether the vector environment has been closed.
     var closed: Bool { get }
 
+    /// The innermost vector environment beneath any ``VectorWrapper`` layers.
+    var unwrapped: any VectorEnv { get }
+
     /// Take an action for each parallel environment.
     ///
     /// - Parameter actions: Array of actions, one for each sub-environment.
@@ -119,6 +122,8 @@ public protocol VectorEnv: AnyObject {
 }
 
 extension VectorEnv {
+    public var unwrapped: any VectorEnv { self }
+
     public func reset(seed: UInt64? = nil) throws -> VectorResetResult {
         try reset(seed: seed, options: nil)
     }

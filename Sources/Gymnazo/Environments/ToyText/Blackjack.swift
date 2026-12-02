@@ -10,9 +10,6 @@ import MLX
         import UIKit
     #endif
 #endif
-#if canImport(PlaygroundSupport)
-    import PlaygroundSupport
-#endif
 
 /// Blackjack is a card game where the goal is to beat the dealer by obtaining cards
 /// that sum to closer to 21 (without going over 21) than the dealer's cards.
@@ -332,7 +329,11 @@ public final class Blackjack: Env {
                 return nil
             #endif
         case .rgbArray:
-            return nil
+            #if canImport(SwiftUI)
+                return .frame(renderRGBArray())
+            #else
+                return nil
+            #endif
         case .ansi, .statePixels:
             print("[Gymnazo] Unsupported renderMode \(mode.rawValue).")
             return nil
@@ -340,47 +341,12 @@ public final class Blackjack: Env {
     }
 
     #if canImport(SwiftUI)
-        @MainActor
-        private static func renderGUI(snapshot: BlackjackRenderSnapshot, mode: RenderMode)
-            -> CGImage?
-        {
-            let view = BlackjackCanvasView(snapshot: snapshot)
-
-            switch mode {
-            case .human:
-                #if canImport(PlaygroundSupport)
-                    PlaygroundPage.current.setLiveView(view)
-                #else
-                    print(
-                        "[Gymnazo] SwiftUI Canvas available via BlackjackCanvasView; integrate it into your app UI."
-                    )
-                #endif
-                return nil
-            case .rgbArray:
-                if #available(macOS 13.0, iOS 16.0, *) {
-                    let renderer = ImageRenderer(content: view)
-                    #if os(macOS)
-                        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2.0
-                    #else
-                        renderer.scale = UIScreen.main.scale
-                    #endif
-                    return renderer.cgImage
-                } else {
-                    print("[Gymnazo] rgb_array rendering requires macOS 13/iOS 16.")
-                    return nil
-                }
-            case .ansi, .statePixels:
-                return nil
-            }
-        }
-
         public var latestRGBFrame: CGImage? {
             lastRGBFrame
         }
 
-        @MainActor
         public func renderRGBArray() -> CGImage? {
-            let image = Self.renderGUI(snapshot: currentSnapshot, mode: .rgbArray)
+            let image = ToyTextImageRenderer.image(blackjack: currentSnapshot)
             lastRGBFrame = image
             return image
         }
@@ -424,152 +390,19 @@ public final class Blackjack: Env {
             self.snapshot = snapshot
         }
 
-        private let cardWidth: CGFloat = 70
-        private let cardHeight: CGFloat = 100
-        private let cornerRadius: CGFloat = 8
-
         public var body: some View {
             Canvas { context, size in
-                drawBackground(context: &context, size: size)
-                drawDealerSection(context: &context, size: size)
-                drawPlayerSection(context: &context, size: size)
-            }
-            .frame(width: 600, height: 500)
-        }
-
-        private func drawBackground(context: inout GraphicsContext, size: CGSize) {
-            let bgColor = Color(red: 7 / 255, green: 99 / 255, blue: 36 / 255)
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(bgColor))
-        }
-
-        private func drawDealerSection(context: inout GraphicsContext, size: CGSize) {
-            let spacing: CGFloat = 20
-            let dealerText = "Dealer: \(snapshot.dealerCard)"
-
-            context.draw(
-                Text(dealerText)
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(.white),
-                at: CGPoint(x: spacing + 60, y: spacing + 12)
-            )
-
-            let cardY = spacing + 50
-            let card1X = size.width / 2 - cardWidth - spacing / 2
-            let card2X = size.width / 2 + spacing / 2
-
-            drawCard(
-                context: &context,
-                x: card1X,
-                y: cardY,
-                value: snapshot.dealerCardValueStr,
-                suit: snapshot.dealerCardSuit,
-                faceUp: true
-            )
-
-            drawCard(
-                context: &context,
-                x: card2X,
-                y: cardY,
-                value: "?",
-                suit: "",
-                faceUp: false
-            )
-        }
-
-        private func drawPlayerSection(context: inout GraphicsContext, size: CGSize) {
-            let spacing: CGFloat = 20
-            let playerY = cardHeight + 100
-
-            let playerLabel = "Player: \(snapshot.playerSum)"
-            context.draw(
-                Text(playerLabel)
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(.white),
-                at: CGPoint(x: spacing + 70, y: playerY)
-            )
-
-            if snapshot.usableAce {
-                context.draw(
-                    Text("(usable ace)")
-                        .font(.system(size: 16))
-                        .foregroundColor(.white.opacity(0.8)),
-                    at: CGPoint(x: spacing + 180, y: playerY)
-                )
-            }
-
-            let cardCount = snapshot.playerCardValueStrs.count
-            let totalCardsWidth =
-                CGFloat(cardCount) * cardWidth + CGFloat(max(0, cardCount - 1)) * spacing
-            let startX = (size.width - totalCardsWidth) / 2
-            let cardY = playerY + 30
-
-            for i in 0..<cardCount {
-                let x = startX + CGFloat(i) * (cardWidth + spacing)
-                drawCard(
-                    context: &context,
-                    x: x,
-                    y: cardY,
-                    value: snapshot.playerCardValueStrs[i],
-                    suit: snapshot.playerCardSuits[i],
-                    faceUp: true
-                )
-            }
-        }
-
-        private func drawCard(
-            context: inout GraphicsContext,
-            x: CGFloat,
-            y: CGFloat,
-            value: String,
-            suit: String,
-            faceUp: Bool
-        ) {
-            let rect = CGRect(x: x, y: y, width: cardWidth, height: cardHeight)
-            let path = Path(roundedRect: rect, cornerRadius: cornerRadius)
-
-            if faceUp {
-                context.fill(path, with: .color(.white))
-                context.stroke(path, with: .color(.black), lineWidth: 1)
-
-                let suitColor: Color = (suit == "H" || suit == "D") ? .red : .black
-                let suitSymbol: String
-                switch suit {
-                case "H": suitSymbol = "♥"
-                case "D": suitSymbol = "♦"
-                case "C": suitSymbol = "♣"
-                case "S": suitSymbol = "♠"
-                default: suitSymbol = ""
+                context.withCGContext { cgContext in
+                    ToyTextImageRenderer.draw(
+                        blackjack: snapshot,
+                        on: FrameCanvas(context: cgContext, size: size, origin: .topLeft)
+                    )
                 }
-
-                context.draw(
-                    Text(value)
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundColor(suitColor),
-                    at: CGPoint(x: x + 15, y: y + 15)
-                )
-
-                context.draw(
-                    Text(suitSymbol)
-                        .font(.system(size: 14))
-                        .foregroundColor(suitColor),
-                    at: CGPoint(x: x + 15, y: y + 35)
-                )
-
-                context.draw(
-                    Text(suitSymbol)
-                        .font(.system(size: 32))
-                        .foregroundColor(suitColor),
-                    at: CGPoint(x: x + cardWidth / 2, y: y + cardHeight / 2)
-                )
-            } else {
-                let backColor = Color(red: 0.1, green: 0.2, blue: 0.6)
-                context.fill(path, with: .color(backColor))
-                context.stroke(path, with: .color(.white), lineWidth: 2)
-
-                let patternRect = rect.insetBy(dx: 5, dy: 5)
-                let patternPath = Path(roundedRect: patternRect, cornerRadius: cornerRadius - 2)
-                context.stroke(patternPath, with: .color(.white.opacity(0.5)), lineWidth: 1)
             }
+            .frame(
+                width: ToyTextImageRenderer.blackjackSize.width,
+                height: ToyTextImageRenderer.blackjackSize.height
+            )
         }
     }
 #endif

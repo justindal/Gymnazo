@@ -399,12 +399,13 @@ struct AcrobotTests {
     }
 
     @Test
-    func testRenderRgbArrayNotImplemented() async throws {
+    func testRenderRgbArrayReturnsFrame() async throws {
         var env = try await makeAcrobot(renderMode: .rgbArray)
         _ = try env.reset(seed: 42)
 
         let result = try env.render()
-        #expect(result == nil)
+        #expect(result?.image?.width == 500)
+        #expect(result?.image?.height == 500)
     }
 
     @Test

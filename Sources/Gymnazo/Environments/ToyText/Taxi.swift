@@ -10,9 +10,6 @@ import MLX
         import UIKit
     #endif
 #endif
-#if canImport(PlaygroundSupport)
-    import PlaygroundSupport
-#endif
 
 /// The Taxi Problem involves navigating to passengers in a grid world,
 /// picking them up and dropping them off at one of four locations.
@@ -126,6 +123,10 @@ public final class Taxi: Env {
 
     private let isRainy: Bool
     private let ficklePassenger: Bool
+    /// Probability that a rainy move goes in the intended direction (Gymnasium's `rainy_probability`).
+    public let rainyProbability: Double
+    /// Probability that a fickle passenger changes destination in an episode (`fickle_probability`).
+    public let fickleProbability: Double
 
     private typealias Transition = (prob: Double, nextState: Int, reward: Double, terminated: Bool)
     private var P: [[Int: [Transition]]]
@@ -145,11 +146,15 @@ public final class Taxi: Env {
     public init(
         renderMode: RenderMode? = nil,
         isRainy: Bool = false,
-        ficklePassenger: Bool = false
+        ficklePassenger: Bool = false,
+        rainyProbability: Double = 0.8,
+        fickleProbability: Double = 0.3
     ) {
         self.renderMode = renderMode
         self.isRainy = isRainy
         self.ficklePassenger = ficklePassenger
+        self.rainyProbability = rainyProbability
+        self.fickleProbability = fickleProbability
 
         self.desc = Self.map.map { Array($0.utf8) }
 
@@ -337,12 +342,14 @@ public final class Taxi: Env {
         if action <= 3 {
             let canMove: Bool
             switch action {
-            case 0, 1:
-                canMove = true
+            case 0:
+                canMove = row < maxRow
+            case 1:
+                canMove = row > 0
             case 2:
-                canMove = canMoveEast(row: row, col: col)
+                canMove = col < maxCol && canMoveEast(row: row, col: col)
             case 3:
-                canMove = canMoveWest(row: row, col: col)
+                canMove = col > 0 && canMoveWest(row: row, col: col)
             default:
                 canMove = false
             }
@@ -364,10 +371,11 @@ public final class Taxi: Env {
                 let rightState = Self.encode(
                     taxiRow: rightPos.0, taxiCol: rightPos.1, passLoc: newPassIdx, destIdx: destIdx)
 
+                let lateral = (1 - rainyProbability) / 2
                 return [
-                    (0.8, intendedState, -1.0, false),
-                    (0.1, leftState, -1.0, false),
-                    (0.1, rightState, -1.0, false),
+                    (rainyProbability, intendedState, -1.0, false),
+                    (lateral, leftState, -1.0, false),
+                    (lateral, rightState, -1.0, false),
                 ]
             } else {
                 let state = Self.encode(
@@ -443,7 +451,7 @@ public final class Taxi: Env {
         taxiOrientation = 0
 
         if ficklePassenger {
-            fickleStep = generator.uniform(in: 0...1) < 0.3
+            fickleStep = generator.uniform(in: 0...1) < Float(fickleProbability)
         } else {
             fickleStep = false
         }
@@ -541,7 +549,11 @@ public final class Taxi: Env {
                 return nil
             #endif
         case .rgbArray:
-            return nil
+            #if canImport(SwiftUI)
+                return .frame(renderRGBArray())
+            #else
+                return nil
+            #endif
         case .statePixels:
             print("[Gymnazo] Unsupported renderMode \(mode.rawValue).")
             return nil
@@ -583,47 +595,12 @@ public final class Taxi: Env {
     }
 
     #if canImport(SwiftUI)
-        @MainActor
-        private static func renderGUI(snapshot: TaxiRenderSnapshot, mode: RenderMode) -> CGImage? {
-            let view = TaxiCanvasView(snapshot: snapshot)
-
-            switch mode {
-            case .human:
-                #if canImport(PlaygroundSupport)
-                    PlaygroundPage.current.setLiveView(view)
-                #else
-                    print(
-                        "[Gymnazo] SwiftUI Canvas available via TaxiCanvasView; integrate it into your app UI."
-                    )
-                #endif
-                return nil
-            case .rgbArray:
-                if #available(macOS 13.0, iOS 16.0, *) {
-                    let renderer = ImageRenderer(content: view)
-                    #if os(macOS)
-                        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2.0
-                    #else
-                        renderer.scale = UIScreen.main.scale
-                    #endif
-                    return renderer.cgImage
-                } else {
-                    print("[Gymnazo] rgb_array rendering requires macOS 13/iOS 16.")
-                    return nil
-                }
-            case .ansi:
-                return nil
-            case .statePixels:
-                return nil
-            }
-        }
-
         public var latestRGBFrame: CGImage? {
             lastRGBFrame
         }
 
-        @MainActor
         public func renderRGBArray() -> CGImage? {
-            let image = Self.renderGUI(snapshot: currentSnapshot, mode: .rgbArray)
+            let image = ToyTextImageRenderer.image(taxi: currentSnapshot)
             lastRGBFrame = image
             return image
         }
@@ -666,256 +643,19 @@ public final class Taxi: Env {
             self.snapshot = snapshot
         }
 
-        private let cellSize: CGFloat = 60
-        private let gridRows: Int = 5
-        private let gridCols: Int = 5
-
-        private let locColors: [Color] = [.red, .green, .yellow, .blue]
-        private let locLabels: [String] = ["R", "G", "Y", "B"]
-        private let locs: [(row: Int, col: Int)] = [(0, 0), (0, 4), (4, 0), (4, 3)]
-
-        private let walls: [((Int, Int), (Int, Int))] = [
-            ((0, 1), (1, 1)),
-            ((3, 0), (4, 0)),
-            ((3, 2), (4, 2)),
-        ]
-
         public var body: some View {
             Canvas { context, size in
-                drawBackground(context: &context, size: size)
-                drawGrid(context: &context, size: size)
-                drawLocations(context: &context)
-                drawWalls(context: &context)
-                drawDestination(context: &context)
-                drawPassenger(context: &context)
-                drawTaxi(context: &context)
-            }
-            .frame(
-                width: CGFloat(gridCols) * cellSize + 40, height: CGFloat(gridRows) * cellSize + 60)
-        }
-
-        private func cellOrigin(row: Int, col: Int) -> CGPoint {
-            CGPoint(x: 20 + CGFloat(col) * cellSize, y: 20 + CGFloat(row) * cellSize)
-        }
-
-        private func cellCenter(row: Int, col: Int) -> CGPoint {
-            let origin = cellOrigin(row: row, col: col)
-            return CGPoint(x: origin.x + cellSize / 2, y: origin.y + cellSize / 2)
-        }
-
-        private func drawBackground(context: inout GraphicsContext, size: CGSize) {
-            let bgColor = Color(red: 0.2, green: 0.2, blue: 0.25)
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(bgColor))
-        }
-
-        private func drawGrid(context: inout GraphicsContext, size: CGSize) {
-            let gridColor = Color.gray.opacity(0.3)
-            let stroke = StrokeStyle(lineWidth: 1)
-
-            for row in 0..<gridRows {
-                for col in 0..<gridCols {
-                    let origin = cellOrigin(row: row, col: col)
-                    let rect = CGRect(
-                        origin: origin, size: CGSize(width: cellSize, height: cellSize))
-
-                    context.fill(Path(rect), with: .color(Color(red: 0.3, green: 0.3, blue: 0.35)))
-                    context.stroke(Path(rect), with: .color(gridColor), style: stroke)
+                context.withCGContext { cgContext in
+                    ToyTextImageRenderer.draw(
+                        taxi: snapshot,
+                        on: FrameCanvas(context: cgContext, size: size, origin: .topLeft)
+                    )
                 }
             }
-        }
-
-        private func drawLocations(context: inout GraphicsContext) {
-            for (i, loc) in locs.enumerated() {
-                let origin = cellOrigin(row: loc.row, col: loc.col)
-                let rect = CGRect(origin: origin, size: CGSize(width: cellSize, height: cellSize))
-
-                context.fill(Path(rect), with: .color(locColors[i].opacity(0.4)))
-
-                context.draw(
-                    Text(locLabels[i])
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(.white),
-                    at: CGPoint(x: origin.x + 12, y: origin.y + 12)
-                )
-            }
-        }
-
-        private func drawWalls(context: inout GraphicsContext) {
-            let wallColor = Color.white
-            let wallWidth: CGFloat = 4
-
-            for (start, end) in walls {
-                let startOrigin = cellOrigin(row: start.0, col: start.1)
-                let endOrigin = cellOrigin(row: end.0, col: end.1)
-
-                var path = Path()
-                path.move(to: CGPoint(x: startOrigin.x, y: startOrigin.y))
-                path.addLine(to: CGPoint(x: endOrigin.x, y: endOrigin.y + cellSize))
-
-                context.stroke(
-                    path, with: .color(wallColor),
-                    style: StrokeStyle(lineWidth: wallWidth, lineCap: .round))
-            }
-        }
-
-        private func drawDestination(context: inout GraphicsContext) {
-            let destLoc = locs[snapshot.destIdx]
-            let center = cellCenter(row: destLoc.row, col: destLoc.col)
-
-            let flagSize: CGFloat = 20
-            let poleHeight: CGFloat = 30
-
-            var polePath = Path()
-            polePath.move(to: CGPoint(x: center.x + 10, y: center.y + 15))
-            polePath.addLine(to: CGPoint(x: center.x + 10, y: center.y + 15 - poleHeight))
-            context.stroke(polePath, with: .color(.white), style: StrokeStyle(lineWidth: 2))
-
-            var flagPath = Path()
-            flagPath.move(to: CGPoint(x: center.x + 10, y: center.y + 15 - poleHeight))
-            flagPath.addLine(
-                to: CGPoint(x: center.x + 10 + flagSize, y: center.y + 15 - poleHeight + 8))
-            flagPath.addLine(to: CGPoint(x: center.x + 10, y: center.y + 15 - poleHeight + 16))
-            flagPath.closeSubpath()
-            context.fill(flagPath, with: .color(Color(red: 1.0, green: 0.0, blue: 1.0)))
-        }
-
-        private func drawPassenger(context: inout GraphicsContext) {
-            if snapshot.passIdx < 4 {
-                let passLoc = locs[snapshot.passIdx]
-                let center = cellCenter(row: passLoc.row, col: passLoc.col)
-                drawPersonShape(
-                    context: &context, at: CGPoint(x: center.x - 12, y: center.y), scale: 1.0,
-                    color: .cyan)
-            }
-        }
-
-        private func drawPersonShape(
-            context: inout GraphicsContext, at point: CGPoint, scale: CGFloat, color: Color
-        ) {
-            let headRadius: CGFloat = 6 * scale
-            let headCenter = CGPoint(x: point.x, y: point.y - 10 * scale)
-            let headPath = Path(
-                ellipseIn: CGRect(
-                    x: headCenter.x - headRadius,
-                    y: headCenter.y - headRadius,
-                    width: headRadius * 2,
-                    height: headRadius * 2
-                ))
-            context.fill(headPath, with: .color(color))
-
-            var bodyPath = Path()
-            bodyPath.move(to: CGPoint(x: point.x, y: point.y - 4 * scale))
-            bodyPath.addLine(to: CGPoint(x: point.x, y: point.y + 10 * scale))
-            context.stroke(
-                bodyPath, with: .color(color),
-                style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round))
-
-            var armsPath = Path()
-            armsPath.move(to: CGPoint(x: point.x - 8 * scale, y: point.y + 2 * scale))
-            armsPath.addLine(to: CGPoint(x: point.x + 8 * scale, y: point.y + 2 * scale))
-            context.stroke(
-                armsPath, with: .color(color),
-                style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round))
-
-            var legsPath = Path()
-            legsPath.move(to: CGPoint(x: point.x, y: point.y + 10 * scale))
-            legsPath.addLine(to: CGPoint(x: point.x - 6 * scale, y: point.y + 20 * scale))
-            legsPath.move(to: CGPoint(x: point.x, y: point.y + 10 * scale))
-            legsPath.addLine(to: CGPoint(x: point.x + 6 * scale, y: point.y + 20 * scale))
-            context.stroke(
-                legsPath, with: .color(color),
-                style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round))
-        }
-
-        private func drawTaxi(context: inout GraphicsContext) {
-            let center = cellCenter(row: snapshot.taxiRow, col: snapshot.taxiCol)
-            let hasPassenger = snapshot.passIdx == 4
-
-            let bodyColor = hasPassenger ? Color.green : Color.yellow
-            let bodyWidth: CGFloat = 36
-            let bodyHeight: CGFloat = 20
-            let roofWidth: CGFloat = 20
-            let roofHeight: CGFloat = 12
-            let wheelRadius: CGFloat = 5
-
-            let bodyRect = CGRect(
-                x: center.x - bodyWidth / 2,
-                y: center.y - bodyHeight / 2 + 4,
-                width: bodyWidth,
-                height: bodyHeight
+            .frame(
+                width: ToyTextImageRenderer.taxiSize.width,
+                height: ToyTextImageRenderer.taxiSize.height
             )
-            let bodyPath = Path(roundedRect: bodyRect, cornerRadius: 4)
-            context.fill(bodyPath, with: .color(bodyColor))
-            context.stroke(bodyPath, with: .color(.black), style: StrokeStyle(lineWidth: 1))
-
-            let roofRect = CGRect(
-                x: center.x - roofWidth / 2,
-                y: center.y - bodyHeight / 2 - roofHeight + 6,
-                width: roofWidth,
-                height: roofHeight
-            )
-            let roofPath = Path(roundedRect: roofRect, cornerRadius: 3)
-            context.fill(roofPath, with: .color(bodyColor.opacity(0.9)))
-            context.stroke(roofPath, with: .color(.black), style: StrokeStyle(lineWidth: 1))
-
-            let windowRect = CGRect(
-                x: center.x - roofWidth / 2 + 3,
-                y: center.y - bodyHeight / 2 - roofHeight + 9,
-                width: roofWidth - 6,
-                height: roofHeight - 6
-            )
-            context.fill(
-                Path(roundedRect: windowRect, cornerRadius: 2), with: .color(Color(white: 0.8)))
-
-            let leftWheelCenter = CGPoint(
-                x: center.x - bodyWidth / 3, y: center.y + bodyHeight / 2 + 2)
-            let rightWheelCenter = CGPoint(
-                x: center.x + bodyWidth / 3, y: center.y + bodyHeight / 2 + 2)
-
-            let leftWheelPath = Path(
-                ellipseIn: CGRect(
-                    x: leftWheelCenter.x - wheelRadius,
-                    y: leftWheelCenter.y - wheelRadius,
-                    width: wheelRadius * 2,
-                    height: wheelRadius * 2
-                ))
-            let rightWheelPath = Path(
-                ellipseIn: CGRect(
-                    x: rightWheelCenter.x - wheelRadius,
-                    y: rightWheelCenter.y - wheelRadius,
-                    width: wheelRadius * 2,
-                    height: wheelRadius * 2
-                ))
-
-            context.fill(leftWheelPath, with: .color(.black))
-            context.fill(rightWheelPath, with: .color(.black))
-
-            let hubRadius: CGFloat = 2
-            context.fill(
-                Path(
-                    ellipseIn: CGRect(
-                        x: leftWheelCenter.x - hubRadius,
-                        y: leftWheelCenter.y - hubRadius,
-                        width: hubRadius * 2,
-                        height: hubRadius * 2
-                    )), with: .color(.gray))
-            context.fill(
-                Path(
-                    ellipseIn: CGRect(
-                        x: rightWheelCenter.x - hubRadius,
-                        y: rightWheelCenter.y - hubRadius,
-                        width: hubRadius * 2,
-                        height: hubRadius * 2
-                    )), with: .color(.gray))
-
-            if hasPassenger {
-                drawPersonShape(
-                    context: &context,
-                    at: CGPoint(x: center.x + 18, y: center.y - 12),
-                    scale: 0.5,
-                    color: .cyan
-                )
-            }
         }
     }
 #endif
