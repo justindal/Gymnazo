@@ -14,37 +14,44 @@ public struct FlattenObservation: Wrapper {
     /// Creates the wrapper and computes the flattened observation space.
     public init(env: any Env) throws {
         self.env = env
-        let s = env.observationSpace
-        self.baseSpace = s
-        guard let box = try flattenSpaceToBox(s) else {
+        self.baseSpace = env.observationSpace
+        self.observationSpace = try Self.transformedSpace(env.observationSpace)
+    }
+
+    /// Returns the flattened ``Box`` for `space`.
+    ///
+    /// - Throws: ``GymnazoError/invalidObservationSpace`` when `space` doesn't flatten to a ``Box``.
+    public static func transformedSpace(_ space: any Space) throws -> Box {
+        guard let box = try flattenSpaceToBox(space) else {
             throw GymnazoError.invalidObservationSpace
         }
-        self.observationSpace = box
+        return box
+    }
+
+    /// Flattens one observation sampled from `space`.
+    public static func transform(_ observation: MLXArray, from space: any Space) throws -> MLXArray {
+        if let box = space as? Box {
+            return observation.reshaped([-1]).asType(box.dtype ?? .float32)
+        }
+        let flattened = try flatten(space: space, sample: observation)
+        guard let flatObs = flattened as? MLXArray else {
+            throw GymnazoError.invalidObservationType(
+                expected: String(describing: MLXArray.self),
+                actual: String(describing: type(of: flattened))
+            )
+        }
+        return flatObs
     }
 
     public mutating func reset(seed: UInt64?, options: EnvOptions?) throws -> Reset {
         let result = try env.reset(seed: seed, options: options)
-        let flattened = try flatten(space: baseSpace, sample: result.obs)
-        guard let flatObs = flattened as? MLXArray else {
-            throw GymnazoError.invalidObservationType(
-                expected: String(describing: MLXArray.self),
-                actual: String(describing: type(of: flattened))
-            )
-        }
-        return Reset(obs: flatObs, info: result.info)
+        return Reset(obs: try Self.transform(result.obs, from: baseSpace), info: result.info)
     }
 
     public mutating func step(_ action: MLXArray) throws -> Step {
         let result = try env.step(action)
-        let flattened = try flatten(space: baseSpace, sample: result.obs)
-        guard let flatObs = flattened as? MLXArray else {
-            throw GymnazoError.invalidObservationType(
-                expected: String(describing: MLXArray.self),
-                actual: String(describing: type(of: flattened))
-            )
-        }
         return Step(
-            obs: flatObs,
+            obs: try Self.transform(result.obs, from: baseSpace),
             reward: result.reward,
             terminated: result.terminated,
             truncated: result.truncated,
