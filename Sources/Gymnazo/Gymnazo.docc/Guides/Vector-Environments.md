@@ -174,6 +174,39 @@ try await env.close()
 
 Use ``ValueCollectionSession`` when one batched policy closure should own collection and overlapping sessions must be rejected. See <doc:Typed-Value-Boundary> for the complete typed workflow.
 
+### Typed Vector Wrappers
+
+Every typed vector conforms to ``ValueVectorEnvironment``, so wrappers stack in any order. Each wrapper is an actor that accepts `any ValueVectorEnvironment`, and chaining methods mirror the single-environment value wrappers:
+
+```swift
+let env = try await Gymnazo.makeValueVec("CartPole", numEnvs: 4, autoresetMode: .sameStep)
+    .observationsNormalized()
+    .rewardsNormalized(gamma: 0.99)
+    .recordingStatistics(bufferLength: 100)
+
+_ = try await env.reset(seed: 42)
+let result = try await env.step([.discrete(0), .discrete(1), .discrete(0), .discrete(1)])
+// Finished slots carry ["episode": ["r": ..., "l": ..., "t": ...]] in infos and finalInfos.
+try await env.close()  // Closes every wrapped layer and the base vector.
+```
+
+| Wrapper | Chaining method | Notes |
+| --- | --- | --- |
+| ``RecordEpisodeStatisticsValueVectorEnvironment`` | `recordingStatistics(bufferLength:statsKey:)` | Per-slot return, length, and time, under both `.nextStep` and `.sameStep` |
+| ``NormalizeObservationValueVectorEnvironment`` | `observationsNormalized(epsilon:updateRunningMean:)` | Box observations only |
+| ``NormalizeRewardValueVectorEnvironment`` | `rewardsNormalized(gamma:epsilon:updateRunningMean:)` | Per-slot discounted return, zeroed when a slot finishes |
+| ``ClipActionValueVectorEnvironment`` | `actionsClipped()` | Box actions |
+| ``RescaleActionValueVectorEnvironment`` | `actionsRescaled(min:max:)` | Finite box actions |
+| ``ClipRewardValueVectorEnvironment`` | `rewardsClipped(min:max:)` | |
+| ``FlattenObservationValueVectorEnvironment`` | `observationsFlattened()` | Any fixed-size ``ValueFlatteningSpace`` |
+| ``ReshapeObservationValueVectorEnvironment`` | `observationsReshaped(to:)` | Box observations |
+| ``RescaleObservationValueVectorEnvironment`` | `observationsRescaled(min:max:)` | Finite box observations |
+| ``DtypeObservationValueVectorEnvironment`` | `observationsCasted(to:_:)` | Per-observation conversion |
+| ``FilterObservationValueVectorEnvironment`` | `filteringObservation(keys:)` / `filteringObservation(indices:)` | Dictionary or tuple observations |
+| ``TransformAnyValueVectorEnvironment`` | `transformed(...)` | Custom batch transforms |
+
+Observation wrappers also transform `finalObservations`. Normalization uses ``RunningMeanStd``, which reports the unbiased sample variance. Wrappers that need a particular space throw ``GymnazoError/unsupportedSpaceOperation(operation:spaceType:)`` for any other space.
+
 ## Async Vector Environment
 
 `AsyncVectorEnv` preserves the compatibility API for existing `Env` clients. It provides both synchronous and asynchronous entry points while keeping compatibility environment access serialized:
@@ -265,7 +298,9 @@ func trainWithVectorEnv() async throws {
 - ``VectorEnv``
 - ``SyncVectorEnv``
 - ``AsyncVectorEnv``
+- ``ValueVectorEnvironment``
 - ``AnyValueVectorEnvironment``
+- ``TransformAnyValueVectorEnvironment``
 - ``SyncValueVectorEnvironment``
 - ``ParallelValueVectorEnvironment``
 - ``ValueCollectionSession``
