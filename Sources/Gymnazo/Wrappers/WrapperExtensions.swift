@@ -22,8 +22,8 @@ import MLX
 /// ```
 
 extension Env {
-    public func collectingRenders() -> RenderCollection {
-        RenderCollection(env: self)
+    public func collectingRenders(popFrames: Bool = true, resetClean: Bool = true) -> RenderCollection {
+        RenderCollection(env: self, popFrames: popFrames, resetClean: resetClean)
     }
 
     /// Wraps the environment with order enforcement.

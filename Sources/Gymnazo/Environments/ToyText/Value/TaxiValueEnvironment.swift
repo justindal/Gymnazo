@@ -16,6 +16,10 @@ public struct TaxiValueEnvironment: ValueEnvironment {
 
     private let rainy: Bool
     private let ficklePassenger: Bool
+    /// Probability that a rainy move goes in the intended direction.
+    public let rainyProbability: Double
+    /// Probability that a fickle passenger changes destination in an episode.
+    public let fickleProbability: Double
     private let initialStates: [Int]
     private var state = 0
     private var fickleStep = false
@@ -26,12 +30,27 @@ public struct TaxiValueEnvironment: ValueEnvironment {
     /// - Parameters:
     ///   - isRainy: Whether movement may drift to neighboring directions.
     ///   - ficklePassenger: Whether the passenger destination may change.
-    /// - Throws: If the value-space configuration fails.
-    public init(isRainy: Bool = false, ficklePassenger: Bool = false) throws {
+    ///   - rainyProbability: Probability of moving as intended when rainy; the rest is split
+    ///     evenly between the two lateral directions.
+    ///   - fickleProbability: Probability that a fickle passenger changes destination.
+    /// - Throws: If a probability is outside zero to one.
+    public init(
+        isRainy: Bool = false,
+        ficklePassenger: Bool = false,
+        rainyProbability: Double = 0.8,
+        fickleProbability: Double = 0.3
+    ) throws {
+        guard (0...1).contains(rainyProbability), (0...1).contains(fickleProbability) else {
+            throw GymnazoError.invalidConfiguration(
+                "rainy_probability and fickle_probability must be between zero and one."
+            )
+        }
         valueObservationSpace = try DiscreteValueSpace(n: 500)
         valueActionSpace = try DiscreteValueSpace(n: 6)
         rainy = isRainy
         self.ficklePassenger = ficklePassenger
+        self.rainyProbability = rainyProbability
+        self.fickleProbability = fickleProbability
         initialStates = (0..<5).flatMap { row in
             (0..<5).flatMap { column in
                 (0..<4).flatMap { passenger in
@@ -69,7 +88,7 @@ public struct TaxiValueEnvironment: ValueEnvironment {
             throw GymnazoError.invalidState("Random generator is unavailable.")
         }
         state = initialStates[Int.random(in: initialStates.indices, using: &generator)]
-        fickleStep = ficklePassenger && generator.uniform(in: 0...1) < 0.3
+        fickleStep = ficklePassenger && generator.uniform(in: 0...1) < Float(fickleProbability)
         self.generator = generator
         return ValueReset(
             observation: state,
@@ -110,7 +129,8 @@ public struct TaxiValueEnvironment: ValueEnvironment {
                 )
             {
                 let choices = [moves.intended, moves.left, moves.right]
-                let weights = [0.8, 0.1, 0.1]
+                let lateral = (1 - rainyProbability) / 2
+                let weights = [rainyProbability, lateral, lateral]
                 let index = generator.weightedIndex(weights) ?? 0
                 selected = choices[index]
                 probability = weights[index]

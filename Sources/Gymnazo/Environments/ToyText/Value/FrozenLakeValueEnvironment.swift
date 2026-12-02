@@ -29,12 +29,14 @@ public struct FrozenLakeValueEnvironment: ValueEnvironment {
     ///   - mapName: Bundled map name when desc is nil.
     ///   - isSlippery: Whether actions drift to neighboring directions.
     ///   - successRate: Probability of taking the selected direction.
+    ///   - rewardSchedule: Rewards for reaching goal, hole, and frozen tiles.
     /// - Throws: If the map or success rate is invalid.
     public init(
         desc: [String]? = nil,
         mapName: String = "4x4",
         isSlippery: Bool = true,
-        successRate: Float = 1 / 3
+        successRate: Float = 1 / 3,
+        rewardSchedule: FrozenLakeRewardSchedule = .standard
     ) throws {
         guard (0...1).contains(successRate) else {
             throw GymnazoError.invalidConfiguration(
@@ -62,7 +64,8 @@ public struct FrozenLakeValueEnvironment: ValueEnvironment {
         transitions = Self.makeTransitions(
             cells: cells,
             slippery: isSlippery,
-            successRate: Double(successRate)
+            successRate: Double(successRate),
+            rewardSchedule: rewardSchedule
         )
     }
 
@@ -163,7 +166,8 @@ public struct FrozenLakeValueEnvironment: ValueEnvironment {
     private static func makeTransitions(
         cells: [[Character]],
         slippery: Bool,
-        successRate: Double
+        successRate: Double,
+        rewardSchedule: FrozenLakeRewardSchedule
     ) -> [[[Transition]]] {
         let rows = cells.count
         let columns = cells[0].count
@@ -210,7 +214,9 @@ public struct FrozenLakeValueEnvironment: ValueEnvironment {
                         return Transition(
                             probability: probability,
                             nextState: next.row * columns + next.column,
-                            reward: tile == "G" ? 1 : 0,
+                            reward: tile == "G"
+                                ? rewardSchedule.goal
+                                : tile == "H" ? rewardSchedule.hole : rewardSchedule.frozen,
                             terminated: tile == "G" || tile == "H"
                         )
                     }

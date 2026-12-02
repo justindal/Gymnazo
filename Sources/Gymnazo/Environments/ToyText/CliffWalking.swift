@@ -10,9 +10,6 @@ import MLX
         import UIKit
     #endif
 #endif
-#if canImport(PlaygroundSupport)
-    import PlaygroundSupport
-#endif
 
 /// Cliff walking involves crossing a gridworld from start to goal while avoiding falling off a cliff.
 ///
@@ -273,7 +270,11 @@ public final class CliffWalking: Env {
                 return nil
             #endif
         case .rgbArray:
-            return nil
+            #if canImport(SwiftUI)
+                return .frame(renderRGBArray())
+            #else
+                return nil
+            #endif
         case .statePixels:
             print("[Gymnazo] Unsupported renderMode \(mode.rawValue).")
             return nil
@@ -313,47 +314,12 @@ public final class CliffWalking: Env {
     }
 
     #if canImport(SwiftUI)
-        @MainActor
-        private static func renderGUI(snapshot: CliffWalkingRenderSnapshot, mode: RenderMode)
-            -> CGImage?
-        {
-            let view = CliffWalkingCanvasView(snapshot: snapshot)
-
-            switch mode {
-            case .human:
-                #if canImport(PlaygroundSupport)
-                    PlaygroundPage.current.setLiveView(view)
-                #else
-                    print(
-                        "[Gymnazo] SwiftUI Canvas available via CliffWalkingCanvasView; integrate it into your app UI."
-                    )
-                #endif
-                return nil
-            case .rgbArray:
-                if #available(macOS 13.0, iOS 16.0, *) {
-                    let renderer = ImageRenderer(content: view)
-                    #if os(macOS)
-                        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2.0
-                    #else
-                        renderer.scale = UIScreen.main.scale
-                    #endif
-                    return renderer.cgImage
-                } else {
-                    print("[Gymnazo] rgb_array rendering requires macOS 13/iOS 16.")
-                    return nil
-                }
-            case .ansi, .statePixels:
-                return nil
-            }
-        }
-
         public var latestRGBFrame: CGImage? {
             lastRGBFrame
         }
 
-        @MainActor
         public func renderRGBArray() -> CGImage? {
-            let image = Self.renderGUI(snapshot: currentSnapshot, mode: .rgbArray)
+            let image = ToyTextImageRenderer.image(cliffWalking: currentSnapshot)
             lastRGBFrame = image
             return image
         }
@@ -390,199 +356,19 @@ public final class CliffWalking: Env {
             self.snapshot = snapshot
         }
 
-        private let cellWidth: CGFloat = 50
-        private let cellHeight: CGFloat = 50
-        private let numRows = 4
-        private let numCols = 12
-
         public var body: some View {
             Canvas { context, size in
-                drawBackground(context: &context, size: size)
-                drawGrid(context: &context)
-                drawCliff(context: &context)
-                drawStart(context: &context)
-                drawGoal(context: &context)
-                drawPlayer(context: &context)
+                context.withCGContext { cgContext in
+                    ToyTextImageRenderer.draw(
+                        cliffWalking: snapshot,
+                        on: FrameCanvas(context: cgContext, size: size, origin: .topLeft)
+                    )
+                }
             }
             .frame(
-                width: CGFloat(numCols) * cellWidth + 40, height: CGFloat(numRows) * cellHeight + 40
+                width: ToyTextImageRenderer.cliffWalkingSize.width,
+                height: ToyTextImageRenderer.cliffWalkingSize.height
             )
-        }
-
-        private func cellOrigin(row: Int, col: Int) -> CGPoint {
-            CGPoint(x: 20 + CGFloat(col) * cellWidth, y: 20 + CGFloat(row) * cellHeight)
-        }
-
-        private func cellCenter(row: Int, col: Int) -> CGPoint {
-            let origin = cellOrigin(row: row, col: col)
-            return CGPoint(x: origin.x + cellWidth / 2, y: origin.y + cellHeight / 2)
-        }
-
-        private func drawBackground(context: inout GraphicsContext, size: CGSize) {
-            let bgColor = Color(red: 0.4, green: 0.6, blue: 0.4)
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(bgColor))
-        }
-
-        private func drawGrid(context: inout GraphicsContext) {
-            for row in 0..<numRows {
-                for col in 0..<numCols {
-                    let origin = cellOrigin(row: row, col: col)
-                    let rect = CGRect(
-                        origin: origin, size: CGSize(width: cellWidth, height: cellHeight))
-
-                    let isAlternate = (row + col) % 2 == 0
-                    let cellColor =
-                        isAlternate
-                        ? Color(red: 0.5, green: 0.7, blue: 0.5)
-                        : Color(red: 0.45, green: 0.65, blue: 0.45)
-
-                    context.fill(Path(rect), with: .color(cellColor))
-                    context.stroke(
-                        Path(rect), with: .color(Color(white: 0.3, opacity: 0.3)),
-                        style: StrokeStyle(lineWidth: 1))
-                }
-            }
-        }
-
-        private func drawCliff(context: inout GraphicsContext) {
-            for col in 1..<(numCols - 1) {
-                let origin = cellOrigin(row: 3, col: col)
-                let rect = CGRect(
-                    origin: origin, size: CGSize(width: cellWidth, height: cellHeight))
-
-                let cliffColor = Color(red: 0.3, green: 0.15, blue: 0.1)
-                context.fill(Path(rect), with: .color(cliffColor))
-
-                context.drawLayer { layerContext in
-                    let stripeSpacing: CGFloat = 8
-                    var stripePath = Path()
-                    for i in stride(from: 0, to: cellWidth + cellHeight, by: stripeSpacing) {
-                        stripePath.move(to: CGPoint(x: origin.x + i, y: origin.y))
-                        stripePath.addLine(to: CGPoint(x: origin.x, y: origin.y + i))
-                    }
-                    layerContext.clip(to: Path(rect))
-                    layerContext.stroke(
-                        stripePath, with: .color(Color.red.opacity(0.4)),
-                        style: StrokeStyle(lineWidth: 2))
-                }
-            }
-
-            for col in 1..<(numCols - 1) {
-                let center = cellCenter(row: 3, col: col)
-                context.draw(
-                    Text("!")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundColor(.yellow),
-                    at: center
-                )
-            }
-        }
-
-        private func drawStart(context: inout GraphicsContext) {
-            let center = cellCenter(row: 3, col: 0)
-
-            let flagPoleHeight: CGFloat = 30
-            var polePath = Path()
-            polePath.move(to: CGPoint(x: center.x - 10, y: center.y + 15))
-            polePath.addLine(to: CGPoint(x: center.x - 10, y: center.y + 15 - flagPoleHeight))
-            context.stroke(polePath, with: .color(.white), style: StrokeStyle(lineWidth: 3))
-
-            var flagPath = Path()
-            flagPath.move(to: CGPoint(x: center.x - 10, y: center.y + 15 - flagPoleHeight))
-            flagPath.addLine(to: CGPoint(x: center.x + 10, y: center.y + 15 - flagPoleHeight + 8))
-            flagPath.addLine(to: CGPoint(x: center.x - 10, y: center.y + 15 - flagPoleHeight + 16))
-            flagPath.closeSubpath()
-            context.fill(flagPath, with: .color(.green))
-            context.stroke(flagPath, with: .color(.white), style: StrokeStyle(lineWidth: 1))
-
-            context.draw(
-                Text("S")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(.white),
-                at: CGPoint(x: center.x, y: center.y + 10)
-            )
-        }
-
-        private func drawGoal(context: inout GraphicsContext) {
-            let center = cellCenter(row: 3, col: 11)
-
-            let starRadius: CGFloat = 18
-            let innerRadius: CGFloat = 8
-            let points = 5
-
-            var starPath = Path()
-            for i in 0..<(points * 2) {
-                let radius = i % 2 == 0 ? starRadius : innerRadius
-                let angle = Double(i) * .pi / Double(points) - .pi / 2
-                let point = CGPoint(
-                    x: center.x + CGFloat(cos(angle)) * radius,
-                    y: center.y + CGFloat(sin(angle)) * radius
-                )
-                if i == 0 {
-                    starPath.move(to: point)
-                } else {
-                    starPath.addLine(to: point)
-                }
-            }
-            starPath.closeSubpath()
-
-            context.fill(starPath, with: .color(.yellow))
-            context.stroke(starPath, with: .color(.orange), style: StrokeStyle(lineWidth: 2))
-
-            context.draw(
-                Text("G")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(.orange),
-                at: center
-            )
-        }
-
-        private func drawPlayer(context: inout GraphicsContext) {
-            let center = cellCenter(row: snapshot.playerRow, col: snapshot.playerCol)
-
-            let bodyRadius: CGFloat = 14
-            let bodyPath = Path(
-                ellipseIn: CGRect(
-                    x: center.x - bodyRadius,
-                    y: center.y - bodyRadius,
-                    width: bodyRadius * 2,
-                    height: bodyRadius * 2
-                ))
-            context.fill(bodyPath, with: .color(.blue))
-            context.stroke(bodyPath, with: .color(.white), style: StrokeStyle(lineWidth: 2))
-
-            if let action = snapshot.lastAction {
-                let arrowLength: CGFloat = 8
-                let arrowWidth: CGFloat = 6
-
-                let angle: Double
-                switch action {
-                case 0: angle = -.pi / 2
-                case 1: angle = 0
-                case 2: angle = .pi / 2
-                case 3: angle = .pi
-                default: angle = 0
-                }
-
-                let tipX = center.x + cos(angle) * (bodyRadius + 2)
-                let tipY = center.y + sin(angle) * (bodyRadius + 2)
-
-                var arrowPath = Path()
-                arrowPath.move(to: CGPoint(x: tipX, y: tipY))
-                arrowPath.addLine(
-                    to: CGPoint(
-                        x: tipX - cos(angle) * arrowLength + cos(angle + .pi / 2) * arrowWidth / 2,
-                        y: tipY - sin(angle) * arrowLength + sin(angle + .pi / 2) * arrowWidth / 2
-                    ))
-                arrowPath.addLine(
-                    to: CGPoint(
-                        x: tipX - cos(angle) * arrowLength - cos(angle + .pi / 2) * arrowWidth / 2,
-                        y: tipY - sin(angle) * arrowLength - sin(angle + .pi / 2) * arrowWidth / 2
-                    ))
-                arrowPath.closeSubpath()
-
-                context.fill(arrowPath, with: .color(.white))
-            }
         }
     }
 #endif

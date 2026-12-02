@@ -164,6 +164,29 @@ public actor ValueGymnazoRegistry {
         specs[acrobot.id] = acrobot
         specs[mountainCarContinuous.id] = mountainCarContinuous
         installBundledEnvironmentSpecs()
+        installGymnasiumAliases()
+    }
+
+    /// Registers Gymnasium's versioned ids with Gymnasium's options, limits and thresholds.
+    private func installGymnasiumAliases() {
+        for alias in GymnasiumAlias.all {
+            guard specs[alias.id] == nil, let base = specs[alias.base] else { continue }
+            let baseEntryPoint = base.entryPoint
+            let aliasOptions = alias.options
+            install(
+                ValueEnvSpec(
+                    id: alias.id,
+                    entryPoint: { options in try baseEntryPoint(aliasOptions.merging(options)) },
+                    displayName: base.displayName,
+                    description: base.description,
+                    category: base.category,
+                    metadata: base.metadata,
+                    maxEpisodeSteps: alias.maxEpisodeSteps,
+                    rewardThreshold: alias.rewardThreshold,
+                    nondeterministic: base.nondeterministic
+                )
+            )
+        }
     }
 
     private func installBundledEnvironmentSpecs() {
@@ -186,7 +209,8 @@ public actor ValueGymnazoRegistry {
                 displayName: "Frozen Lake",
                 description: "Navigate a frozen lake without falling into holes.",
                 category: .toyText,
-                maxEpisodeSteps: 100
+                maxEpisodeSteps: 100,
+                rewardThreshold: 0.70
             )
         )
         install(
@@ -199,7 +223,8 @@ public actor ValueGymnazoRegistry {
                 displayName: "Frozen Lake 8x8",
                 description: "Navigate a larger frozen lake without falling into holes.",
                 category: .toyText,
-                maxEpisodeSteps: 200
+                maxEpisodeSteps: 200,
+                rewardThreshold: 0.85
             )
         )
         install(
@@ -218,7 +243,8 @@ public actor ValueGymnazoRegistry {
                 displayName: "Taxi",
                 description: "Pick up and deliver passengers in a grid world.",
                 category: .toyText,
-                maxEpisodeSteps: 200
+                maxEpisodeSteps: 200,
+                rewardThreshold: 8
             )
         )
         install(
@@ -271,7 +297,8 @@ public actor ValueGymnazoRegistry {
                 displayName: "Lunar Lander",
                 description: "Land a rocket using discrete thruster controls.",
                 category: .box2D,
-                maxEpisodeSteps: 1000
+                maxEpisodeSteps: 1000,
+                rewardThreshold: 200
             )
         )
         install(
@@ -284,7 +311,8 @@ public actor ValueGymnazoRegistry {
                 displayName: "Lunar Lander Continuous",
                 description: "Land a rocket using continuous thruster controls.",
                 category: .box2D,
-                maxEpisodeSteps: 1000
+                maxEpisodeSteps: 1000,
+                rewardThreshold: 200
             )
         )
         install(
@@ -323,109 +351,72 @@ public actor ValueGymnazoRegistry {
 
     private static func cartPoleEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
         { options in
-            guard options.isEmpty else {
-                throw GymnazoError.invalidConfiguration(
-                    "CartPole does not support creation options.")
-            }
-            return AnyValueEnvironment(id: id, try CartPoleValueEnvironment())
+            try EnvOptionParser.validate(options, supported: ["sutton_barto_reward"], environment: "CartPole")
+            return AnyValueEnvironment(
+                id: id,
+                try CartPoleValueEnvironment(
+                    suttonBartoReward: try EnvOptionParser.bool(
+                        options, "sutton_barto_reward", default: false)
+                )
+            )
         }
     }
 
     private static func flappyBirdEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
         { options in
-            guard options.isEmpty else {
-                throw GymnazoError.invalidConfiguration(
-                    "FlappyBird does not support creation options."
-                )
-            }
+            try EnvOptionParser.validate(options, supported: [], environment: "FlappyBird")
             return AnyValueEnvironment(id: id, try FlappyBirdValueEnvironment())
         }
     }
 
     private static func snakeEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
         { options in
-            guard options.isEmpty else {
-                throw GymnazoError.invalidConfiguration(
-                    "Snake does not support creation options."
-                )
-            }
+            try EnvOptionParser.validate(options, supported: [], environment: "Snake")
             return AnyValueEnvironment(id: id, try SnakeValueEnvironment())
         }
     }
 
     private static func twentyFortyEightEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
         { options in
-            guard options.isEmpty else {
-                throw GymnazoError.invalidConfiguration(
-                    "2048 does not support creation options."
-                )
-            }
+            try EnvOptionParser.validate(options, supported: [], environment: "2048")
             return AnyValueEnvironment(id: id, try TwentyFortyEightValueEnvironment())
         }
     }
 
     private static func mountainCarEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
         { options in
-            let supported = Set(["goal_velocity"])
-            let unsupported = Set(options.storage.keys).subtracting(supported)
-            guard unsupported.isEmpty else {
-                throw GymnazoError.invalidConfiguration(
-                    "MountainCar does not support creation options: \(unsupported.sorted().joined(separator: ", "))."
-                )
-            }
-            let goalVelocity = try floatValue(
-                options["goal_velocity"],
-                key: "goal_velocity",
-                default: 0
-            )
+            try EnvOptionParser.validate(options, supported: ["goal_velocity"], environment: "MountainCar")
             return AnyValueEnvironment(
                 id: id,
-                try MountainCarValueEnvironment(goalVelocity: goalVelocity)
+                try MountainCarValueEnvironment(
+                    goalVelocity: try EnvOptionParser.float(options, "goal_velocity", default: 0)
+                )
             )
         }
     }
 
     private static func pendulumEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
         { options in
-            let supported = Set(["g"])
-            let unsupported = Set(options.storage.keys).subtracting(supported)
-            guard unsupported.isEmpty else {
-                throw GymnazoError.invalidConfiguration(
-                    "Pendulum does not support creation options: \(unsupported.sorted().joined(separator: ", "))."
-                )
-            }
-            let gravity = try floatValue(options["g"], key: "g", default: 10)
+            try EnvOptionParser.validate(options, supported: ["g"], environment: "Pendulum")
             return AnyValueEnvironment(
                 id: id,
-                try PendulumValueEnvironment(g: gravity)
+                try PendulumValueEnvironment(g: try EnvOptionParser.float(options, "g", default: 10))
             )
         }
     }
 
     private static func acrobotEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
         { options in
-            let supported = Set(["torque_noise_max", "book_or_nips"])
-            let unsupported = Set(options.storage.keys).subtracting(supported)
-            guard unsupported.isEmpty else {
-                throw GymnazoError.invalidConfiguration(
-                    "Acrobot does not support creation options: \(unsupported.sorted().joined(separator: ", "))."
-                )
-            }
-            let noise = try floatValue(
-                options["torque_noise_max"],
-                key: "torque_noise_max",
-                default: 0
-            )
-            let mode = options["book_or_nips"] as? String ?? "book"
+            try EnvOptionParser.validate(
+                options, supported: ["torque_noise_max", "book_or_nips"], environment: "Acrobot")
+            let mode = try EnvOptionParser.string(options, "book_or_nips", default: "book")
             guard mode == "book" || mode == "nips" else {
-                throw GymnazoError.invalidConfiguration(
-                    "book_or_nips must be book or nips."
-                )
+                throw GymnazoError.invalidConfiguration("book_or_nips must be book or nips.")
             }
             return AnyValueEnvironment(
                 id: id,
                 try AcrobotValueEnvironment(
-                    torqueNoiseMax: noise,
+                    torqueNoiseMax: try EnvOptionParser.float(options, "torque_noise_max", default: 0),
                     useNipsDynamics: mode == "nips"
                 )
             )
@@ -436,21 +427,13 @@ public actor ValueGymnazoRegistry {
         id: String
     ) -> ValueEnvSpec.EntryPoint {
         { options in
-            let supported = Set(["goal_velocity"])
-            let unsupported = Set(options.storage.keys).subtracting(supported)
-            guard unsupported.isEmpty else {
-                throw GymnazoError.invalidConfiguration(
-                    "MountainCarContinuous does not support creation options: \(unsupported.sorted().joined(separator: ", "))."
-                )
-            }
-            let goalVelocity = try floatValue(
-                options["goal_velocity"],
-                key: "goal_velocity",
-                default: 0
-            )
+            try EnvOptionParser.validate(
+                options, supported: ["goal_velocity"], environment: "MountainCarContinuous")
             return AnyValueEnvironment(
                 id: id,
-                try MountainCarContinuousValueEnvironment(goalVelocity: goalVelocity)
+                try MountainCarContinuousValueEnvironment(
+                    goalVelocity: try EnvOptionParser.float(options, "goal_velocity", default: 0)
+                )
             )
         }
     }
@@ -460,34 +443,20 @@ public actor ValueGymnazoRegistry {
         defaultMap: String = "4x4"
     ) -> ValueEnvSpec.EntryPoint {
         { options in
-            try validateOptions(
+            try EnvOptionParser.validate(
                 options,
-                supported: ["desc", "map_name", "is_slippery", "success_rate"]
+                supported: ["desc", "map_name", "is_slippery", "success_rate", "reward_schedule"],
+                environment: id
             )
-            let description = options["desc"] as? [String]
-            let mapName = options["map_name"] as? String ?? defaultMap
-            let slippery = try boolValue(
-                options["is_slippery"],
-                key: "is_slippery",
-                default: true
-            )
-            let successRate = try floatValue(
-                options["success_rate"],
-                key: "success_rate",
-                default: 1 / 3
-            )
-            guard (0...1).contains(successRate) else {
-                throw GymnazoError.invalidConfiguration(
-                    "success_rate must be between zero and one."
-                )
-            }
             return AnyValueEnvironment(
                 id: id,
                 try FrozenLakeValueEnvironment(
-                    desc: description,
-                    mapName: mapName,
-                    isSlippery: slippery,
-                    successRate: successRate
+                    desc: try EnvOptionParser.stringArray(options, "desc"),
+                    mapName: try EnvOptionParser.string(options, "map_name", default: defaultMap),
+                    isSlippery: try EnvOptionParser.bool(options, "is_slippery", default: true),
+                    successRate: Float(
+                        try EnvOptionParser.probability(options, "success_rate", default: 1.0 / 3.0)),
+                    rewardSchedule: try EnvOptionParser.rewardSchedule(options)
                 )
             )
         }
@@ -495,73 +464,66 @@ public actor ValueGymnazoRegistry {
 
     private static func blackjackEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
         { options in
-            try validateOptions(options, supported: ["natural", "sab"])
-            let natural = try boolValue(options["natural"], key: "natural", default: false)
-            let sab = try boolValue(options["sab"], key: "sab", default: false)
+            try EnvOptionParser.validate(options, supported: ["natural", "sab"], environment: "Blackjack")
             return AnyValueEnvironment(
                 id: id,
-                try BlackjackValueEnvironment(natural: natural, sab: sab)
+                try BlackjackValueEnvironment(
+                    natural: try EnvOptionParser.bool(options, "natural", default: false),
+                    sab: try EnvOptionParser.bool(options, "sab", default: false)
+                )
             )
         }
     }
 
     private static func taxiEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
         { options in
-            try validateOptions(options, supported: ["is_rainy", "fickle_passenger"])
-            let rainy = try boolValue(options["is_rainy"], key: "is_rainy", default: false)
-            let fickle = try boolValue(
-                options["fickle_passenger"],
-                key: "fickle_passenger",
-                default: false
+            try EnvOptionParser.validate(
+                options,
+                supported: ["is_rainy", "fickle_passenger", "rainy_probability", "fickle_probability"],
+                environment: "Taxi"
             )
             return AnyValueEnvironment(
                 id: id,
-                try TaxiValueEnvironment(isRainy: rainy, ficklePassenger: fickle)
+                try TaxiValueEnvironment(
+                    isRainy: try EnvOptionParser.bool(options, "is_rainy", default: false),
+                    ficklePassenger: try EnvOptionParser.bool(options, "fickle_passenger", default: false),
+                    rainyProbability: try EnvOptionParser.probability(
+                        options, "rainy_probability", default: 0.8),
+                    fickleProbability: try EnvOptionParser.probability(
+                        options, "fickle_probability", default: 0.3)
+                )
             )
         }
     }
 
     private static func cliffWalkingEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
         { options in
-            try validateOptions(options, supported: ["is_slippery"])
-            let slippery = try boolValue(
-                options["is_slippery"],
-                key: "is_slippery",
-                default: false
-            )
+            try EnvOptionParser.validate(options, supported: ["is_slippery"], environment: "CliffWalking")
             return AnyValueEnvironment(
                 id: id,
-                try CliffWalkingValueEnvironment(isSlippery: slippery)
+                try CliffWalkingValueEnvironment(
+                    isSlippery: try EnvOptionParser.bool(options, "is_slippery", default: false)
+                )
             )
         }
     }
 
+    /// Gymnasium's `continuous` option selects the discrete or continuous lander.
     private static func lunarLanderEntryPoint(
         id: String,
-        continuous: Bool
+        continuous continuousDefault: Bool
     ) -> ValueEnvSpec.EntryPoint {
         { options in
-            try validateOptions(
+            try EnvOptionParser.validate(
                 options,
-                supported: ["gravity", "enable_wind", "wind_power", "turbulence_power"]
+                supported: ["continuous", "gravity", "enable_wind", "wind_power", "turbulence_power"],
+                environment: id
             )
-            let gravity = try floatValue(options["gravity"], key: "gravity", default: -10)
-            let enableWind = try boolValue(
-                options["enable_wind"],
-                key: "enable_wind",
-                default: false
-            )
-            let windPower = try floatValue(
-                options["wind_power"],
-                key: "wind_power",
-                default: 15
-            )
-            let turbulencePower = try floatValue(
-                options["turbulence_power"],
-                key: "turbulence_power",
-                default: 1.5
-            )
-            if continuous {
+            let gravity = try EnvOptionParser.float(options, "gravity", default: -10)
+            let enableWind = try EnvOptionParser.bool(options, "enable_wind", default: false)
+            let windPower = try EnvOptionParser.float(options, "wind_power", default: 15)
+            let turbulencePower = try EnvOptionParser.float(options, "turbulence_power", default: 1.5)
+            if try EnvOptionParser.bool(options, "continuous", default: continuousDefault) {
                 let base = try LunarLanderContinuous(
                     gravity: gravity,
                     enableWind: enableWind,
@@ -597,31 +559,21 @@ public actor ValueGymnazoRegistry {
         }
     }
 
+    /// Gymnasium's `continuous: false` selects the five-action car.
     private static func carRacingEntryPoint(
         id: String,
-        continuous: Bool
+        continuous continuousDefault: Bool
     ) -> ValueEnvSpec.EntryPoint {
         { options in
-            try validateOptions(
+            try EnvOptionParser.validate(
                 options,
-                supported: ["lap_complete_percent", "domain_randomize"]
+                supported: ["continuous", "lap_complete_percent", "domain_randomize"],
+                environment: id
             )
-            let lapComplete = try floatValue(
-                options["lap_complete_percent"],
-                key: "lap_complete_percent",
-                default: 0.95
-            )
-            guard (0...1).contains(lapComplete) else {
-                throw GymnazoError.invalidConfiguration(
-                    "lap_complete_percent must be between zero and one."
-                )
-            }
-            let randomize = try boolValue(
-                options["domain_randomize"],
-                key: "domain_randomize",
-                default: false
-            )
-            if continuous {
+            let lapComplete = Float(
+                try EnvOptionParser.probability(options, "lap_complete_percent", default: 0.95))
+            let randomize = try EnvOptionParser.bool(options, "domain_randomize", default: false)
+            if try EnvOptionParser.bool(options, "continuous", default: continuousDefault) {
                 let base = CarRacing(
                     lapCompletePercent: lapComplete,
                     domainRandomize: randomize
@@ -670,53 +622,6 @@ public actor ValueGymnazoRegistry {
         )
     }
 
-    private static func validateOptions(
-        _ options: EnvOptions,
-        supported: Set<String>
-    ) throws {
-        let unsupported = Set(options.storage.keys).subtracting(supported)
-        guard unsupported.isEmpty else {
-            throw GymnazoError.invalidConfiguration(
-                "Unsupported creation options: \(unsupported.sorted().joined(separator: ", "))."
-            )
-        }
-    }
-
-    private static func boolValue(
-        _ value: (any Sendable)?,
-        key: String,
-        default defaultValue: Bool
-    ) throws -> Bool {
-        guard let value else { return defaultValue }
-        guard let result = value as? Bool else {
-            throw GymnazoError.invalidConfiguration("\(key) must be a Boolean.")
-        }
-        return result
-    }
-
-    private static func floatValue(
-        _ value: (any Sendable)?,
-        key: String,
-        default defaultValue: Float
-    ) throws -> Float {
-        let result: Float
-        switch value {
-        case nil:
-            result = defaultValue
-        case let float as Float:
-            result = float
-        case let double as Double:
-            result = Float(double)
-        case let int as Int:
-            result = Float(int)
-        default:
-            throw GymnazoError.invalidConfiguration("\(key) must be numeric.")
-        }
-        guard result.isFinite else {
-            throw GymnazoError.invalidConfiguration("\(key) must be finite.")
-        }
-        return result
-    }
 }
 
 extension Gymnazo {

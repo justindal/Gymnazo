@@ -13,8 +13,10 @@ public struct MetroRunner: Env {
     private var environment: MetroRunnerValueEnvironment
 
     public init(renderMode: RenderMode? = nil, config: MetroRunnerConfig = MetroRunnerConfig()) throws {
-        guard renderMode == nil || renderMode == .human || renderMode == .ansi else {
-            throw GymnazoError.invalidConfiguration("MetroRunner supports human snapshots and ANSI rendering.")
+        guard renderMode != .statePixels else {
+            throw GymnazoError.invalidConfiguration(
+                "MetroRunner supports human snapshots, rgb_array frames, and ANSI rendering."
+            )
         }
         self.environment = try MetroRunnerValueEnvironment(config: config)
         self.renderMode = renderMode
@@ -55,6 +57,7 @@ public struct MetroRunner: Env {
         switch renderMode {
         case nil: return nil
         case .human: return .other(currentSnapshot)
+        case .rgbArray: return .frame(MetroRunnerImageRenderer.image(snapshot: currentSnapshot))
         case .ansi:
             let s = currentSnapshot
             return .ansi("Metro Run | distance \(Int(s.distance)) | coins \(s.coins) | score \(s.score) | \(s.dead ? "crashed" : "running")")

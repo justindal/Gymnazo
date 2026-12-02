@@ -280,7 +280,7 @@ public struct Acrobot: Env {
                 return nil
             #endif
         case .rgbArray:
-            return nil
+            return .frame(ClassicControlImageRenderer.image(acrobot: currentSnapshot))
         case .ansi, .statePixels:
             return nil
         }

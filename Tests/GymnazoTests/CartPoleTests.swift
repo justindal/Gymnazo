@@ -281,12 +281,13 @@ struct CartPoleTests {
     }
 
     @Test
-    func testRenderRgbArrayNotImplemented() async throws {
+    func testRenderRgbArrayReturnsFrame() async throws {
         var env = try await makeCartPole(renderMode: .rgbArray)
         _ = try env.reset(seed: 42)
 
         let result = try env.render()
-        #expect(result == nil)
+        #expect(result?.image?.width == 600)
+        #expect(result?.image?.height == 400)
     }
 
     @Test
