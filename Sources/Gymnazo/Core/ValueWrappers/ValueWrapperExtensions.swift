@@ -36,11 +36,9 @@ extension ValueEnvironment {
         min minimum: Double? = nil,
         max maximum: Double? = nil
     ) throws -> ClipRewardValueEnvironment<Self> {
-        if let minimum, let maximum, minimum > maximum {
-            throw GymnazoError.invalidConfiguration("Reward clipping bounds are reversed.")
-        }
+        try ValueWrapperTransforms.validateRewardBounds(min: minimum, max: maximum)
         return TransformRewardValueEnvironment(self) { reward in
-            Swift.min(Swift.max(reward, minimum ?? -.infinity), maximum ?? .infinity)
+            ValueWrapperTransforms.clipReward(reward, min: minimum, max: maximum)
         }
     }
 

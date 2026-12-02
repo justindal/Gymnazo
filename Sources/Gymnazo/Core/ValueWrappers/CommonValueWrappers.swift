@@ -30,17 +30,11 @@ where Base.Observation == TensorValue<Float>, Base.ObservationSpace == BoxValueS
     ///   - shape: Target observation shape.
     /// - Throws: If shape dimensions are invalid or change the element count.
     public init(_ base: Base, shape: [Int]) throws {
-        let count = try TensorValue<Float>.elementCount(for: shape)
-        guard count == base.valueObservationSpace.low.count else {
-            throw GymnazoError.invalidConfiguration(
-                "Reshaped observations must preserve the element count."
-            )
-        }
-        self.base = base
-        self.valueObservationSpace = try BoxValueSpace(
-            low: TensorValue(base.valueObservationSpace.low.elements, shape: shape),
-            high: TensorValue(base.valueObservationSpace.high.elements, shape: shape)
+        self.valueObservationSpace = try ValueWrapperTransforms.reshapedSpace(
+            base.valueObservationSpace,
+            shape: shape
         )
+        self.base = base
     }
 
     public mutating func resetValue(
@@ -68,7 +62,7 @@ where Base.Observation == TensorValue<Float>, Base.ObservationSpace == BoxValueS
     public mutating func close() { base.close() }
 
     private func reshape(_ value: TensorValue<Float>) throws -> TensorValue<Float> {
-        try TensorValue(value.elements, shape: valueObservationSpace.shape)
+        try ValueWrapperTransforms.reshape(value, to: valueObservationSpace.shape)
     }
 }
 
@@ -380,19 +374,12 @@ where
     ///   - keys: Dictionary keys to retain.
     /// - Throws: If keys are duplicated or unknown.
     public init(_ base: Base, keys: [String]) throws {
-        guard Set(keys).count == keys.count else {
-            throw GymnazoError.invalidConfiguration("Filter keys must be unique.")
-        }
-        var spaces: [String: AnyValueSpace] = [:]
-        for key in keys {
-            guard let space = base.valueObservationSpace.spaces[key] else {
-                throw GymnazoError.invalidConfiguration("Unknown dictionary filter key: \(key).")
-            }
-            spaces[key] = space
-        }
+        self.valueObservationSpace = try ValueWrapperTransforms.filteredSpace(
+            base.valueObservationSpace,
+            keys: keys
+        )
         self.base = base
         self.keys = keys
-        self.valueObservationSpace = DictionaryValueSpace(spaces)
     }
 
     public mutating func resetValue(
@@ -417,10 +404,7 @@ where
     public mutating func close() { base.close() }
 
     private func filter(_ observation: Observation) -> Observation {
-        Dictionary(
-            uniqueKeysWithValues: keys.compactMap { key in
-                observation[key].map { (key, $0) }
-            })
+        ValueWrapperTransforms.filter(observation, keys: keys)
     }
 }
 
@@ -445,16 +429,12 @@ where Base.Observation == [SpaceValue], Base.ObservationSpace == TupleValueSpace
     ///   - indices: Tuple indices to retain.
     /// - Throws: If indices are duplicated or outside the tuple space.
     public init(_ base: Base, indices: [Int]) throws {
-        guard Set(indices).count == indices.count,
-            indices.allSatisfy(base.valueObservationSpace.spaces.indices.contains)
-        else {
-            throw GymnazoError.invalidConfiguration("Tuple filter indices are invalid.")
-        }
+        self.valueObservationSpace = try ValueWrapperTransforms.filteredSpace(
+            base.valueObservationSpace,
+            indices: indices
+        )
         self.base = base
         self.indices = indices
-        self.valueObservationSpace = TupleValueSpace(
-            indices.map { base.valueObservationSpace.spaces[$0] }
-        )
     }
 
     public mutating func resetValue(
@@ -479,6 +459,6 @@ where Base.Observation == [SpaceValue], Base.ObservationSpace == TupleValueSpace
     public mutating func close() { base.close() }
 
     private func filter(_ observation: Observation) -> Observation {
-        indices.map { observation[$0] }
+        ValueWrapperTransforms.filter(observation, indices: indices)
     }
 }
