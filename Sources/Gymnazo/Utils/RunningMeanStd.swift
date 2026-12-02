@@ -67,6 +67,28 @@ public final class RunningMeanStdMLX {
         varSum = varSum + delta * delta2
     }
 
+    /// Updates the running statistics with a batch of observations stacked on axis 0.
+    ///
+    /// Merges the batch moments with Chan's parallel algorithm, so the result equals calling
+    /// ``update(_:)`` once per row.
+    ///
+    /// - Parameter batch: Observations with shape `[batchCount] + mean.shape`.
+    public func update(batch: MLXArray) {
+        let batchCount = batch.dim(0)
+        guard batchCount > 0 else { return }
+        let values = batch.asType(.float32)
+        let n = Float(batchCount)
+        let batchMean = values.mean(axis: 0)
+        let centered = values - batchMean
+        let batchVarSum = (centered * centered).sum(axis: 0)
+
+        let total = count + n
+        let delta = batchMean - mean
+        mean = mean + delta * (n / total)
+        varSum = varSum + batchVarSum + delta * delta * (count * n / total)
+        count = total
+    }
+
     /// The unbiased sample variance.
     public var variance: MLXArray {
         if count < 2 { return MLX.ones(mean.shape) }

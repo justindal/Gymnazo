@@ -344,6 +344,8 @@ public final class SyncVectorEnv: VectorEnv {
 
 private func sendableValue<Observation>(_ value: Observation) -> InfoValue? {
     switch value {
+    case let v as MLXArray:
+        return .tensor(v)
     case let v as Bool:
         return .bool(v)
     case let v as Int:
