@@ -63,8 +63,14 @@ public struct GrayscaleObservation: Wrapper {
     public init(env: any Env, keepDim: Bool = false) throws {
         self.env = env
         self.keepDim = keepDim
+        self.observationSpace = try Self.transformedSpace(env.observationSpace, keepDim: keepDim)
+    }
 
-        guard let innerBox = env.observationSpace as? Box,
+    /// Returns the grayscale ``Box`` for an RGB `space` with shape `[H, W, 3]`.
+    ///
+    /// - Throws: ``GymnazoError/invalidObservationSpace`` when `space` isn't an `[H, W, 3]` ``Box``.
+    public static func transformedSpace(_ space: any Space, keepDim: Bool = false) throws -> Box {
+        guard let innerBox = space as? Box,
             let shape = innerBox.shape,
             shape.count == 3,
             shape[2] == 3
@@ -73,13 +79,27 @@ public struct GrayscaleObservation: Wrapper {
         }
 
         let newShape: [Int] = keepDim ? [shape[0], shape[1], 1] : [shape[0], shape[1]]
-        let low = Self.grayscale(innerBox.low, keepDim: keepDim)
-        let high = Self.grayscale(innerBox.high, keepDim: keepDim)
-        self.observationSpace = Box(
+        let low = grayscale(innerBox.low, keepDim: keepDim)
+        let high = grayscale(innerBox.high, keepDim: keepDim)
+        return Box(
             low: low.reshaped(newShape),
             high: high.reshaped(newShape),
             dtype: innerBox.dtype ?? .uint8
         )
+    }
+
+    /// Converts one `[..., 3]` RGB observation to grayscale.
+    ///
+    /// - Parameters:
+    ///   - observation: The RGB observation.
+    ///   - keepDim: If true, keeps a trailing channel axis of size 1.
+    ///   - dtype: The output dtype, normally the transformed space's dtype.
+    public static func transform(
+        _ observation: MLXArray,
+        keepDim: Bool = false,
+        dtype: DType = .uint8
+    ) -> MLXArray {
+        grayscale(observation, keepDim: keepDim).asType(dtype)
     }
 
     public mutating func step(_ action: MLXArray) throws -> Step {
@@ -99,8 +119,7 @@ public struct GrayscaleObservation: Wrapper {
     }
 
     private func toGrayscale(_ obs: MLXArray) -> MLXArray {
-        Self.grayscale(obs, keepDim: keepDim)
-            .asType(observationSpace.dtype ?? .uint8)
+        Self.transform(obs, keepDim: keepDim, dtype: observationSpace.dtype ?? .uint8)
     }
 
     private static func grayscale(_ value: MLXArray, keepDim: Bool) -> MLXArray {
