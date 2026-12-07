@@ -1,4 +1,10 @@
-# Gymnazo
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/gymnazo-header-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/gymnazo-header-light.png">
+    <img alt="Gymnazo" src=".github/assets/gymnazo-header-light.png" width="500">
+  </picture>
+</p>
 
 [![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fjustindal%2FGymnazo%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/justindal/Gymnazo)
 [![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fjustindal%2FGymnazo%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/justindal/Gymnazo)
