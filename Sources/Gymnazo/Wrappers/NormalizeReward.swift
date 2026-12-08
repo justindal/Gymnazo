@@ -16,14 +16,28 @@ public struct NormalizeReward: Wrapper {
     ///   - env: The environment to wrap.
     ///   - gamma: Discount factor used to compute the running return.
     ///   - epsilon: Numerical stability constant.
-    public init(env: any Env, gamma: Double = 0.99, epsilon: Double = 1e-8) {
+    /// - Throws: ``GymnazoError/invalidConfiguration(_:)`` if `gamma` is outside `[0, 1]` or
+    ///   `epsilon` is not positive.
+    public init(env: any Env, gamma: Double = 0.99, epsilon: Double = 1e-8) throws {
+        guard (0...1).contains(gamma) else {
+            throw GymnazoError.invalidConfiguration(
+                "NormalizeReward: gamma must be in [0, 1], got \(gamma)."
+            )
+        }
+        guard epsilon > 0 else {
+            throw GymnazoError.invalidConfiguration(
+                "NormalizeReward: epsilon must be positive, got \(epsilon)."
+            )
+        }
         self.env = env
         self.gamma = gamma
         self.epsilon = epsilon
     }
 
     public init(env: any Env) {
-        self.init(env: env, gamma: 0.99, epsilon: 1e-8)
+        self.env = env
+        self.gamma = 0.99
+        self.epsilon = 1e-8
     }
 
     public mutating func reset(seed: UInt64?, options: EnvOptions?) throws -> Reset {

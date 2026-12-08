@@ -9,7 +9,8 @@ import MLX
 public final class TimeLimit: Wrapper {
     public var env: any Env
 
-    private let maxEpisodeSteps: Int
+    /// Maximum number of steps before the episode is truncated.
+    public let maxEpisodeSteps: Int
     private var elapsedSteps: Int = 0
     private var cachedSpec: EnvSpec?
 

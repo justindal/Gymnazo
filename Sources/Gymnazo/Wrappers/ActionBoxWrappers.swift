@@ -24,7 +24,20 @@ public final class RescaleAction: ActionWrapper {
     private let srcLow: Float
     private let srcHigh: Float
 
-    public init(env: any Env, sourceLow: Float = -1.0, sourceHigh: Float = 1.0) {
+    /// Creates the wrapper.
+    ///
+    /// - Parameters:
+    ///   - env: The environment to wrap.
+    ///   - sourceLow: Lower bound of the incoming action range.
+    ///   - sourceHigh: Upper bound of the incoming action range.
+    /// - Throws: ``GymnazoError/invalidConfiguration(_:)`` unless `sourceLow < sourceHigh`,
+    ///   since the rescaling has no inverse when they are equal.
+    public init(env: any Env, sourceLow: Float = -1.0, sourceHigh: Float = 1.0) throws {
+        guard sourceLow < sourceHigh else {
+            throw GymnazoError.invalidConfiguration(
+                "RescaleAction: sourceLow must be < sourceHigh, got \(sourceLow) and \(sourceHigh)."
+            )
+        }
         self.srcLow = sourceLow
         self.srcHigh = sourceHigh
         super.init(env: env)

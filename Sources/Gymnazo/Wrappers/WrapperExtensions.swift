@@ -83,8 +83,8 @@ extension Env {
     public func rewardsNormalized(
         gamma: Double = 0.99,
         epsilon: Double = 1e-8
-    ) -> NormalizeReward {
-        NormalizeReward(env: self, gamma: gamma, epsilon: epsilon)
+    ) throws -> NormalizeReward {
+        try NormalizeReward(env: self, gamma: gamma, epsilon: epsilon)
     }
 
     public func autoReset(
@@ -102,9 +102,10 @@ extension Env {
     /// Normalizes observations to approximately mean 0 and variance 1
     /// using a running mean and variance estimator.
     ///
+    /// - Parameter epsilon: Stability constant added to the standard deviation.
     /// - Returns: The wrapped environment.
-    public func observationsNormalized() throws -> NormalizeObservation {
-        try NormalizeObservation(env: self)
+    public func observationsNormalized(epsilon: Float = 1e-8) throws -> NormalizeObservation {
+        try NormalizeObservation(env: self, epsilon: epsilon)
     }
 
     /// Wraps the environment with a custom observation transform.
@@ -189,8 +190,139 @@ extension Env {
     /// - Returns: The wrapped environment.
     public func actionsRescaled(
         from sourceRange: (low: Float, high: Float) = (-1.0, 1.0)
-    ) -> RescaleAction {
-        RescaleAction(env: self, sourceLow: sourceRange.low, sourceHigh: sourceRange.high)
+    ) throws -> RescaleAction {
+        try RescaleAction(env: self, sourceLow: sourceRange.low, sourceHigh: sourceRange.high)
+    }
+}
+
+extension Env {
+    /// Repeats the previous action with the given probability.
+    ///
+    /// - Parameters:
+    ///   - probability: Probability of starting a run of repeated actions, in `[0, 1)`.
+    ///   - duration: Inclusive range of steps each repeat run lasts.
+    ///   - seed: Seed for the repeat decisions until a seeded reset.
+    /// - Returns: The wrapped environment.
+    public func stickyActions(
+        probability: Float,
+        duration: ClosedRange<Int> = 1...1,
+        seed: UInt64 = 0
+    ) throws -> StickyAction {
+        try StickyAction(
+            env: self,
+            repeatActionProbability: probability,
+            repeatActionDuration: duration,
+            seed: seed
+        )
+    }
+
+    /// Repeats each action `numRepeats` times and sums the rewards.
+    ///
+    /// - Parameter numRepeats: Number of inner steps per wrapper step.
+    /// - Returns: The wrapped environment.
+    public func actionsRepeated(_ numRepeats: Int) throws -> RepeatAction {
+        try RepeatAction(env: self, numRepeats: numRepeats)
+    }
+
+    /// Applies a closure to each action before it reaches this environment.
+    ///
+    /// - Parameters:
+    ///   - actionSpace: Space of actions the wrapper accepts. Defaults to this environment's.
+    ///   - transform: Maps wrapper actions to actions for this environment.
+    /// - Returns: The wrapped environment.
+    public func actionsTransformed(
+        actionSpace: (any Space)? = nil,
+        _ transform: @escaping (MLXArray) throws -> MLXArray
+    ) -> TransformAction {
+        TransformAction(env: self, transform: transform, actionSpace: actionSpace)
+    }
+
+    /// Discretizes a bounded ``Box`` action space.
+    ///
+    /// - Parameters:
+    ///   - bins: Number of bins for every action dimension.
+    ///   - multidiscrete: Accept ``MultiDiscrete`` indices instead of one ``Discrete`` index.
+    /// - Returns: The wrapped environment.
+    public func actionsDiscretized(
+        bins: Int,
+        multidiscrete: Bool = false
+    ) throws -> DiscretizeAction {
+        try DiscretizeAction(env: self, bins: bins, multidiscrete: multidiscrete)
+    }
+
+    /// Discretizes a bounded ``Box`` action space with a bin count per dimension.
+    public func actionsDiscretized(
+        bins: [Int],
+        multidiscrete: Bool = false
+    ) throws -> DiscretizeAction {
+        try DiscretizeAction(env: self, bins: bins, multidiscrete: multidiscrete)
+    }
+
+    /// Delays observations by a fixed number of steps, returning zeros until then.
+    ///
+    /// - Parameter delay: Number of steps to delay observations.
+    /// - Returns: The wrapped environment.
+    public func observationsDelayed(by delay: Int) throws -> DelayObservation {
+        try DelayObservation(env: self, delay: delay)
+    }
+
+    /// Repeats each action and max-pools the last two observations.
+    ///
+    /// - Parameter skip: Number of inner steps per wrapper step. Must be at least 2.
+    /// - Returns: The wrapped environment.
+    public func maxAndSkip(_ skip: Int = 4) throws -> MaxAndSkipObservation {
+        try MaxAndSkipObservation(env: self, skip: skip)
+    }
+
+    /// Adds the elapsed episode steps to each observation.
+    ///
+    /// - Parameters:
+    ///   - normalizeTime: Whether to report time as a fraction of `maxEpisodeSteps`.
+    ///   - maxEpisodeSteps: Episode length. Inferred from the spec or a ``TimeLimit`` when `nil`.
+    ///   - dictTimeKey: Key for the time entry when observations are a ``Dict``.
+    /// - Returns: The wrapped environment.
+    public func timeAware(
+        normalizeTime: Bool = false,
+        maxEpisodeSteps: Int? = nil,
+        dictTimeKey: String = "time"
+    ) throws -> TimeAwareObservation {
+        try TimeAwareObservation(
+            env: self,
+            normalizeTime: normalizeTime,
+            maxEpisodeSteps: maxEpisodeSteps,
+            dictTimeKey: dictTimeKey
+        )
+    }
+
+    /// Keeps only the given keys of a ``Dict`` observation.
+    public func filteringObservation(keys: [String]) throws -> FilterObservation {
+        try FilterObservation(env: self, keys: keys)
+    }
+
+    /// Keeps only the given indices of a ``Tuple`` observation, in the given order.
+    public func filteringObservation(indices: [Int]) throws -> FilterObservation {
+        try FilterObservation(env: self, indices: indices)
+    }
+
+    /// Discretizes a bounded ``Box`` observation space.
+    ///
+    /// - Parameters:
+    ///   - bins: Number of bins for every observation dimension.
+    ///   - multidiscrete: Return ``MultiDiscrete`` indices instead of one ``Discrete`` index.
+    /// - Returns: The wrapped environment.
+    public func observationsDiscretized(
+        bins: Int,
+        multidiscrete: Bool = false
+    ) throws -> DiscretizeObservation {
+        try DiscretizeObservation(env: self, bins: bins, multidiscrete: multidiscrete)
+    }
+
+    /// Discretizes a bounded ``Box`` observation space with a bin count per dimension.
+    public func observationsDiscretized(
+        bins: [Int],
+        multidiscrete: Bool = false
+    ) throws -> DiscretizeObservation {
+        try DiscretizeObservation(env: self, bins: bins, multidiscrete: multidiscrete)
     }
 }
 
