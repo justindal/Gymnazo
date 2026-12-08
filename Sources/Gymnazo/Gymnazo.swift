@@ -11,6 +11,7 @@ struct WrapperConfig: Sendable {
     let recordEpisodeStatistics: Bool
     let recordBufferLength: Int
     let recordStatsKey: String
+    let autoreset: Bool
 }
 
 public actor GymnazoRegistry {
@@ -45,6 +46,7 @@ public actor GymnazoRegistry {
     ///   - maxEpisodeSteps: Optional maximum steps per episode.
     ///   - rewardThreshold: Optional reward threshold for solving the environment.
     ///   - nondeterministic: Whether the environment is nondeterministic.
+    ///   - autoreset: Whether `make` wraps the environment in ``AutoReset`` by default.
     ///   - options: Default creation options, merged under the caller's options in `make`.
     public func register(
         id: String,
@@ -56,6 +58,7 @@ public actor GymnazoRegistry {
         maxEpisodeSteps: Int? = nil,
         rewardThreshold: Double? = nil,
         nondeterministic: Bool = false,
+        autoreset: Bool = false,
         options: EnvOptions = [:]
     ) {
         let spec = EnvSpec(
@@ -68,6 +71,7 @@ public actor GymnazoRegistry {
             rewardThreshold: rewardThreshold,
             nondeterministic: nondeterministic,
             maxEpisodeSteps: maxEpisodeSteps,
+            autoreset: autoreset,
             options: options
         )
         registry[id] = spec
@@ -125,6 +129,7 @@ public enum Gymnazo {
     ///   - maxEpisodeSteps: Optional maximum steps per episode.
     ///   - rewardThreshold: Optional reward threshold for solving the environment.
     ///   - nondeterministic: Whether the environment is nondeterministic.
+    ///   - autoreset: Whether `make` wraps the environment in ``AutoReset`` by default.
     ///   - options: Default creation options, merged under the caller's options in `make`.
     public static func register(
         id: String,
@@ -136,6 +141,7 @@ public enum Gymnazo {
         maxEpisodeSteps: Int? = nil,
         rewardThreshold: Double? = nil,
         nondeterministic: Bool = false,
+        autoreset: Bool = false,
         options: EnvOptions = [:]
     ) async {
         await GymnazoRegistry.shared.register(
@@ -148,6 +154,7 @@ public enum Gymnazo {
             maxEpisodeSteps: maxEpisodeSteps,
             rewardThreshold: rewardThreshold,
             nondeterministic: nondeterministic,
+            autoreset: autoreset,
             options: options
         )
     }
@@ -156,7 +163,9 @@ public enum Gymnazo {
     ///
     /// - Parameters:
     ///   - id: The environment ID (e.g., "CartPole", "FrozenLake").
+    ///   - renderMode: The render mode, passed to the environment as `render_mode`.
     ///   - maxEpisodeSteps: Override the default max steps per episode.
+    ///   - autoreset: Wrap the environment in ``AutoReset``. Defaults to the spec's `autoreset`.
     ///   - disableEnvChecker: Disable the passive environment checker.
     ///   - disableRenderOrderEnforcing: Disable render order enforcement.
     ///   - recordEpisodeStatistics: Whether to record episode statistics.
@@ -166,7 +175,9 @@ public enum Gymnazo {
     /// - Returns: The created environment instance.
     public static func make(
         _ id: String,
+        renderMode: RenderMode? = nil,
         maxEpisodeSteps: Int? = nil,
+        autoreset: Bool? = nil,
         disableEnvChecker: Bool? = nil,
         disableRenderOrderEnforcing: Bool = false,
         recordEpisodeStatistics: Bool = false,
@@ -176,7 +187,9 @@ public enum Gymnazo {
     ) async throws -> any Env {
         try await GymnazoRegistry.shared.make(
             id,
+            renderMode: renderMode,
             maxEpisodeSteps: maxEpisodeSteps,
+            autoreset: autoreset,
             disableEnvChecker: disableEnvChecker,
             disableRenderOrderEnforcing: disableRenderOrderEnforcing,
             recordEpisodeStatistics: recordEpisodeStatistics,
@@ -190,7 +203,9 @@ public enum Gymnazo {
     ///
     /// - Parameters:
     ///   - spec: The environment specification.
+    ///   - renderMode: The render mode, passed to the environment as `render_mode`.
     ///   - maxEpisodeSteps: Override the default max steps per episode.
+    ///   - autoreset: Wrap the environment in ``AutoReset``. Defaults to the spec's `autoreset`.
     ///   - disableEnvChecker: Disable the passive environment checker.
     ///   - disableRenderOrderEnforcing: Disable render order enforcement.
     ///   - recordEpisodeStatistics: Whether to record episode statistics.
@@ -200,7 +215,9 @@ public enum Gymnazo {
     /// - Returns: The created environment instance.
     public static func make(
         _ spec: EnvSpec,
+        renderMode: RenderMode? = nil,
         maxEpisodeSteps: Int? = nil,
+        autoreset: Bool? = nil,
         disableEnvChecker: Bool? = nil,
         disableRenderOrderEnforcing: Bool = false,
         recordEpisodeStatistics: Bool = false,
@@ -210,7 +227,9 @@ public enum Gymnazo {
     ) async throws -> any Env {
         try await GymnazoRegistry.shared.make(
             spec,
+            renderMode: renderMode,
             maxEpisodeSteps: maxEpisodeSteps,
+            autoreset: autoreset,
             disableEnvChecker: disableEnvChecker,
             disableRenderOrderEnforcing: disableRenderOrderEnforcing,
             recordEpisodeStatistics: recordEpisodeStatistics,
@@ -228,6 +247,7 @@ public enum Gymnazo {
     /// - Parameters:
     ///   - id: The environment ID (e.g., "CartPole", "FrozenLake").
     ///   - numEnvs: The number of sub-environments to create.
+    ///   - renderMode: The render mode, passed to the environment as `render_mode`.
     ///   - maxEpisodeSteps: Override the default max steps per episode.
     ///   - disableEnvChecker: Disable the passive environment checker.
     ///   - disableRenderOrderEnforcing: Disable render order enforcement.
@@ -241,6 +261,7 @@ public enum Gymnazo {
     public static func makeVec(
         _ id: String,
         numEnvs: Int,
+        renderMode: RenderMode? = nil,
         maxEpisodeSteps: Int? = nil,
         disableEnvChecker: Bool? = nil,
         disableRenderOrderEnforcing: Bool = false,
@@ -253,6 +274,7 @@ public enum Gymnazo {
         try await GymnazoRegistry.shared.makeVec(
             id,
             numEnvs: numEnvs,
+            renderMode: renderMode,
             maxEpisodeSteps: maxEpisodeSteps,
             disableEnvChecker: disableEnvChecker,
             disableRenderOrderEnforcing: disableRenderOrderEnforcing,
@@ -293,6 +315,7 @@ public enum Gymnazo {
     ///   - id: The environment ID (e.g., "CartPole", "FrozenLake").
     ///   - numEnvs: The number of sub-environments to create.
     ///   - vectorizationMode: The vectorization mode (`.sync` or `.async`). Default is `.sync`.
+    ///   - renderMode: The render mode, passed to the environment as `render_mode`.
     ///   - maxEpisodeSteps: Override the default max steps per episode.
     ///   - disableEnvChecker: Disable the passive environment checker.
     ///   - disableRenderOrderEnforcing: Disable render order enforcement.
@@ -307,6 +330,7 @@ public enum Gymnazo {
         _ id: String,
         numEnvs: Int,
         vectorizationMode: VectorizationMode = .sync,
+        renderMode: RenderMode? = nil,
         maxEpisodeSteps: Int? = nil,
         disableEnvChecker: Bool? = nil,
         disableRenderOrderEnforcing: Bool = false,
@@ -320,6 +344,7 @@ public enum Gymnazo {
             id,
             numEnvs: numEnvs,
             vectorizationMode: vectorizationMode,
+            renderMode: renderMode,
             maxEpisodeSteps: maxEpisodeSteps,
             disableEnvChecker: disableEnvChecker,
             disableRenderOrderEnforcing: disableRenderOrderEnforcing,
@@ -339,6 +364,7 @@ public enum Gymnazo {
     /// - Parameters:
     ///   - id: The environment ID (e.g., "CartPole", "FrozenLake").
     ///   - numEnvs: The number of sub-environments to create.
+    ///   - renderMode: The render mode, passed to the environment as `render_mode`.
     ///   - maxEpisodeSteps: Override the default max steps per episode.
     ///   - disableEnvChecker: Disable the passive environment checker.
     ///   - disableRenderOrderEnforcing: Disable render order enforcement.
@@ -352,6 +378,7 @@ public enum Gymnazo {
     public static func makeVecAsync(
         _ id: String,
         numEnvs: Int,
+        renderMode: RenderMode? = nil,
         maxEpisodeSteps: Int? = nil,
         disableEnvChecker: Bool? = nil,
         disableRenderOrderEnforcing: Bool = false,
@@ -364,6 +391,7 @@ public enum Gymnazo {
         try await GymnazoRegistry.shared.makeVecAsync(
             id,
             numEnvs: numEnvs,
+            renderMode: renderMode,
             maxEpisodeSteps: maxEpisodeSteps,
             disableEnvChecker: disableEnvChecker,
             disableRenderOrderEnforcing: disableRenderOrderEnforcing,
@@ -409,7 +437,9 @@ extension GymnazoRegistry {
     ///
     /// - Parameters:
     ///   - id: The environment ID (e.g., "CartPole", "FrozenLake").
+    ///   - renderMode: The render mode, passed to the environment as `render_mode`.
     ///   - maxEpisodeSteps: Override the default max steps per episode.
+    ///   - autoreset: Wrap the environment in ``AutoReset``. Defaults to the spec's `autoreset`.
     ///   - disableEnvChecker: Disable the passive environment checker.
     ///   - disableRenderOrderEnforcing: Disable render order enforcement.
     ///   - recordEpisodeStatistics: Whether to record episode statistics.
@@ -419,7 +449,9 @@ extension GymnazoRegistry {
     /// - Returns: The created environment instance.
     public nonisolated func make(
         _ id: String,
+        renderMode: RenderMode? = nil,
         maxEpisodeSteps: Int? = nil,
+        autoreset: Bool? = nil,
         disableEnvChecker: Bool? = nil,
         disableRenderOrderEnforcing: Bool = false,
         recordEpisodeStatistics: Bool = false,
@@ -433,7 +465,9 @@ extension GymnazoRegistry {
         }
         return try await make(
             spec,
+            renderMode: renderMode,
             maxEpisodeSteps: maxEpisodeSteps,
+            autoreset: autoreset,
             disableEnvChecker: disableEnvChecker,
             disableRenderOrderEnforcing: disableRenderOrderEnforcing,
             recordEpisodeStatistics: recordEpisodeStatistics,
@@ -447,7 +481,9 @@ extension GymnazoRegistry {
     ///
     /// - Parameters:
     ///   - spec: The environment specification.
+    ///   - renderMode: The render mode, passed to the environment as `render_mode`.
     ///   - maxEpisodeSteps: Override the default max steps per episode.
+    ///   - autoreset: Wrap the environment in ``AutoReset``. Defaults to the spec's `autoreset`.
     ///   - disableEnvChecker: Disable the passive environment checker.
     ///   - disableRenderOrderEnforcing: Disable render order enforcement.
     ///   - recordEpisodeStatistics: Whether to record episode statistics.
@@ -457,7 +493,9 @@ extension GymnazoRegistry {
     /// - Returns: The created environment instance.
     public nonisolated func make(
         _ spec: EnvSpec,
+        renderMode: RenderMode? = nil,
         maxEpisodeSteps: Int? = nil,
+        autoreset: Bool? = nil,
         disableEnvChecker: Bool? = nil,
         disableRenderOrderEnforcing: Bool = false,
         recordEpisodeStatistics: Bool = false,
@@ -468,7 +506,9 @@ extension GymnazoRegistry {
         await ensureInitialized()
         return try buildEnv(
             spec: spec,
+            renderMode: renderMode,
             maxEpisodeSteps: maxEpisodeSteps,
+            autoreset: autoreset,
             disableEnvChecker: disableEnvChecker,
             disableRenderOrderEnforcing: disableRenderOrderEnforcing,
             recordEpisodeStatistics: recordEpisodeStatistics,
@@ -486,6 +526,7 @@ extension GymnazoRegistry {
     /// - Parameters:
     ///   - id: The environment ID (e.g., "CartPole", "FrozenLake").
     ///   - numEnvs: The number of sub-environments to create.
+    ///   - renderMode: The render mode, passed to the environment as `render_mode`.
     ///   - maxEpisodeSteps: Override the default max steps per episode.
     ///   - disableEnvChecker: Disable the passive environment checker.
     ///   - disableRenderOrderEnforcing: Disable render order enforcement.
@@ -499,6 +540,7 @@ extension GymnazoRegistry {
     public func makeVec(
         _ id: String,
         numEnvs: Int,
+        renderMode: RenderMode? = nil,
         maxEpisodeSteps: Int? = nil,
         disableEnvChecker: Bool? = nil,
         disableRenderOrderEnforcing: Bool = false,
@@ -519,7 +561,9 @@ extension GymnazoRegistry {
         let envs: [any Env] = try (0..<numEnvs).map { _ in
             try buildEnv(
                 spec: spec,
+                renderMode: renderMode,
                 maxEpisodeSteps: maxEpisodeSteps,
+                autoreset: false,
                 disableEnvChecker: disableEnvChecker,
                 disableRenderOrderEnforcing: disableRenderOrderEnforcing,
                 recordEpisodeStatistics: recordEpisodeStatistics,
@@ -570,6 +614,7 @@ extension GymnazoRegistry {
     ///   - id: The environment ID (e.g., "CartPole", "FrozenLake").
     ///   - numEnvs: The number of sub-environments to create.
     ///   - vectorizationMode: The vectorization mode (`.sync` or `.async`). Default is `.sync`.
+    ///   - renderMode: The render mode, passed to the environment as `render_mode`.
     ///   - maxEpisodeSteps: Override the default max steps per episode.
     ///   - disableEnvChecker: Disable the passive environment checker.
     ///   - disableRenderOrderEnforcing: Disable render order enforcement.
@@ -584,6 +629,7 @@ extension GymnazoRegistry {
         _ id: String,
         numEnvs: Int,
         vectorizationMode: VectorizationMode = .sync,
+        renderMode: RenderMode? = nil,
         maxEpisodeSteps: Int? = nil,
         disableEnvChecker: Bool? = nil,
         disableRenderOrderEnforcing: Bool = false,
@@ -598,6 +644,7 @@ extension GymnazoRegistry {
             return try await makeVec(
                 id,
                 numEnvs: numEnvs,
+                renderMode: renderMode,
                 maxEpisodeSteps: maxEpisodeSteps,
                 disableEnvChecker: disableEnvChecker,
                 disableRenderOrderEnforcing: disableRenderOrderEnforcing,
@@ -611,6 +658,7 @@ extension GymnazoRegistry {
             return try await makeVecAsync(
                 id,
                 numEnvs: numEnvs,
+                renderMode: renderMode,
                 maxEpisodeSteps: maxEpisodeSteps,
                 disableEnvChecker: disableEnvChecker,
                 disableRenderOrderEnforcing: disableRenderOrderEnforcing,
@@ -631,6 +679,7 @@ extension GymnazoRegistry {
     /// - Parameters:
     ///   - id: The environment ID (e.g., "CartPole", "FrozenLake").
     ///   - numEnvs: The number of sub-environments to create.
+    ///   - renderMode: The render mode, passed to the environment as `render_mode`.
     ///   - maxEpisodeSteps: Override the default max steps per episode.
     ///   - disableEnvChecker: Disable the passive environment checker.
     ///   - disableRenderOrderEnforcing: Disable render order enforcement.
@@ -644,6 +693,7 @@ extension GymnazoRegistry {
     public func makeVecAsync(
         _ id: String,
         numEnvs: Int,
+        renderMode: RenderMode? = nil,
         maxEpisodeSteps: Int? = nil,
         disableEnvChecker: Bool? = nil,
         disableRenderOrderEnforcing: Bool = false,
@@ -664,7 +714,9 @@ extension GymnazoRegistry {
         let envs = try (0..<numEnvs).map { _ in
             try buildEnv(
                 spec: spec,
+                renderMode: renderMode,
                 maxEpisodeSteps: maxEpisodeSteps,
+                autoreset: false,
                 disableEnvChecker: disableEnvChecker,
                 disableRenderOrderEnforcing: disableRenderOrderEnforcing,
                 recordEpisodeStatistics: recordEpisodeStatistics,
@@ -709,7 +761,9 @@ extension GymnazoRegistry {
 
 private func buildEnv(
     spec: EnvSpec,
+    renderMode: RenderMode?,
     maxEpisodeSteps: Int?,
+    autoreset: Bool?,
     disableEnvChecker: Bool?,
     disableRenderOrderEnforcing: Bool,
     recordEpisodeStatistics: Bool,
@@ -724,8 +778,20 @@ private func buildEnv(
     var finalOptions = spec.options
     finalOptions.storage.merge(options.storage) { _, new in new }
 
+    if let renderMode {
+        let supported = spec.metadata.renderModes
+        guard supported.isEmpty || supported.contains(renderMode) else {
+            throw GymnazoError.invalidConfiguration(
+                "\(spec.id) does not support render mode \(renderMode.rawValue); "
+                    + "supported modes: \(supported.map(\.rawValue).joined(separator: ", "))."
+            )
+        }
+        finalOptions["render_mode"] = renderMode
+    }
+
     let resolvedDisableChecker = disableEnvChecker ?? spec.disableEnvChecker
     let resolvedMaxSteps = maxEpisodeSteps ?? spec.maxEpisodeSteps
+    let resolvedAutoreset = autoreset ?? spec.autoreset
 
     let config = WrapperConfig(
         applyPassiveChecker: !resolvedDisableChecker,
@@ -734,7 +800,8 @@ private func buildEnv(
         maxEpisodeSteps: resolvedMaxSteps,
         recordEpisodeStatistics: recordEpisodeStatistics,
         recordBufferLength: recordBufferLength,
-        recordStatsKey: recordStatsKey
+        recordStatsKey: recordStatsKey,
+        autoreset: resolvedAutoreset
     )
 
     var env = try applyDefaultWrappers(
@@ -745,6 +812,7 @@ private func buildEnv(
     var appliedSpec = spec
     appliedSpec.maxEpisodeSteps = resolvedMaxSteps
     appliedSpec.disableEnvChecker = resolvedDisableChecker
+    appliedSpec.autoreset = resolvedAutoreset
     appliedSpec.options = finalOptions
 
     env.spec = appliedSpec
@@ -808,12 +876,21 @@ private func applyRecordEpisodeStatistics<E: Env>(
     config: WrapperConfig
 ) throws -> any Env {
     guard config.recordEpisodeStatistics else {
-        return env
+        return applyAutoReset(env: env, config: config)
     }
 
-    return try RecordEpisodeStatistics(
+    let wrapped = try RecordEpisodeStatistics(
         env: env,
         bufferLength: config.recordBufferLength,
         statsKey: config.recordStatsKey
     )
+    return applyAutoReset(env: wrapped, config: config)
+}
+
+private func applyAutoReset<E: Env>(
+    env: E,
+    config: WrapperConfig
+) -> any Env {
+    guard config.autoreset else { return env }
+    return AutoReset(env: env, mode: .nextStep)
 }
