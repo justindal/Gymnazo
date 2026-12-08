@@ -92,7 +92,9 @@ public final class Taxi: Env {
         "+---------+",
     ]
 
+    /// The grid positions of the four colored stops.
     public static let locs: [(row: Int, col: Int)] = [(0, 0), (0, 4), (4, 0), (4, 3)]
+    /// The letters of the four colored stops: R, G, Y and B.
     public static let locColors: [String] = ["R", "G", "Y", "B"]
 
     private func toInt(_ action: MLXArray) -> Int {
@@ -103,6 +105,7 @@ public final class Taxi: Env {
         MLXArray([Int32(state)])
     }
 
+    /// Rendering metadata, keyed like Gymnasium's `metadata` dictionary.
     public static var metadata: [String: Any] {
         [
             "render_modes": ["human", "ansi", "rgb_array"],
@@ -143,6 +146,14 @@ public final class Taxi: Env {
         private var lastRGBFrame: CGImage?
     #endif
 
+    /// Creates the environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode, or `nil` for none.
+    ///   - isRainy: Whether moves can slip perpendicular to the chosen direction.
+    ///   - ficklePassenger: Whether the passenger may change destination after pickup.
+    ///   - rainyProbability: The probability of moving in the chosen direction when rainy.
+    ///   - fickleProbability: The probability that a fickle passenger changes destination.
     public init(
         renderMode: RenderMode? = nil,
         isRainy: Bool = false,
@@ -200,6 +211,7 @@ public final class Taxi: Env {
         }
     }
 
+    /// Returns the state index of a taxi position, passenger location and destination.
     public static func encode(taxiRow: Int, taxiCol: Int, passLoc: Int, destIdx: Int) -> Int {
         var i = taxiRow
         i *= 5
@@ -211,6 +223,7 @@ public final class Taxi: Env {
         return i
     }
 
+    /// Returns the taxi position, passenger location and destination of a state index.
     public static func decode(_ state: Int) -> (
         taxiRow: Int, taxiCol: Int, passLoc: Int, destIdx: Int
     ) {
@@ -399,6 +412,7 @@ public final class Taxi: Env {
         return [(1.0, newState, reward, terminated)]
     }
 
+    /// Returns 1 for each action that changes `state` and 0 for the others.
     public func actionMask(for state: Int) -> [Int] {
         var mask = [Int](repeating: 0, count: 6)
         let (taxiRow, taxiCol, passLoc, destIdx) = Self.decode(state)
@@ -524,6 +538,7 @@ public final class Taxi: Env {
         )
     }
 
+    /// Renders the grid as text.
     public func renderAnsi() -> String {
         _renderText()
     }
@@ -595,16 +610,19 @@ public final class Taxi: Env {
     }
 
     #if canImport(SwiftUI)
+        /// The most recently rendered image.
         public var latestRGBFrame: CGImage? {
             lastRGBFrame
         }
 
+        /// Renders the current state as an image, or `nil` if drawing fails.
         public func renderRGBArray() -> CGImage? {
             let image = ToyTextImageRenderer.image(taxi: currentSnapshot)
             lastRGBFrame = image
             return image
         }
 
+        /// The state needed to draw the current frame.
         public var currentSnapshot: TaxiRenderSnapshot {
             let (taxiRow, taxiCol, passIdx, destIdx) = Self.decode(s)
             return TaxiRenderSnapshot(
@@ -617,6 +635,7 @@ public final class Taxi: Env {
             )
         }
 
+        /// Returns a SwiftUI view of the current state.
         @MainActor
         public func humanView() -> TaxiCanvasView {
             TaxiCanvasView(snapshot: currentSnapshot)
@@ -627,18 +646,26 @@ public final class Taxi: Env {
 #if canImport(SwiftUI)
     /// Taxi SwiftUI Snapshot
     public struct TaxiRenderSnapshot: Sendable, Equatable {
+        /// The taxi's row.
         public let taxiRow: Int
+        /// The taxi's column.
         public let taxiCol: Int
+        /// The passenger location: a stop index, or 4 when in the taxi.
         public let passIdx: Int
+        /// The destination stop index.
         public let destIdx: Int
+        /// The direction the taxi faces.
         public let taxiOrientation: Int
+        /// The last action, or `nil` before the first step.
         public let lastAction: Int?
     }
 
     /// SwiftUI Canvas view
     public struct TaxiCanvasView: View {
+        /// The state to draw.
         public let snapshot: TaxiRenderSnapshot
 
+        /// Creates a view of `snapshot`.
         public init(snapshot: TaxiRenderSnapshot) {
             self.snapshot = snapshot
         }

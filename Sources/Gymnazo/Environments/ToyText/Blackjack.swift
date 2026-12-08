@@ -81,6 +81,7 @@ import MLX
 public final class Blackjack: Env {
     private static let deck: [Int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 10, 10]
 
+    /// Rendering metadata, keyed like Gymnasium's `metadata` dictionary.
     public static var metadata: [String: Any] {
         [
             "render_modes": ["human", "rgb_array"],
@@ -116,6 +117,12 @@ public final class Blackjack: Env {
         Int(action.singletonValue(Int32.self))
     }
 
+    /// Creates the environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode, or `nil` for none.
+    ///   - natural: Whether a natural blackjack pays 1.5.
+    ///   - sab: Whether to follow the Sutton and Barto rules, which override `natural`.
     public init(
         renderMode: RenderMode? = nil,
         natural: Bool = false,
@@ -341,16 +348,19 @@ public final class Blackjack: Env {
     }
 
     #if canImport(SwiftUI)
+        /// The most recently rendered image.
         public var latestRGBFrame: CGImage? {
             lastRGBFrame
         }
 
+        /// Renders the current state as an image, or `nil` if drawing fails.
         public func renderRGBArray() -> CGImage? {
             let image = ToyTextImageRenderer.image(blackjack: currentSnapshot)
             lastRGBFrame = image
             return image
         }
 
+        /// The state needed to draw the current frame.
         public var currentSnapshot: BlackjackRenderSnapshot {
             BlackjackRenderSnapshot(
                 playerSum: Self.sumHand(player),
@@ -363,6 +373,7 @@ public final class Blackjack: Env {
             )
         }
 
+        /// Returns a SwiftUI view of the current state.
         @MainActor
         public func humanView() -> BlackjackCanvasView {
             BlackjackCanvasView(snapshot: currentSnapshot)
@@ -373,19 +384,28 @@ public final class Blackjack: Env {
 #if canImport(SwiftUI)
     /// Snapshot of Blackjack game state used by SwiftUI renderers.
     public struct BlackjackRenderSnapshot: Sendable, Equatable {
+        /// The sum of the player's cards.
         public let playerSum: Int
+        /// The value of the dealer's showing card.
         public let dealerCard: Int
+        /// Whether the player holds an ace counted as 11.
         public let usableAce: Bool
+        /// The suit of the dealer's showing card.
         public let dealerCardSuit: String
+        /// The rank of the dealer's showing card.
         public let dealerCardValueStr: String
+        /// The ranks of the player's cards.
         public let playerCardValueStrs: [String]
+        /// The suits of the player's cards.
         public let playerCardSuits: [String]
     }
 
     /// SwiftUI Canvas view that renders a snapshot of Blackjack.
     public struct BlackjackCanvasView: View {
+        /// The state to draw.
         public let snapshot: BlackjackRenderSnapshot
 
+        /// Creates a view of `snapshot`.
         public init(snapshot: BlackjackRenderSnapshot) {
             self.snapshot = snapshot
         }

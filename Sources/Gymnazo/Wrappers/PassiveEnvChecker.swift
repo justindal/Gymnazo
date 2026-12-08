@@ -11,6 +11,7 @@ public final class PassiveEnvChecker: Wrapper {
     private var checkedRender = false
     private var closeCalled = false
 
+    /// Wraps `env`, checking its spaces right away.
     public required init(env: any Env) {
         self.env = env
         PassiveEnvChecks.ensureSpacesExist(for: env)

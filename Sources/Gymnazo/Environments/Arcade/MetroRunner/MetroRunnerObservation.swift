@@ -2,10 +2,15 @@ import Foundation
 
 /// Versioned structured state, independent of route identifiers and future random choices.
 public enum MetroRunnerObservation {
+    /// The observation layout version.
     public static let version = 5
+    /// The number of entity rows in an observation.
     public static let maxEntities = 64
+    /// The number of features per entity.
     public static let entityFeatures = 31
+    /// The number of runner features.
     public static let playerFeatures = 41
+    /// The length of a flattened observation: entity features, the entity mask and runner features.
     public static let flatCount = maxEntities * entityFeatures + maxEntities + playerFeatures
     static let kinds: [MetroRunnerEntityKind] = [
         .train, .movingTrain, .jump, .roll, .gate, .ramp, .coin, .magnet, .sneakers, .multiplier,

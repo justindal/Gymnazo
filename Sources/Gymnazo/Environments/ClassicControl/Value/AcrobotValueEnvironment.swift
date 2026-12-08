@@ -2,22 +2,36 @@ import Foundation
 
 /// Typed Swift-state Acrobot environment.
 public struct AcrobotValueEnvironment: ValueEnvironment {
+    /// The simulation time step in seconds.
     public let dt: Float = 0.2
+    /// The length of the first link.
     public let linkLength1: Float = 1
+    /// The mass of the first link.
     public let linkMass1: Float = 1
+    /// The mass of the second link.
     public let linkMass2: Float = 1
+    /// The position of the first link's center of mass.
     public let linkCOMPos1: Float = 0.5
+    /// The position of the second link's center of mass.
     public let linkCOMPos2: Float = 0.5
+    /// The moment of inertia of each link.
     public let linkMOI: Float = 1
+    /// The gravitational acceleration.
     public let gravity: Float = 9.8
+    /// The largest angular velocity of the first joint.
     public let maxVel1: Float = 4 * .pi
+    /// The largest angular velocity of the second joint.
     public let maxVel2: Float = 9 * .pi
+    /// The torque each discrete action applies.
     public let availableTorques: [Float] = [-1, 0, 1]
+    /// The bound of uniform noise added to the torque.
     public let torqueNoiseMax: Float
+    /// Whether to use the NIPS paper dynamics instead of the book's.
     public let useNipsDynamics: Bool
 
     public let valueObservationSpace: BoxValueSpace
     public let valueActionSpace: DiscreteValueSpace
+    /// The current physical state, or `nil` before the first reset.
     public private(set) var state: [Float]?
 
     private var generator: SeededGenerator?

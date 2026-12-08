@@ -73,15 +73,23 @@ import MLX
 ///
 /// - v0: Initial version release
 public struct MountainCar: Env {
+    /// The leftmost position.
     public let minPosition: Float = -1.2
+    /// The rightmost position.
     public let maxPosition: Float = 0.6
+    /// The largest speed.
     public let maxSpeed: Float = 0.07
+    /// The position the car must reach.
     public let goalPosition: Float = 0.5
+    /// The velocity the car must have at the goal.
     public let goalVelocity: Float
 
+    /// The force of an accelerate action.
     public let force: Float = 0.001
+    /// The gravitational acceleration.
     public let gravity: Float = 0.0025
 
+    /// The current physical state, or `nil` before the first reset.
     public var state: [Float]? = nil
 
     public let actionSpace: any Space
@@ -92,6 +100,7 @@ public struct MountainCar: Env {
 
     private var randomGenerator: SeededGenerator?
 
+    /// Rendering metadata, keyed like Gymnasium's `metadata` dictionary.
     public static var metadata: [String: Any] {
         [
             "render_modes": ["human", "rgb_array"],
@@ -99,6 +108,11 @@ public struct MountainCar: Env {
         ]
     }
 
+    /// Creates the environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode, or `nil` for none.
+    ///   - goal_velocity: The velocity the car must have at the goal.
     public init(renderMode: RenderMode? = nil, goal_velocity: Float = 0.0) {
         self.renderMode = renderMode
         self.goalVelocity = goal_velocity
@@ -204,6 +218,7 @@ public struct MountainCar: Env {
         }
     }
 
+    /// The state needed to draw the current frame.
     public var currentSnapshot: MountainCarSnapshot {
         guard let s = state else { return MountainCarSnapshot.zero }
         let position = s[0]
@@ -217,18 +232,26 @@ public struct MountainCar: Env {
         )
     }
 
+    /// The height of the hill at `position`.
     public static func height(at position: Float) -> Float {
         return sin(3 * position) * 0.45 + 0.55
     }
 }
 
+/// The state needed to draw a MountainCar frame.
 public struct MountainCarSnapshot: Sendable, Equatable {
+    /// The car position.
     public let position: Float
+    /// The car velocity.
     public let velocity: Float
+    /// The leftmost position.
     public let minPosition: Float
+    /// The rightmost position.
     public let maxPosition: Float
+    /// The position the car must reach.
     public let goalPosition: Float
 
+    /// A snapshot with the car at rest at the bottom of the valley.
     public static let zero = MountainCarSnapshot(
         position: -0.5,
         velocity: 0,
@@ -237,10 +260,12 @@ public struct MountainCarSnapshot: Sendable, Equatable {
         goalPosition: 0.5
     )
 
+    /// The height of the hill at the car.
     public var height: Float {
         MountainCar.height(at: position)
     }
 
+    /// The height of the hill at the goal.
     public var goalHeight: Float {
         MountainCar.height(at: goalPosition)
     }
