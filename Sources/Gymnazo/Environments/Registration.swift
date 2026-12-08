@@ -60,6 +60,8 @@ public struct EnvSpec: Sendable {
     public var maxEpisodeSteps: Int? = nil
     public var orderEnforce: Bool = true
     public var disableEnvChecker: Bool = false
+    /// Whether `make` wraps the environment in ``AutoReset``.
+    public var autoreset: Bool = false
 
     public var options: EnvOptions = [:]
 
@@ -105,6 +107,7 @@ public struct EnvSpec: Sendable {
         maxEpisodeSteps: Int? = nil,
         orderEnforce: Bool = true,
         disableEnvChecker: Bool = false,
+        autoreset: Bool = false,
         options: EnvOptions = [:],
         additionalWrappers: [WrapperSpec] = []
     ) {
@@ -119,6 +122,7 @@ public struct EnvSpec: Sendable {
         self.maxEpisodeSteps = maxEpisodeSteps
         self.orderEnforce = orderEnforce
         self.disableEnvChecker = disableEnvChecker
+        self.autoreset = autoreset
         self.options = options
         self.additionalWrappers = additionalWrappers
     }
@@ -176,6 +180,7 @@ extension GymnazoRegistry {
             )
             aliasSpec.orderEnforce = base.orderEnforce
             aliasSpec.disableEnvChecker = base.disableEnvChecker
+            aliasSpec.autoreset = base.autoreset
             register(aliasSpec)
         }
     }
