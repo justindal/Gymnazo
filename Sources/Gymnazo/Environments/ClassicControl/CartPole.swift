@@ -79,20 +79,33 @@ import SpriteKit
 /// - [Cart-pole equations](https://coneural.org/florian/papers/05_cart_pole.pdf)
 /// - [Original implementation](https://perma.cc/C9ZM-652R)
 public struct CartPole: Env {
+    /// The gravitational acceleration.
     public let gravity: Float = 9.8
+    /// The mass of the cart.
     public let masscart: Float = 1.0
+    /// The mass of the pole.
     public let masspole: Float = 0.1
+    /// The combined mass of the cart and pole.
     public let total_mass: Float
+    /// Half the length of the pole.
     public let length: Float = 0.5
+    /// The pole mass times half its length.
     public let polemass_length: Float
+    /// The force applied by an action.
     public let force_mag: Float = 10.0
+    /// The simulation time step in seconds.
     public let tau: Float = 0.02
+    /// The integrator: `"euler"` or `"semi-implicit euler"`.
     public let kinematics_integrator: String = "euler"
 
+    /// The pole angle at which the episode terminates.
     public let theta_threshold_radians: Float = 12 * 2 * Float.pi / 360
+    /// The cart position at which the episode terminates.
     public let x_threshold: Float = 2.4
 
+    /// The current physical state, or `nil` before the first reset.
     public var state: [Float]? = nil
+    /// Steps taken since the episode terminated, used to warn about stepping a finished episode.
     public var steps_beyond_terminated: Int? = nil
 
     public let actionSpace: any Space
@@ -272,6 +285,7 @@ public struct CartPole: Env {
         }
     }
 
+    /// The state needed to draw the current frame.
     public var currentSnapshot: CartPoleSnapshot {
         guard let s = state else { return CartPoleSnapshot.zero }
         let x = s[0]
@@ -280,19 +294,26 @@ public struct CartPole: Env {
     }
 }
 
+/// The state needed to draw a CartPole frame.
 public struct CartPoleSnapshot: Sendable, Equatable {
+    /// The cart position.
     public let x: Float
+    /// The pole angle, in radians.
     public let theta: Float
+    /// The cart position at which the episode terminates.
     public let x_threshold: Float
 
+    /// A snapshot with the cart centered and the pole upright.
     public static let zero = CartPoleSnapshot(x: 0, theta: 0, x_threshold: 2.4)
 }
 
 #if canImport(SwiftUI) && canImport(SpriteKit)
+    /// A SwiftUI view that draws a CartPole snapshot.
     public struct CartPoleView: View {
         let snapshot: CartPoleSnapshot
         @State private var scene = CartPoleScene()
 
+        /// Creates a view of `snapshot`.
         public init(snapshot: CartPoleSnapshot) {
             self.snapshot = snapshot
         }

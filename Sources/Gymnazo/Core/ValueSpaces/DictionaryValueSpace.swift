@@ -1,5 +1,6 @@
 /// A deterministic string-keyed product of typed value spaces.
 public struct DictionaryValueSpace: ValueBatchingSpace, SpaceValueConvertible {
+    /// The sub-spaces, by key.
     public let spaces: [String: AnyValueSpace]
 
     /// Creates a dictionary space from keyed erased spaces.

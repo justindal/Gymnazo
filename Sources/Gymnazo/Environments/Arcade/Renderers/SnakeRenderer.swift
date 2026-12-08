@@ -3,9 +3,10 @@
 
     /// A scalable SwiftUI renderer for ``SnakeSnapshot``.
     public struct SnakeView: View {
+        /// The board to draw.
         public let snapshot: SnakeSnapshot
 
-        /// Creates a renderer for an immutable environment snapshot.
+        /// Creates a view of `snapshot`.
         public init(snapshot: SnakeSnapshot) {
             self.snapshot = snapshot
         }

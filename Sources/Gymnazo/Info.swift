@@ -1,8 +1,12 @@
 import MLX
 
+/// Auxiliary information returned by ``Env/step(_:)`` and ``Env/reset(seed:options:)``,
+/// like the `info` dictionary in Gymnasium.
 public struct Info: ExpressibleByDictionaryLiteral {
+    /// The underlying key-value storage.
     public var storage: [String: InfoValue]
 
+    /// Creates info from a dictionary.
     public init(_ storage: [String: InfoValue] = [:]) {
         self.storage = storage
     }
@@ -20,12 +24,15 @@ public struct Info: ExpressibleByDictionaryLiteral {
         self.storage = s
     }
 
+    /// Accesses the value stored under a key.
     public subscript(_ key: String) -> InfoValue? {
         get { storage[key] }
         set { storage[key] = newValue }
     }
 
+    /// Whether the info holds no values.
     public var isEmpty: Bool { storage.isEmpty }
+    /// The number of stored values.
     public var count: Int { storage.count }
 }
 
@@ -62,6 +69,7 @@ extension InfoValue {
     }
 }
 
+/// A value stored in ``Info``.
 public enum InfoValue {
     case bool(Bool)
     case int(Int)
@@ -72,54 +80,68 @@ public enum InfoValue {
     case sendable(any Sendable)
     case tensor(MLXArray)
 
+    /// Creates a Boolean value.
     public init(_ value: Bool) { self = .bool(value) }
+    /// Creates an integer value.
     public init(_ value: Int) { self = .int(value) }
+    /// Creates a floating-point value, stored as a `Double`.
     public init(_ value: Float) { self = .double(Double(value)) }
+    /// Creates a floating-point value.
     public init(_ value: Double) { self = .double(value) }
+    /// Creates a string value.
     public init(_ value: String) { self = .string(value) }
 }
 
 extension InfoValue {
+    /// The Boolean payload, or `nil` for other cases.
     public var bool: Bool? {
         if case .bool(let v) = self { return v }
         return nil
     }
 
+    /// The integer payload, or `nil` for other cases.
     public var int: Int? {
         if case .int(let v) = self { return v }
         return nil
     }
 
+    /// The floating-point payload, or `nil` for other cases.
     public var double: Double? {
         if case .double(let v) = self { return v }
         return nil
     }
 
+    /// The string payload, or `nil` for other cases.
     public var string: String? {
         if case .string(let v) = self { return v }
         return nil
     }
 
+    /// The array payload, or `nil` for other cases.
     public var array: [InfoValue]? {
         if case .array(let v) = self { return v }
         return nil
     }
 
+    /// The dictionary payload, or `nil` for other cases.
     public var object: [String: InfoValue]? {
         if case .object(let v) = self { return v }
         return nil
     }
 
+    /// The payload of ``sendable(_:)``, or `nil` for other cases.
     public var sendable: (any Sendable)? {
         if case .sendable(let v) = self { return v }
         return nil
     }
 
+    /// The tensor payload, or `nil` for other cases.
     public var tensor: MLXArray? {
         if case .tensor(let v) = self { return v }
         return nil
     }
 
+    /// Returns the payload cast to the given type, or `nil` if it has another type.
     public func cast<T>(_ type: T.Type) -> T? {
         switch self {
         case .bool(let v):

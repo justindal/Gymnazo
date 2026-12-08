@@ -9,12 +9,18 @@ import MLXNN
 public final class PPOPolicy: Module, ActorCriticPolicy {
     public let observationSpace: any Space
     public let actionSpace: any Space
+    /// The hidden layer sizes of the networks.
     public let netArch: NetArch
+    /// Whether image observations are divided by 255.
     public let normalizeImages: Bool
+    /// Whether the actor and critic share one features extractor.
     public let shareFeatureExtractor: Bool
     public let featuresDim: Int
+    /// The network that extracts features from observations.
     public let featuresExtractor: any FeaturesExtractor
+    /// The features extractor of the actor.
     public let piFeatureExtractor: any FeaturesExtractor
+    /// The features extractor of the critic.
     public let vfFeatureExtractor: any FeaturesExtractor
 
     private let activation: ActivationConfig
@@ -31,16 +37,25 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     @ModuleInfo private var diagLogStd: MLXArray
     @ModuleInfo private var sdeLogStd: MLXArray
 
+    /// The action distribution for the action space.
     public let actionDist: any Distribution
 
+    /// Whether layers use orthogonal initialization.
     public var orthoInit: Bool { orthoInitValue }
+    /// Whether the policy uses generalized State-Dependent Exploration (gSDE).
     public var useSDE: Bool { useSDEValue }
+    /// The initial log standard deviation of continuous actions.
     public var logStdInit: Float { logStdInitValue }
+    /// Whether gSDE uses one standard deviation per feature and action.
     public var fullStd: Bool { fullStdValue }
+    /// The hidden layers of the actor and critic.
     public var mlpExtractor: MLPExtractor { mlpExtractorModule }
+    /// The layer that outputs action distribution parameters.
     public var actionNet: any UnaryLayer { actionLinear }
+    /// The layer that outputs the state value.
     public var valueNet: Linear { valueLinear }
 
+    /// The log standard deviation of continuous actions, or `nil` for discrete action spaces.
     public var logStd: MLXArray? {
         get {
             guard case .box = actionSpaceKind else { return nil }
@@ -194,6 +209,7 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
         }
     }
 
+    /// Creates the policy from a configuration.
     public convenience init(
         observationSpace: any Space,
         actionSpace: any Space,
@@ -290,6 +306,13 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
         sde.sampleWeights(logStd: sdeLogStd, batchSize: nEnvs, key: key)
     }
 
+    /// Runs the actor and critic on an observation.
+    ///
+    /// - Parameters:
+    ///   - obs: The observation.
+    ///   - deterministic: Whether to return the mode action instead of a sample.
+    ///   - key: The PRNG key for sampling, or `nil` for a random one.
+    /// - Returns: The actions, the value estimates and the actions' log probabilities.
     public func forward(
         obs: MLXArray,
         deterministic: Bool = false,

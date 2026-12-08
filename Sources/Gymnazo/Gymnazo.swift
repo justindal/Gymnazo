@@ -1,8 +1,3 @@
-//
-// Gymnazo.swift
-// https://docs.swift.org/compiler/documentation/diagnostics/sendable-metatypes/
-//
-
 struct WrapperConfig: Sendable {
     let applyPassiveChecker: Bool
     let enforceOrder: Bool
@@ -14,12 +9,18 @@ struct WrapperConfig: Sendable {
     let autoreset: Bool
 }
 
+/// The store of registered environment specs that the ``Gymnazo`` `make` functions read.
+///
+/// The bundled environments register themselves the first time the registry is read.
+/// Most code uses the static ``Gymnazo`` functions, which forward to ``shared``.
 public actor GymnazoRegistry {
+    /// The registry used by the static ``Gymnazo`` functions.
     public static let shared = GymnazoRegistry()
 
     private var registry: [String: EnvSpec] = [:]
     private var didInitialize = false
 
+    /// Creates a registry that holds the bundled environments.
     public init() {}
 
     /// The registry of all available environments.

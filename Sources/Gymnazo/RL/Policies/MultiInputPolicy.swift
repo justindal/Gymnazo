@@ -1,8 +1,3 @@
-//
-//  MultiInputPolicy.swift
-//  Gymnazo
-//
-
 import MLX
 import MLXNN
 
@@ -10,19 +5,8 @@ import MLXNN
 ///
 /// Used by A2C, PPO and similar algorithms for Dict observation spaces
 /// that may contain multiple input types (images, vectors, etc.).
-/// Uses ``CombinedExtractor`` as the default feature extractor.
-///
-/// - Parameters:
-///     - observationSpace: Observation space (Dict).
-///     - actionSpace: Action space.
-///     - netArch: Network architecture specification.
-///     - orthoInit: Whether to use orthogonal initialization.
-///     - useSDE: Whether to use State-Dependent Exploration.
-///     - logStdInit: Initial value for log standard deviation.
-///     - fullStd: Whether to use (features x actions) parameters for std in gSDE.
-///     - squashOutput: Whether to squash output using tanh (for gSDE).
-///     - shareFeatureExtractor: Whether to share feature extractor between actor and critic.
-///     - normalizeImages: Whether to normalize images by dividing by 255.0.
+/// Uses ``CombinedExtractor`` as the default feature extractor, so the observation space must
+/// be a ``Dict``.
 public protocol MultiInputPolicy: ActorCriticPolicy {}
 
 extension MultiInputPolicy {

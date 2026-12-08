@@ -110,9 +110,13 @@ public struct LunarLanderContinuous: Env {
     private static let groundCategory: UInt64 = 0x0001
     private static let legsCategory: UInt64 = 0x0020
 
+    /// The gravitational acceleration.
     public let gravity: Float
+    /// Whether wind and turbulence push the lander.
     public let enableWind: Bool
+    /// The largest wind force.
     public let windPower: Float
+    /// The largest rotational turbulence.
     public let turbulencePower: Float
 
     private var worldId: b2WorldId?
@@ -145,6 +149,7 @@ public struct LunarLanderContinuous: Env {
     public var renderMode: RenderMode? = nil
     private var generator: SeededGenerator?
 
+    /// Rendering metadata, keyed like Gymnasium's `metadata` dictionary.
     public static var metadata: [String: Any] {
         [
             "render_modes": ["human", "rgb_array"],
@@ -152,6 +157,15 @@ public struct LunarLanderContinuous: Env {
         ]
     }
 
+    /// Creates the environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode, or `nil` for none.
+    ///   - gravity: The gravitational acceleration, between -12 and 0.
+    ///   - enableWind: Whether wind and turbulence push the lander.
+    ///   - windPower: The largest wind force.
+    ///   - turbulencePower: The largest rotational turbulence.
+    /// - Throws: ``GymnazoError`` when a parameter is out of range.
     public init(
         renderMode: RenderMode? = nil,
         gravity: Float = -10.0,
@@ -467,6 +481,7 @@ public struct LunarLanderContinuous: Env {
         destroyWorld()
     }
 
+    /// The state needed to draw the current frame.
     public var currentSnapshot: LunarLanderSnapshot? {
         guard let landerId = landerId,
             let leftLegId = leftLegId,

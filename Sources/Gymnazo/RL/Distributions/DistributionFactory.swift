@@ -1,17 +1,16 @@
-//
-//  DistributionFactory.swift
-//  Gymnazo
-//
-
 import MLX
 import MLXNN
 
 /// Configuration for State-Dependent Exploration (gSDE).
 public struct SDEConfig {
+    /// Whether gSDE uses one standard deviation per feature and action.
     public let fullStd: Bool
+    /// Whether actions are squashed with `tanh`.
     public let squashOutput: Bool
+    /// Whether gradients flow from the noise into the features.
     public let learnFeatures: Bool
 
+    /// Creates a gSDE configuration.
     public init(
         fullStd: Bool = true,
         squashOutput: Bool = false,

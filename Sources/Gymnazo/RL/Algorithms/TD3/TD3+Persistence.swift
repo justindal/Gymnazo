@@ -1,16 +1,12 @@
-//
-//  TD3.swift
-//  Gymnazo
-//
-//  Created by Justin Daludado on 2026-02-24.
-//
-
 import Foundation
 import MLX
 import MLXNN
 import MLXOptimizers
 
 extension TD3 {
+    /// Saves the weights, configuration and training counters to `directory`.
+    ///
+    /// Restore them with `load(from:)`.
     public func save(to directory: URL) async throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 

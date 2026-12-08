@@ -1,7 +1,3 @@
-//
-//  RescaleObservation.swift
-//
-
 import MLX
 
 /// Affinely rescales ``Box`` observations from the space's bounds to `[minObs, maxObs]`.
@@ -13,7 +9,9 @@ import MLX
 /// ```
 public struct RescaleObservation: Wrapper {
     public var env: any Env
+    /// The lower bound observations are rescaled to.
     public let minObs: MLXArray
+    /// The upper bound observations are rescaled to.
     public let maxObs: MLXArray
     public let observationSpace: any Space
 

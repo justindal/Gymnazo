@@ -1,14 +1,11 @@
-//
-//  DQNNetworks.swift
-//  Gymnazo
-//
-
 import MLX
 import MLXNN
 
 /// Container for DQN networks (Q-network and target network).
 public struct DQNNetworks {
+    /// The online Q-network.
     public let qNet: DQNPolicy
+    /// The target Q-network.
     public let qNetTarget: DQNPolicy
 
     /// Creates DQN networks from an existing policy.

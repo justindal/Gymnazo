@@ -1,11 +1,8 @@
-//
-//  ActionBoxWrappers.swift
-//
-
 import MLX
 
 /// Clips actions to the Box action space bounds before passing to the inner environment.
 public final class ClipAction: ActionWrapper {
+    /// Clips `action` to the bounds of the wrapped ``Box`` action space.
     public override func action(_ action: MLXArray) throws -> MLXArray {
         guard let space = env.actionSpace as? Box else {
             throw GymnazoError.invalidActionType(
@@ -43,12 +40,14 @@ public final class RescaleAction: ActionWrapper {
         super.init(env: env)
     }
 
+    /// Wraps `env`, rescaling actions from `[-1, 1]`.
     public required init(env: any Env) {
         self.srcLow = -1.0
         self.srcHigh = 1.0
         super.init(env: env)
     }
 
+    /// Rescales `action` from the source range to the wrapped ``Box`` action space bounds.
     public override func action(_ action: MLXArray) throws -> MLXArray {
         guard let space = env.actionSpace as? Box else {
             throw GymnazoError.invalidActionType(

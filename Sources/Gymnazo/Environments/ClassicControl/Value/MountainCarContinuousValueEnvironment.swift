@@ -2,16 +2,24 @@ import Foundation
 
 /// Typed Swift-state continuous-control MountainCar environment.
 public struct MountainCarContinuousValueEnvironment: ValueEnvironment {
+    /// The leftmost position.
     public let minPosition: Float = -1.2
+    /// The rightmost position.
     public let maxPosition: Float = 0.6
+    /// The largest speed.
     public let maxSpeed: Float = 0.07
+    /// The position the car must reach.
     public let goalPosition: Float = 0.45
+    /// The velocity the car must have at the goal.
     public let goalVelocity: Float
+    /// The force scale of an action.
     public let power: Float = 0.0015
+    /// The gravitational acceleration.
     public let gravity: Float = 0.0025
 
     public let valueObservationSpace: BoxValueSpace
     public let valueActionSpace: BoxValueSpace
+    /// The current physical state, or `nil` before the first reset.
     public private(set) var state: (position: Float, velocity: Float)?
 
     private var generator: SeededGenerator?

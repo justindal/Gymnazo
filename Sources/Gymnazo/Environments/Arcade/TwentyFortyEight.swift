@@ -1,5 +1,10 @@
 import MLX
 
+/// The 2048 sliding tile puzzle.
+///
+/// Each action slides the tiles of a 4 × 4 board up, right, down or left, merging equal tiles.
+/// The reward is the sum of the tiles the move creates by merging, minus 1 when no move is left.
+/// See <doc:TwentyFortyEight>.
 public struct TwentyFortyEight: Env {
     public let actionSpace: any Space
     public let observationSpace: any Space
@@ -9,6 +14,9 @@ public struct TwentyFortyEight: Env {
 
     private var model = TwentyFortyEightModel()
 
+    /// Creates the environment.
+    ///
+    /// - Parameter renderMode: The render mode, or `nil` for none.
     public init(renderMode: RenderMode? = nil) {
         self.renderMode = renderMode
         self.actionSpace = Discrete(n: 4)
@@ -81,17 +89,24 @@ public struct TwentyFortyEight: Env {
         }
     }
 
+    /// The state needed to draw the current frame.
     public var currentSnapshot: TwentyFortyEightSnapshot {
         model.snapshot
     }
 }
 
+/// The state needed to draw a 2048 board.
 public struct TwentyFortyEightSnapshot: Sendable, Equatable {
+    /// The tile values row by row, with 0 for empty cells.
     public let tiles: [Int]
+    /// The total value of all merges.
     public let score: Int
+    /// The largest tile on the board.
     public let maxTile: Int
+    /// Whether no move can change the board.
     public let isGameOver: Bool
 
+    /// An empty board.
     public static let zero = TwentyFortyEightSnapshot(
         tiles: [Int](repeating: 0, count: TwentyFortyEightModel.cellCount),
         score: 0,
@@ -99,6 +114,7 @@ public struct TwentyFortyEightSnapshot: Sendable, Equatable {
         isGameOver: false
     )
 
+    /// Creates a snapshot.
     public init(tiles: [Int], score: Int, maxTile: Int, isGameOver: Bool) {
         self.tiles = tiles
         self.score = score

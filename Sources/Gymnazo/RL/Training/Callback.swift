@@ -1,8 +1,3 @@
-//
-//  Callback.swift
-//  Gymnazo
-//
-
 import Foundation
 
 /// Event types that can trigger callback invocations.
@@ -16,11 +11,16 @@ public enum CallbackEvent: Sendable {
 
 /// Locals passed to callbacks containing current training state.
 public struct CallbackLocals: Sendable {
+    /// The number of timesteps taken so far.
     public let numTimesteps: Int
+    /// The number of timesteps training will take.
     public let totalTimesteps: Int
+    /// The number of episodes completed.
     public let numEpisodes: Int
+    /// The current training iteration.
     public let iteration: Int
 
+    /// Creates training state for callbacks.
     public init(
         numTimesteps: Int = 0,
         totalTimesteps: Int = 0,
@@ -83,6 +83,7 @@ extension Callback {
 ///
 /// All callbacks are invoked in order. For `onStep`, returns `false` if any callback returns `false`.
 public final class CallbackList: Callback {
+    /// The callbacks, in the order they are called.
     public var callbacks: [any Callback]
 
     /// Creates a callback list from an array of callbacks.

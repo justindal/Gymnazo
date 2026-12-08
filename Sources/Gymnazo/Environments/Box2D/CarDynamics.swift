@@ -3,52 +3,79 @@ import Foundation
 
 /// Constants for the car physics simulation matching Gymnasium's car_dynamics.py.
 public enum CarConstants {
+    /// The scale from Gymnasium car units to world units.
     public static let size: Float = 0.02
+    /// The engine force applied to driven wheels.
     public static let enginePower: Float = 100_000_000 * size * size
+    /// The rotational inertia of each wheel.
     public static let wheelMomentOfInertia: Float = 4000 * size * size
+    /// The largest friction force a wheel can apply.
     public static let frictionLimit: Float = 1_000_000 * size * size
+    /// The wheel radius, in car units.
     public static let wheelR: Float = 27
+    /// The wheel width, in car units.
     public static let wheelW: Float = 14
 
+    /// The wheel positions relative to the hull, in car units.
     public static let wheelPositions: [(Float, Float)] = [
         (-55, +80), (+55, +80), (-55, -82), (+55, -82),
     ]
 
+    /// The first hull polygon, in car units.
     public static let hullPoly1: [(Float, Float)] = [
         (-60, +130), (+60, +130), (+60, +110), (-60, +110),
     ]
+    /// The second hull polygon, in car units.
     public static let hullPoly2: [(Float, Float)] = [
         (-15, +120), (+15, +120), (+20, +20), (-20, 20),
     ]
+    /// The third hull polygon, in car units.
     public static let hullPoly3: [(Float, Float)] = [
         (+25, +20), (+50, -10), (+50, -40), (+20, -90),
         (-20, -90), (-50, -40), (-50, -10), (-25, +20),
     ]
+    /// The fourth hull polygon, in car units.
     public static let hullPoly4: [(Float, Float)] = [
         (-50, -120), (+50, -120), (+50, -90), (-50, -90),
     ]
 
+    /// The wheel color.
     public static let wheelColor: (UInt8, UInt8, UInt8) = (0, 0, 0)
+    /// The color of the wheel rotation marks.
     public static let wheelWhite: (UInt8, UInt8, UInt8) = (77, 77, 77)
+    /// The color of skid marks on grass.
     public static let mudColor: (UInt8, UInt8, UInt8) = (102, 102, 0)
 
+    /// The Box2D collision category of wheels.
     public static let wheelCategory: UInt64 = 0x0020
+    /// The Box2D collision mask of wheels.
     public static let wheelMask: UInt64 = 0x001
 }
 
 /// State for a single wheel of the car.
 public struct WheelState {
+    /// The wheel body.
     public var bodyId: b2BodyId
+    /// The joint that attaches the wheel to the hull.
     public var jointId: b2JointId
+    /// The wheel radius, in world units.
     public var wheelRadius: Float
+    /// The throttle, from 0 to 1.
     public var gas: Float = 0
+    /// The brake, from 0 to 1.
     public var brake: Float = 0
+    /// The steering input, from -1 to 1.
     public var steer: Float = 0
+    /// The wheel's rotation angle.
     public var phase: Float = 0
+    /// The wheel's angular velocity.
     public var omega: Float = 0
+    /// Where the current skid mark started, or `nil` when not skidding.
     public var skidStart: b2Vec2?
+    /// The indices of the road tiles under the wheel.
     public var tiles: Set<Int> = []
 
+    /// Creates the state of a wheel.
     public init(bodyId: b2BodyId, jointId: b2JointId, wheelRadius: Float) {
         self.bodyId = bodyId
         self.jointId = jointId
@@ -58,11 +85,16 @@ public struct WheelState {
 
 /// A skid particle for visual trail effects.
 public struct SkidParticle {
+    /// The particle color.
     public var color: (UInt8, UInt8, UInt8)
+    /// The remaining lifetime, in seconds.
     public var ttl: Float
+    /// The trail points.
     public var poly: [(Float, Float)]
+    /// Whether the skid is on grass.
     public var grass: Bool
 
+    /// Creates a particle.
     public init(color: (UInt8, UInt8, UInt8), ttl: Float, poly: [(Float, Float)], grass: Bool) {
         self.color = color
         self.ttl = ttl
@@ -73,14 +105,27 @@ public struct SkidParticle {
 
 /// The car physics model matching Gymnasium's Car class from car_dynamics.py.
 public struct Car {
+    /// The Box2D world the car lives in.
     public private(set) var worldId: b2WorldId
+    /// The hull body.
     public private(set) var hullId: b2BodyId
+    /// The four wheels.
     public var wheels: [WheelState]
+    /// The fuel used so far.
     public private(set) var fuelSpent: Float = 0
+    /// The skid particles.
     public private(set) var particles: [SkidParticle] = []
 
+    /// The hull color.
     public var hullColor: (Float, Float, Float) = (0.8, 0.0, 0.0)
 
+    /// Creates a car in `worldId`.
+    ///
+    /// - Parameters:
+    ///   - worldId: The Box2D world.
+    ///   - initAngle: The starting heading, in radians.
+    ///   - initX: The starting x position.
+    ///   - initY: The starting y position.
     public init(worldId: b2WorldId, initAngle: Float, initX: Float, initY: Float) {
         self.worldId = worldId
         self.wheels = []

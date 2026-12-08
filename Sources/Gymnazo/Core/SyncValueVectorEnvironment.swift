@@ -1,6 +1,8 @@
 /// Batched reset output for a typed vector environment.
 public struct ValueVectorReset<Observation: Sendable>: Sendable {
+    /// The observations, in slot order.
     public let observations: [Observation]
+    /// Typed metadata, in slot order.
     public let infos: [ValueInfo]
 
     /// Creates a batched reset result in environment order.
@@ -16,13 +18,21 @@ public struct ValueVectorReset<Observation: Sendable>: Sendable {
 
 /// Batched step output with separate terminal and reset metadata.
 public struct ValueVectorStep<Observation: Sendable>: Sendable {
+    /// The observations, in slot order.
     public let observations: [Observation]
+    /// The rewards, in slot order.
     public let rewards: [Double]
+    /// Whether each slot's episode reached a terminal state.
     public let terminations: [Bool]
+    /// Whether each slot's episode was truncated.
     public let truncations: [Bool]
+    /// Typed metadata, in slot order.
     public let infos: [ValueInfo]
+    /// The last observation of each slot whose episode ended, or `nil`.
     public let finalObservations: [Observation?]
+    /// The last info of each slot whose episode ended, or `nil`.
     public let finalInfos: [ValueInfo?]
+    /// The reset info of each slot that was reset automatically, or `nil`.
     public let resetInfos: [ValueInfo?]
 
     /// Creates a batched step result in environment order.
@@ -59,8 +69,11 @@ public struct ValueVectorStep<Observation: Sendable>: Sendable {
 
 /// Runs typed value environments sequentially with autoreset support.
 public struct SyncValueVectorEnvironment<Environment: ValueEnvironment> {
+    /// The number of sub-environments.
     public let numEnvs: Int
+    /// When finished sub-environments are reset.
     public let autoresetMode: AutoresetMode
+    /// Whether the vector has been closed.
     public private(set) var isClosed = false
 
     private var environments: [Environment]

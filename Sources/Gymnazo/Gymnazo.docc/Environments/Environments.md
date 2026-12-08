@@ -2,7 +2,13 @@
 
 Gymnazo includes a growing set of Gymnasium-style environments.
 
-## Classic Control
+## Overview
+
+Create any of them by id with ``Gymnazo/make(_:renderMode:maxEpisodeSteps:autoreset:disableEnvChecker:disableRenderOrderEnforcing:recordEpisodeStatistics:recordBufferLength:recordStatsKey:options:)-(String,_,_,_,_,_,_,_,_,_)``, or call ``Gymnazo/printRegistry(columns:excludeGroups:registry:)`` to list every registered id.
+
+## Topics
+
+### Classic Control
 
 - <doc:CartPole>
 - <doc:MountainCar>
@@ -10,23 +16,24 @@ Gymnazo includes a growing set of Gymnasium-style environments.
 - <doc:Acrobot>
 - <doc:Pendulum>
 
-## Box2D
+### Box2D
 
 - <doc:LunarLander>
 - <doc:LunarLanderContinuous>
 - <doc:CarRacing>
 
-## ToyText
+### ToyText
 
 - <doc:FrozenLake>
 - <doc:Taxi>
 - <doc:CliffWalking>
 - <doc:Blackjack>
 
-## Topics
-
 ### Arcade
 
+- <doc:FlappyBird>
+- <doc:Snake>
+- <doc:TwentyFortyEight>
 - <doc:MetroRunner>
 
 ### Environment Types
@@ -44,5 +51,8 @@ Gymnazo includes a growing set of Gymnasium-style environments.
 - ``Taxi``
 - ``CliffWalking``
 - ``Blackjack``
+- ``FlappyBird``
+- ``Snake``
+- ``TwentyFortyEight``
 - ``MetroRunner``
 - ``MetroRunnerValueEnvironment``

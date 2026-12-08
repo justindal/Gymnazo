@@ -2,7 +2,9 @@ import MLX
 
 /// A sample from a ``OneOf`` space: the chosen sub-space index and its value.
 public struct OneOfSample {
+    /// The index of the chosen sub-space.
     public let index: Int
+    /// The sample from the chosen sub-space.
     public let value: Any
 
     /// Creates a one-of sample.
@@ -22,6 +24,7 @@ public struct OneOfSample {
 /// chosen index and its sample. ``sample(key:mask:probability:)`` returns a packed
 /// float32 vector `[index, subSample..., zeroPadding...]` of length ``packedSize``.
 public struct OneOf: Space {
+    /// The sub-spaces, in order.
     public let spaces: [any Space]
 
     /// Creates a one-of space from ordered sub-spaces.
@@ -51,6 +54,7 @@ public struct OneOf: Space {
         1 + (spaces.compactMap { packedElementCount(of: $0) }.max() ?? 0)
     }
 
+    /// The sub-space at `index`.
     public subscript(index: Int) -> any Space {
         spaces[index]
     }

@@ -7,6 +7,7 @@
     public struct CarRacingView: View {
         let snapshot: CarRacingSnapshot
 
+        /// Creates a view of `snapshot`.
         public init(snapshot: CarRacingSnapshot) {
             self.snapshot = snapshot
         }
@@ -328,6 +329,7 @@
             return stateImage.toMLXArray()
         }
 
+        /// Renders the 96 × 96 observation image of `snapshot` as RGB bytes, or `nil` if drawing fails.
         @MainActor
         public static func renderObservationBytes(snapshot: CarRacingSnapshot) -> [UInt8]? {
             guard let stateImage = renderStatePixels(snapshot: snapshot) else {

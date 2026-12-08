@@ -1,8 +1,3 @@
-//
-//  AlgorithmCheckpoint.swift
-//  Gymnazo
-//
-
 import Foundation
 
 /// Identifies the type of algorithm stored in a checkpoint.
@@ -17,41 +12,71 @@ public enum AlgorithmKind: String, Codable, Sendable {
 
 /// Metadata stored alongside model weights in a checkpoint directory.
 public struct AlgorithmCheckpoint: Codable, Sendable {
+    /// The checkpoint format version.
     public let version: String
+    /// The algorithm that wrote the checkpoint.
     public let algorithmKind: AlgorithmKind
+    /// Timesteps taken when the checkpoint was written.
     public let numTimesteps: Int
+    /// The training run's total timesteps.
     public let totalTimesteps: Int
+    /// The remaining training progress, from 1 to 0.
     public let currentProgressRemaining: Double
 
+    /// The learning rate schedule, if it can be serialized.
     public let learningRateSchedule: LearningRateScheduleData?
 
+    /// SAC and TD3 replay settings.
     public let offPolicyConfig: OffPolicyConfig?
+    /// DQN hyperparameters.
     public let dqnConfig: DQNConfig?
+    /// DQN network settings.
     public let dqnPolicyConfig: DQNPolicyConfig?
+    /// DQN optimizer settings.
     public let dqnOptimizerConfig: DQNOptimizerConfig?
+    /// TD3 network settings.
     public let td3PolicyConfig: TD3PolicyConfig?
+    /// TD3 hyperparameters.
     public let td3AlgorithmConfig: TD3AlgorithmConfig?
+    /// PPO hyperparameters.
     public let ppoConfig: PPOConfig?
+    /// PPO network settings.
     public let ppoPolicyConfig: PPOPolicyConfig?
+    /// PPO's observation space.
     public let ppoObservationSpace: SpaceDescriptor?
+    /// PPO's action space.
     public let ppoActionSpace: SpaceDescriptor?
+    /// Tabular agent settings.
     public let tabularConfig: TabularConfig?
 
+    /// The exploration rate when the checkpoint was written.
     public let explorationRate: Double?
+    /// Gradient steps taken when the checkpoint was written.
     public let numGradientSteps: Int?
 
+    /// SAC's target entropy.
     public let targetEntropy: Float?
+    /// SAC's entropy coefficient setting.
     public let entCoefConfig: EntropyCoef?
+    /// SAC network settings.
     public let sacNetworksConfig: SACNetworksConfig?
+    /// SAC optimizer settings.
     public let sacOptimizerConfig: SACOptimizerConfig?
+    /// SAC's observation space.
     public let sacObservationSpace: SpaceDescriptor?
+    /// SAC's action space.
     public let sacActionSpace: SpaceDescriptor?
 
+    /// The tabular agent's number of states.
     public let nStates: Int?
+    /// The number of discrete actions.
     public let nActions: Int?
+    /// The tabular agent's state strides.
     public let stateStrides: [Int]?
+    /// The PRNG seed, if one was set.
     public let seed: UInt64?
 
+    /// Creates checkpoint metadata. Fields for other algorithms stay `nil`.
     public init(
         version: String = "1.0",
         algorithmKind: AlgorithmKind,
@@ -116,6 +141,7 @@ public struct AlgorithmCheckpoint: Codable, Sendable {
 
     static let metadataFilename = "metadata.json"
 
+    /// Writes the metadata as `metadata.json` in `directory`.
     public func write(to directory: URL) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -123,6 +149,7 @@ public struct AlgorithmCheckpoint: Codable, Sendable {
         try data.write(to: directory.appendingPathComponent(Self.metadataFilename))
     }
 
+    /// Reads the `metadata.json` in `directory`.
     public static func read(from directory: URL) throws -> AlgorithmCheckpoint {
         let data = try Data(contentsOf: directory.appendingPathComponent(metadataFilename))
         return try JSONDecoder().decode(AlgorithmCheckpoint.self, from: data)

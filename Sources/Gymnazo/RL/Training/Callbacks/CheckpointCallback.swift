@@ -1,15 +1,14 @@
-//
-//  CheckpointCallback.swift
-//  Gymnazo
-//
-
 import Foundation
 
 /// Callback for saving model checkpoints at regular intervals.
 public final class CheckpointCallback<P: Policy>: Callback {
+    /// Timesteps between checkpoints.
     public let saveFreq: Int
+    /// The folder checkpoints are written to.
     public let savePath: URL
+    /// The prefix of each checkpoint name.
     public let namePrefix: String
+    /// Verbosity level: 0 for none, 1 for info.
     public let verbose: Int
 
     private let policy: P
@@ -79,7 +78,9 @@ public final class CheckpointCallback<P: Policy>: Callback {
 
 /// Callback for saving the model only when it improves.
 public final class BestModelCallback: Callback {
+    /// The folder checkpoints are written to.
     public let savePath: URL
+    /// Verbosity level: 0 for none, 1 for info.
     public let verbose: Int
 
     private var bestValue: Double = -.infinity

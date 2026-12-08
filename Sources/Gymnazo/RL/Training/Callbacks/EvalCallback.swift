@@ -1,17 +1,17 @@
-//
-//  EvalCallback.swift
-//  Gymnazo
-//
-
 import Foundation
 import MLX
 
 /// Configuration for evaluation callback.
 public struct EvalCallbackConfig: Sendable {
+    /// Timesteps between evaluations.
     public let evalFreq: Int
+    /// Episodes per evaluation.
     public let nEvalEpisodes: Int
+    /// Whether evaluation uses deterministic actions.
     public let deterministic: Bool
+    /// Whether the environment is rendered during evaluation.
     public let render: Bool
+    /// Verbosity level: 0 for none, 1 for info.
     public let verbose: Int
 
     /// Creates an evaluation callback configuration.
@@ -42,8 +42,11 @@ public struct EvalCallbackConfig: Sendable {
 /// Evaluates the current policy on a separate evaluation environment and optionally
 /// saves the best model based on mean reward.
 public final class EvalCallback<P: Policy>: Callback {
+    /// How often and how long to evaluate.
     public let config: EvalCallbackConfig
+    /// Where the best policy is saved, or `nil` to not save it.
     public let bestModelSavePath: URL?
+    /// Receives logged metrics, if set.
     public var logger: (any Logger)?
 
     private var evalEnv: any Env

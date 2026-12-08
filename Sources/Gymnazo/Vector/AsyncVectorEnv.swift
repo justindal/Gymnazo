@@ -1,5 +1,9 @@
 import MLX
 
+/// A vector environment with `async` step and reset entry points.
+///
+/// It steps its sub-environments in slot order like ``SyncVectorEnv``, which stores them, and
+/// adds ``stepAsync(_:)`` and ``resetAsync(seed:options:)`` for callers that work in `async` code.
 @MainActor
 public final class AsyncVectorEnv: VectorEnv {
     private let storage: SyncVectorEnv
@@ -17,6 +21,13 @@ public final class AsyncVectorEnv: VectorEnv {
     public var autoresetMode: AutoresetMode { storage.autoresetMode }
     public var closed: Bool { storage.closed }
 
+    /// Creates a vector environment from factory closures, one per sub-environment.
+    ///
+    /// - Parameters:
+    ///   - envFns: Closures that each create one sub-environment.
+    ///   - copyObservations: Whether returned observation batches are copies.
+    ///   - autoresetMode: When finished sub-environments are reset.
+    /// - Throws: ``GymnazoError`` when the sub-environments have incompatible spaces.
     public init(
         envFns: [() -> any Env],
         copyObservations: Bool = true,
@@ -29,6 +40,13 @@ public final class AsyncVectorEnv: VectorEnv {
         )
     }
 
+    /// Creates a vector environment from existing environments.
+    ///
+    /// - Parameters:
+    ///   - envs: The sub-environments.
+    ///   - copyObservations: Whether returned observation batches are copies.
+    ///   - autoresetMode: When finished sub-environments are reset.
+    /// - Throws: ``GymnazoError`` when the sub-environments have incompatible spaces.
     public convenience init(
         envs: [any Env],
         copyObservations: Bool = true,
@@ -49,10 +67,12 @@ public final class AsyncVectorEnv: VectorEnv {
         try storage.reset(seed: seed, options: options)
     }
 
+    /// Steps every sub-environment with its action.
     public func stepAsync(_ actions: [MLXArray]) async throws -> VectorStepResult {
         try step(actions)
     }
 
+    /// Resets every sub-environment.
     public func resetAsync(seed: UInt64? = nil, options: EnvOptions? = nil)
         async throws -> VectorResetResult
     {

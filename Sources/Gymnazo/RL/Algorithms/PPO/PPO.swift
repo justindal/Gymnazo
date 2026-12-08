@@ -11,13 +11,14 @@ import MLXOptimizers
 ///
 /// ## Usage
 /// ```swift
-/// let env = try await Gymnazo.make("CartPole")
-/// let model = try PPO(env: env)
+/// let model = try PPO(env: try await Gymnazo.make("CartPole"))
 /// try await model.learn(totalTimesteps: 100_000, callbacks: nil)
-/// let action = model(observation: obs)
+/// let action = await model.act(observation: [0, 0, 0, 0])
 /// ```
 public actor PPO {
+    /// PPO hyperparameters.
     public nonisolated let config: PPOConfig
+    /// Policy architecture.
     public nonisolated let policyConfig: PPOPolicyConfig
 
     private var env: (any Env)?
@@ -352,7 +353,7 @@ public actor PPO {
     /// - Parameters:
     ///   - observation: The current environment observation.
     ///   - deterministic: If `true` (default), returns the mode action.
-    /// - Returns: The selected action as an `MLXArray` clipped to the action space.
+    /// - Returns: The selected action. Continuous actions are clipped to the action space.
     public func act(
         observation: [Float],
         deterministic: Bool = true
@@ -371,6 +372,7 @@ public actor PPO {
         return .continuous(envAction.reshaped([-1]).asArray(Float.self))
     }
 
+    /// Returns one action per observation, for a batch of typed observations.
     public func act(
         observations: [TensorValue<Float>],
         deterministic: Bool = true
@@ -476,7 +478,9 @@ public actor PPO {
         shouldContinue = false
     }
 
+    /// The number of timesteps taken so far.
     public var numTimesteps: Int { timesteps }
+    /// The number of gradient updates so far.
     public var nUpdates: Int { updates }
 
     func policyParameterValues() -> [Float] {

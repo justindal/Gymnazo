@@ -12,6 +12,7 @@ public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
     case natureCNN(featuresDim: Int = 512)
     case combined(featuresDim: Int = 256, cnnOutputDim: Int = 256)
 
+    /// Builds the features extractor for `observationSpace`.
     public func make(observationSpace: any Space, normalizeImages: Bool) throws
         -> any FeaturesExtractor
     {
@@ -89,6 +90,7 @@ public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
 public enum OptimizerConfig: Sendable, Codable, Equatable {
     case adam(beta1: Float = 0.9, beta2: Float = 0.999, eps: Float = 1e-8)
 
+    /// Builds the optimizer with the given learning rate.
     public func make(learningRate: Float) -> Adam {
         switch self {
         case .adam(let beta1, let beta2, let eps):
@@ -116,6 +118,7 @@ public struct SACActorConfig: Sendable, Codable, Equatable {
     /// Whether to normalize uint8 observations to `[0, 1]`.
     public var normalizeImages: Bool
 
+    /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
         netArch: NetArch = .shared([256, 256]),
         featuresExtractor: FeaturesExtractorConfig = .auto,
@@ -152,6 +155,7 @@ public struct SACCriticConfig: Sendable, Codable, Equatable {
     /// Activation function override. Inherits from actor config when `nil`.
     public var activation: ActivationConfig?
 
+    /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
         netArch: [Int]? = nil,
         nCritics: Int = 2,
@@ -176,6 +180,7 @@ public struct SACNetworksConfig: Sendable, Codable, Equatable {
     /// Critic network configuration.
     public var critic: SACCriticConfig
 
+    /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
         actor: SACActorConfig = SACActorConfig(), critic: SACCriticConfig = SACCriticConfig()
     ) {
@@ -193,6 +198,7 @@ public struct SACOptimizerConfig: Sendable, Codable, Equatable {
     /// Optional optimizer for the entropy coefficient. `nil` disables auto-tuning.
     public var entropy: OptimizerConfig?
 
+    /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
         actor: OptimizerConfig = .adam(),
         critic: OptimizerConfig = .adam(),
@@ -212,11 +218,13 @@ public enum EntropyCoef: Sendable, Codable, Equatable {
     case auto(init: Float = 1.0)
     case fixed(Float)
 
+    /// Whether the coefficient is tuned automatically.
     public var isAuto: Bool {
         if case .auto = self { return true }
         return false
     }
 
+    /// The starting coefficient.
     public var initialValue: Float {
         switch self {
         case .auto(let v): return v

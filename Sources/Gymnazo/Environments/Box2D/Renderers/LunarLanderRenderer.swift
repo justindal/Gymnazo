@@ -5,10 +5,12 @@
         import _SpriteKit_SwiftUI
     #endif
 
+    /// A SwiftUI view that draws a LunarLander snapshot.
     public struct LunarLanderView: View {
         let snapshot: LunarLanderSnapshot
         @State private var scene = LunarLanderScene()
 
+        /// Creates a view of `snapshot`.
         public init(snapshot: LunarLanderSnapshot) {
             self.snapshot = snapshot
         }
@@ -33,6 +35,7 @@
         }
     }
 
+    /// The SpriteKit scene behind ``LunarLanderView``.
     public class LunarLanderScene: SKScene {
         private var snapshot: LunarLanderSnapshot = .zero
 
@@ -63,6 +66,7 @@
         private let legW: CGFloat = 4
         private let legH: CGFloat = 16
 
+        /// Creates a scene of the given size.
         public override init(size: CGSize = CGSize(width: 600, height: 400)) {
             super.init(size: size)
             self.scaleMode = .resizeFill
@@ -73,6 +77,7 @@
             return nil
         }
 
+        /// Redraws the scene for a new snapshot.
         public func updateSnapshot(_ newSnapshot: LunarLanderSnapshot) {
             self.snapshot = newSnapshot
 

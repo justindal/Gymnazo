@@ -2,27 +2,48 @@ import Box2D
 import Foundation
 import MLX
 
+/// The state needed to draw a LunarLander frame.
 public struct LunarLanderSnapshot: Equatable, Sendable {
+    /// The lander's x position.
     public let x: Float
+    /// The lander's y position.
     public let y: Float
+    /// The lander's angle, in radians.
     public let angle: Float
+    /// The left leg's x position.
     public let leftLegX: Float
+    /// The left leg's y position.
     public let leftLegY: Float
+    /// The left leg's angle.
     public let leftLegAngle: Float
+    /// The right leg's x position.
     public let rightLegX: Float
+    /// The right leg's y position.
     public let rightLegY: Float
+    /// The right leg's angle.
     public let rightLegAngle: Float
+    /// Whether the left leg touches the ground.
     public let leftLegContact: Bool
+    /// Whether the right leg touches the ground.
     public let rightLegContact: Bool
+    /// The main engine throttle of the last step.
     public let mainEnginePower: Float
+    /// The side engine throttle of the last step.
     public let sideEnginePower: Float
+    /// The x coordinates of the terrain outline.
     public let terrainX: [Float]
+    /// The y coordinates of the terrain outline.
     public let terrainY: [Float]
+    /// The left edge of the helipad.
     public let helipadX1: Float
+    /// The right edge of the helipad.
     public let helipadX2: Float
+    /// The height of the helipad.
     public let helipadY: Float
+    /// Whether the lander crashed or left the screen.
     public let gameOver: Bool
 
+    /// Creates a snapshot.
     public init(
         x: Float, y: Float, angle: Float,
         leftLegX: Float, leftLegY: Float, leftLegAngle: Float,
@@ -54,6 +75,7 @@ public struct LunarLanderSnapshot: Equatable, Sendable {
         self.gameOver = gameOver
     }
 
+    /// An empty snapshot.
     public static var zero: LunarLanderSnapshot {
         LunarLanderSnapshot(
             x: 0, y: 0, angle: 0,
@@ -172,9 +194,13 @@ public struct LunarLander: Env {
     private static let groundCategory: UInt64 = 0x0001
     private static let legsCategory: UInt64 = 0x0020
 
+    /// The gravitational acceleration.
     public let gravity: Float
+    /// Whether wind and turbulence push the lander.
     public let enableWind: Bool
+    /// The largest wind force.
     public let windPower: Float
+    /// The largest rotational turbulence.
     public let turbulencePower: Float
 
     private var worldId: b2WorldId?
@@ -208,6 +234,7 @@ public struct LunarLander: Env {
 
     private var generator: SeededGenerator?
 
+    /// Rendering metadata, keyed like Gymnasium's `metadata` dictionary.
     public static var metadata: [String: Any] {
         [
             "render_modes": ["human", "rgb_array"],
@@ -215,6 +242,15 @@ public struct LunarLander: Env {
         ]
     }
 
+    /// Creates the environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode, or `nil` for none.
+    ///   - gravity: The gravitational acceleration, between -12 and 0.
+    ///   - enableWind: Whether wind and turbulence push the lander.
+    ///   - windPower: The largest wind force.
+    ///   - turbulencePower: The largest rotational turbulence.
+    /// - Throws: ``GymnazoError`` when a parameter is out of range.
     public init(
         renderMode: RenderMode? = nil,
         gravity: Float = -10.0,
@@ -529,6 +565,7 @@ public struct LunarLander: Env {
         destroyWorld()
     }
 
+    /// The state needed to draw the current frame.
     public var currentSnapshot: LunarLanderSnapshot? {
         guard let landerId = landerId,
             let leftLegId = leftLegId,

@@ -3,6 +3,7 @@ import MLX
 /// A reward wrapper that applies a function to every reward.
 public struct TransformReward: Wrapper {
     public var env: any Env
+    /// Maps each reward.
     public let transform: (Double) -> Double
 
     /// Creates the wrapper.

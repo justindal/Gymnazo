@@ -1,12 +1,10 @@
-//
-//  TabularAgent+Persistence.swift
-//  Gymnazo
-//
-
 import Foundation
 import MLX
 
 extension TabularAgent {
+    /// Saves the weights, configuration and training counters to `directory`.
+    ///
+    /// Restore them with `load(from:)`.
     public func save(to directory: URL) async throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 

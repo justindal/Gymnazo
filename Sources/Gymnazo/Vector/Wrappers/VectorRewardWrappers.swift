@@ -1,7 +1,3 @@
-//
-//  VectorRewardWrappers.swift
-//
-
 import Foundation
 import MLX
 
@@ -41,9 +37,14 @@ extension VectorWrappers {
     /// Mirrors Gymnasium's vector `ClipReward`.
     @MainActor
     public final class ClipReward: TransformReward {
+        /// The lower bound, or `nil` for none.
         public let minReward: Float?
+        /// The upper bound, or `nil` for none.
         public let maxReward: Float?
 
+        /// Wraps `env`, clipping rewards to `[minReward, maxReward]`.
+        ///
+        /// - Throws: ``GymnazoError/invalidConfiguration(_:)`` when both bounds are `nil` or `minReward > maxReward`.
         public init(env: any VectorEnv, minReward: Float? = nil, maxReward: Float? = nil) throws {
             guard minReward != nil || maxReward != nil else {
                 throw GymnazoError.invalidConfiguration(
@@ -78,7 +79,9 @@ extension VectorWrappers {
     @MainActor
     public final class NormalizeReward: VectorWrapper {
         public let env: any VectorEnv
+        /// The discount factor of the tracked return.
         public let gamma: Float
+        /// Added to the standard deviation to avoid division by zero.
         public let epsilon: Float
 
         /// Whether new returns update the running statistics. Set to `false` for evaluation.
@@ -92,6 +95,7 @@ extension VectorWrappers {
 
         private var previousDones: [Bool]
 
+        /// Wraps `env`, normalizing its rewards.
         public init(env: any VectorEnv, gamma: Float = 0.99, epsilon: Float = 1e-8) {
             self.env = env
             self.gamma = gamma

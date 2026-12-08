@@ -78,11 +78,16 @@ public struct FlappyBird: Env {
 
 /// A render-safe snapshot of a Flappy Bird episode.
 public struct FlappyBirdSnapshot: Sendable, Equatable {
+    /// The bird's height, from 0 at the bottom to 1 at the top.
     public let birdY: Float
+    /// The bird's vertical velocity.
     public let birdVelocity: Float
+    /// The pipes on screen.
     public let pipes: [FlappyBirdPipeSnapshot]
+    /// The number of pipes passed.
     public let score: Int
 
+    /// A snapshot of the start of an episode.
     public static let zero = FlappyBirdSnapshot(
         birdY: 0.5,
         birdVelocity: 0,
@@ -93,6 +98,8 @@ public struct FlappyBirdSnapshot: Sendable, Equatable {
 
 /// A render-safe snapshot of one pipe and its gap.
 public struct FlappyBirdPipeSnapshot: Sendable, Equatable {
+    /// The pipe's horizontal position.
     public let x: Float
+    /// The height of the center of the pipe's gap.
     public let gapY: Float
 }

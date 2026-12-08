@@ -4,7 +4,9 @@ import MLX
 /// Normalizes immediate rewards using a running estimate of return variance.
 public struct NormalizeReward: Wrapper {
     public var env: any Env
+    /// The discount factor of the tracked return.
     public let gamma: Double
+    /// Added to the variance to avoid division by zero.
     public let epsilon: Double
 
     private let rms = RunningMeanStd<Double>()
@@ -34,6 +36,7 @@ public struct NormalizeReward: Wrapper {
         self.epsilon = epsilon
     }
 
+    /// Wraps `env` with `gamma` 0.99 and `epsilon` 1e-8.
     public init(env: any Env) {
         self.env = env
         self.gamma = 0.99

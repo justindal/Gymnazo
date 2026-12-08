@@ -12,6 +12,12 @@ public struct MetroRunner: Env {
     public var renderMode: RenderMode?
     private var environment: MetroRunnerValueEnvironment
 
+    /// Creates the environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode, or `nil` for none.
+    ///   - config: Layout, timing and reward settings.
+    /// - Throws: ``GymnazoError`` when the configuration is invalid.
     public init(renderMode: RenderMode? = nil, config: MetroRunnerConfig = MetroRunnerConfig()) throws {
         guard renderMode != .statePixels else {
             throw GymnazoError.invalidConfiguration(
@@ -51,6 +57,7 @@ public struct MetroRunner: Env {
                     info: Info(valueInfo: step.info))
     }
 
+    /// The state needed to draw the current frame.
     public var currentSnapshot: MetroRunnerSnapshot { environment.currentSnapshot }
 
     public func render() throws -> RenderOutput? {

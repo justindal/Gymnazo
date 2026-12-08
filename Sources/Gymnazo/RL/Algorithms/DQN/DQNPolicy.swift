@@ -1,8 +1,3 @@
-//
-//  DQNPolicy.swift
-//  Gymnazo
-//
-
 import MLX
 import MLXNN
 
@@ -10,12 +5,16 @@ import MLXNN
 public final class DQNPolicy: Module, Policy {
     public let observationSpace: any Space
     public let actionSpace: any Space
+    /// Whether image observations are divided by 255.
     public let normalizeImages: Bool
+    /// The hidden layer sizes of each network.
     public let netArch: [Int]
+    /// The number of discrete actions.
     public let nActions: Int
 
     private let _featuresExtractor: any FeaturesExtractor
 
+    /// The network that extracts features from observations.
     public var featuresExtractor: any FeaturesExtractor { _featuresExtractor }
 
     @ModuleInfo private var qNet: Sequential

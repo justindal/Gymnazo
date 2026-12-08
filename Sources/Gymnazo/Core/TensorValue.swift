@@ -1,6 +1,8 @@
 /// A shaped, sendable tensor value stored in Swift memory.
 public struct TensorValue<Element: Sendable & Equatable>: Sendable, Equatable {
+    /// The elements in row-major order.
     public let elements: [Element]
+    /// The tensor's dimensions.
     public let shape: [Int]
 
     /// Creates a tensor after validating that the shape contains all elements.

@@ -8,11 +8,17 @@ import Foundation
 /// autoreset entry, which carries a zero reward, starts the next episode and is
 /// not counted.
 public actor RecordEpisodeStatisticsValueVectorEnvironment: ValueVectorEnvironment {
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
+    /// When finished sub-environments are reset.
     public nonisolated let autoresetMode: AutoresetMode
+    /// How many recent episodes the queues keep.
     public nonisolated let bufferLength: Int
+    /// The info key that receives the statistics.
     public nonisolated let statsKey: String
 
     /// Completed episodes since creation.

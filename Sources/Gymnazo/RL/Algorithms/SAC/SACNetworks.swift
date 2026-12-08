@@ -1,17 +1,23 @@
 import MLX
 import MLXNN
 
+/// The actor, critic and target critic used by ``SAC``.
 public struct SACNetworks {
+    /// The actor.
     public let actor: SACActor
+    /// The critic.
     public let critic: SACCritic
+    /// The target critic.
     public let criticTarget: SACCritic
 
+    /// Creates the networks and copies the critic's weights into the target critic.
     public init(actor: SACActor, critic: SACCritic, criticTarget: SACCritic) {
         self.actor = actor
         self.critic = critic
         self.criticTarget = criticTarget
     }
 
+    /// Copies the critic's weights into the target critic.
     public func syncCriticTargetFromCritic() throws {
         do {
             try criticTarget.update(parameters: critic.parameters(), verify: .noUnusedKeys)
@@ -23,6 +29,7 @@ public struct SACNetworks {
         criticTarget.train(false)
     }
 
+    /// Creates the actor, critic and target critic for the given spaces.
     public init(
         observationSpace: any Space,
         actionSpace: any Space,
@@ -92,6 +99,7 @@ public struct SACNetworks {
         try syncCriticTargetFromCritic()
     }
 
+    /// Creates a critic and target critic for an existing actor.
     public init(
         actor: SACActor,
         criticConfig: SACCriticConfig = SACCriticConfig()

@@ -18,6 +18,7 @@ where Base.Observation == TensorValue<Float>, Base.ObservationSpace == BoxValueS
     public typealias ObservationSpace = BoxValueSpace
     public typealias ActionSpace = Base.ActionSpace
 
+    /// The wrapped environment.
     public var base: Base
     public let valueObservationSpace: BoxValueSpace
 
@@ -74,7 +75,9 @@ where Base.Observation == TensorValue<Float>, Base.ObservationSpace == BoxValueS
     public typealias ObservationSpace = BoxValueSpace
     public typealias ActionSpace = Base.ActionSpace
 
+    /// The wrapped environment.
     public var base: Base
+    /// The number of steps observations lag behind.
     public let delay: Int
     private var observations: [Observation] = []
 
@@ -142,8 +145,11 @@ where Base.Observation == TensorValue<Float>, Base.ObservationSpace == BoxValueS
     public typealias ObservationSpace = BoxValueSpace
     public typealias ActionSpace = Base.ActionSpace
 
+    /// The wrapped environment.
     public var base: Base
+    /// The step limit of an episode.
     public let maxEpisodeSteps: Int
+    /// Whether the time feature is divided by the step limit.
     public let normalizeTime: Bool
     public let valueObservationSpace: BoxValueSpace
     private var elapsedSteps = 0
@@ -218,7 +224,9 @@ where Base.Observation == TensorValue<Float>, Base.ObservationSpace == BoxValueS
     public typealias ObservationSpace = BoxValueSpace
     public typealias ActionSpace = Base.ActionSpace
 
+    /// The wrapped environment.
     public var base: Base
+    /// The number of times each action is repeated.
     public let skip: Int
 
     public var valueObservationSpace: ObservationSpace { base.valueObservationSpace }
@@ -292,7 +300,9 @@ where Base.Action: Equatable {
     public typealias ObservationSpace = Base.ObservationSpace
     public typealias ActionSpace = Base.ActionSpace
 
+    /// The wrapped environment.
     public var base: Base
+    /// The probability of repeating the previous action.
     public let repeatProbability: Float
     private let initialSeed: UInt64
     private var generator: SeededGenerator
@@ -361,7 +371,9 @@ where
     public typealias ObservationSpace = DictionaryValueSpace
     public typealias ActionSpace = Base.ActionSpace
 
+    /// The wrapped environment.
     public var base: Base
+    /// The dictionary keys that observations keep.
     public let keys: [String]
     public let valueObservationSpace: DictionaryValueSpace
 
@@ -416,7 +428,9 @@ where Base.Observation == [SpaceValue], Base.ObservationSpace == TupleValueSpace
     public typealias ObservationSpace = TupleValueSpace
     public typealias ActionSpace = Base.ActionSpace
 
+    /// The wrapped environment.
     public var base: Base
+    /// The tuple indices that observations keep.
     public let indices: [Int]
     public let valueObservationSpace: TupleValueSpace
 

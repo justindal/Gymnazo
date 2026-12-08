@@ -7,9 +7,12 @@ public enum MetroRunnerCurriculum: String, Sendable, CaseIterable {
 
 /// Explicit offline unlocks for normal pickups; event and account-driven spawn sets remain excluded.
 public struct MetroRunnerSpawnProfile: Sendable, Equatable {
+    /// The pickup features treated as unlocked when spawning.
     public var unlockedFeatures: Set<String>
+    /// Whether spawn rules that require loot box friendliness are allowed.
     public var lootBoxFriendly: Bool
 
+    /// Creates a spawn profile.
     public init(unlockedFeatures: Set<String> = ["Magnet", "ScoreDoubler"], lootBoxFriendly: Bool = true) {
         self.unlockedFeatures = unlockedFeatures
         self.lootBoxFriendly = lootBoxFriendly
@@ -18,10 +21,14 @@ public struct MetroRunnerSpawnProfile: Sendable, Equatable {
 
 /// Reward weights applied once per policy decision.
 public struct MetroRunnerReward: Sendable, Equatable {
+    /// Reward per unit of distance travelled.
     public var distanceScale: Double
+    /// Reward per coin collected.
     public var coinWeight: Double
+    /// Penalty for crashing.
     public var deathPenalty: Double
 
+    /// Creates reward weights.
     public init(distanceScale: Double = 0.01, coinWeight: Double = 0.05, deathPenalty: Double = 5) {
         self.distanceScale = distanceScale
         self.coinWeight = coinWeight
@@ -31,14 +38,22 @@ public struct MetroRunnerReward: Sendable, Equatable {
 
 /// Settings for the native Metro Run approximation.
 public struct MetroRunnerConfig: Sendable, Equatable {
+    /// Which layouts the route draws from.
     public var curriculum: MetroRunnerCurriculum
+    /// Simulator frames per policy decision.
     public var frameSkip: Int
+    /// Simulated seconds before the episode is truncated.
     public var maxEpisodeSeconds: Double
+    /// Reward weights.
     public var reward: MetroRunnerReward
+    /// A catalog section the route is limited to, or `nil` for all.
     public var section: String?
+    /// The power-up upgrade level, from 0 to 6.
     public var powerLevel: Int
+    /// Which pickups may spawn.
     public var spawnProfile: MetroRunnerSpawnProfile
 
+    /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
         curriculum: MetroRunnerCurriculum = .full,
         frameSkip: Int = 4,

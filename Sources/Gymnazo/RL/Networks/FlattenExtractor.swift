@@ -1,28 +1,23 @@
-//
-//  FlattenExtractor.swift
-//  Gymnazo
-//
-//
-
 import MLX
 import MLXNN
 
+/// A space whose samples can be flattened to a vector.
 public protocol FlattenableSpace {
     var shape: [Int]? { get }
 }
 
-/// Flatten the input, used as a placeholder when
-/// feature extraction is not needed.
-/// - Parameter featuresDim: The number of features that the extractor outputs.
+/// Flattens the input, used as a placeholder when feature extraction is not needed.
 public class FlattenExtractor: Module, UnaryLayer, FeaturesExtractor {
     public let featuresDim: Int
 
+    /// Creates an extractor that outputs `featuresDim` features.
     public init(featuresDim: Int) {
         precondition(featuresDim > 0)
         self.featuresDim = featuresDim
         super.init()
     }
 
+    /// Creates an extractor whose output size is the number of elements in `observationSpace`.
     public convenience init<S: FlattenableSpace>(_ observationSpace: S) {
         guard let shape = observationSpace.shape, !shape.isEmpty else {
             preconditionFailure("")
@@ -32,6 +27,7 @@ public class FlattenExtractor: Module, UnaryLayer, FeaturesExtractor {
         self.init(featuresDim: dim)
     }
 
+    /// Flattens `x` to `[batch, features]`.
     public func callAsFunction(_ x: MLXArray) -> MLXArray {
         let shape = x.shape
 

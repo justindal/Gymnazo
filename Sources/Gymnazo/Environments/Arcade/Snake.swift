@@ -86,7 +86,9 @@ public struct Snake: Env {
 
 /// A coordinate in a Snake board.
 public struct SnakeCell: Sendable, Hashable {
+    /// The column.
     public let x: Int
+    /// The row.
     public let y: Int
 
     /// Creates a board coordinate.
@@ -98,12 +100,18 @@ public struct SnakeCell: Sendable, Hashable {
 
 /// A render-safe snapshot of a Snake episode.
 public struct SnakeSnapshot: Sendable, Equatable {
+    /// The number of columns.
     public let columns: Int
+    /// The number of rows.
     public let rows: Int
+    /// The snake's cells, head first.
     public let body: [SnakeCell]
+    /// The food's cell, or `nil` when the board is full.
     public let food: SnakeCell?
+    /// The amount of food eaten.
     public let score: Int
 
+    /// A snapshot of the start of an episode.
     public static let zero = SnakeSnapshot(
         columns: 12,
         rows: 12,

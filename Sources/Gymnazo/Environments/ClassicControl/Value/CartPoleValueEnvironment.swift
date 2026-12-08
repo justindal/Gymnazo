@@ -2,13 +2,21 @@ import Foundation
 
 /// Typed Swift-state CartPole environment.
 public struct CartPoleValueEnvironment: ValueEnvironment {
+    /// The gravitational acceleration.
     public let gravity: Float = 9.8
+    /// The mass of the cart.
     public let cartMass: Float = 1
+    /// The mass of the pole.
     public let poleMass: Float = 0.1
+    /// Half the length of the pole.
     public let poleHalfLength: Float = 0.5
+    /// The force applied by an action.
     public let forceMagnitude: Float = 10
+    /// The simulation time step in seconds.
     public let timeStep: Float = 0.02
+    /// The pole angle at which the episode terminates.
     public let angleThreshold: Float = 12 * 2 * Float.pi / 360
+    /// The cart position at which the episode terminates.
     public let positionThreshold: Float = 2.4
 
     public let valueObservationSpace: BoxValueSpace
@@ -17,6 +25,7 @@ public struct CartPoleValueEnvironment: ValueEnvironment {
     /// Uses Sutton and Barto's reward: `0` per step and `-1` on termination.
     public let suttonBartoReward: Bool
 
+    /// The current physical state, or `nil` before the first reset.
     public private(set) var state: [Float]?
 
     private let totalMass: Float

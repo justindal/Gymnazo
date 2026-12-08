@@ -27,7 +27,9 @@
         public let videoFolder: URL
         /// Frame rate written into the files.
         public let fps: Int
+        /// The container format of the files.
         public let format: VideoFormat
+        /// The prefix of each file name.
         public let namePrefix: String
         /// Frames per recording; `0` records until the episode ends.
         public let videoLength: Int

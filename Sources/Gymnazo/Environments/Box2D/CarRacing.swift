@@ -5,20 +5,35 @@ import MLX
 
 /// Snapshot of the CarRacing environment state for rendering.
 public struct CarRacingSnapshot: Equatable, Sendable {
+    /// The car's x position.
     public let carX: Float
+    /// The car's y position.
     public let carY: Float
+    /// The car's heading, in radians.
     public let carAngle: Float
+    /// Each wheel's position, angle, rotation phase and angular velocity.
     public let wheelPositions: [(x: Float, y: Float, angle: Float, phase: Float, omega: Float)]
+    /// The road tile polygons, as x and y coordinate lists.
     public let roadPoly: [([Float], [Float])]
+    /// The color of each road tile.
     public let roadColors: [(Float, Float, Float)]
+    /// The background color.
     public let bgColor: (Float, Float, Float)
+    /// The grass color.
     public let grassColor: (Float, Float, Float)
+    /// The car's speed.
     public let trueSpeed: Float
+    /// The front wheels' steering angle.
     public let steeringAngle: Float
+    /// The car's angular velocity.
     public let gyro: Float
+    /// The camera zoom.
     public let zoom: Float
+    /// The camera's x position.
     public let scrollX: Float
+    /// The camera's y position.
     public let scrollY: Float
+    /// Seconds since the episode started.
     public let t: Float
 
     public static func == (lhs: CarRacingSnapshot, rhs: CarRacingSnapshot) -> Bool {
@@ -41,7 +56,9 @@ public struct CarRacing: Env {
     public var spec: EnvSpec? = nil
     public var renderMode: RenderMode? = nil
 
+    /// The fraction of tiles to visit for a lap to count.
     public let lapCompletePercent: Float
+    /// Whether track and background colors are randomized on reset.
     public let domainRandomize: Bool
 
     private var worldId: b2WorldId?
@@ -64,6 +81,7 @@ public struct CarRacing: Env {
         [UInt8](repeating: 128, count: 96 * 96 * 3)
     }
 
+    /// Rendering metadata, keyed like Gymnasium's `metadata` dictionary.
     public static var metadata: [String: Any] {
         [
             "render_modes": ["human", "rgb_array", "state_pixels"],
@@ -71,6 +89,12 @@ public struct CarRacing: Env {
         ]
     }
 
+    /// Creates the environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode, or `nil` for none.
+    ///   - lapCompletePercent: The fraction of tiles to visit for a lap to count.
+    ///   - domainRandomize: Whether track and background colors are randomized on reset.
     public init(
         renderMode: RenderMode? = nil,
         lapCompletePercent: Float = 0.95,
@@ -396,6 +420,7 @@ public struct CarRacing: Env {
         }
     }
 
+    /// The state needed to draw the current frame.
     public var currentSnapshot: CarRacingSnapshot? {
         guard let car = car else { return nil }
 

@@ -1,24 +1,18 @@
-//
-//  Policy.swift
-//  Gymnazo
-//
-
 import MLX
 import MLXNN
 
-/// Base Policy Protocol
-///
-/// Extends ``Model`` with action prediction capabilities.
-///
-/// - Parameters:
-///     - squashOutput: For continuous actions, whether the output is squashed using tanh().
-///     - featuresExtractor: The features extractor (required, not optional).
+/// A ``Model`` that predicts actions.
 public protocol Policy: Model {
+    /// The features extractor. Unlike ``Model/featuresExtractor``, a policy always has one.
     var featuresExtractor: any FeaturesExtractor { get }
+    /// For continuous actions, whether the output is squashed with `tanh`. Defaults to `false`.
     var squashOutput: Bool { get }
 
+    /// Returns actions for already extracted features.
     func callAsFunction(_ observation: MLXArray, deterministic: Bool) -> MLXArray
+    /// Returns actions for an observation, rescaled and clipped to a ``Box`` action space.
     func predict(observation: MLXArray, deterministic: Bool) -> MLXArray
+    /// Returns actions for a dictionary observation, rescaled and clipped to a ``Box`` action space.
     func predict(observation: [String: MLXArray], deterministic: Bool) -> MLXArray
 }
 

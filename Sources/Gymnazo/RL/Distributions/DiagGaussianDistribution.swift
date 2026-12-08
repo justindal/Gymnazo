@@ -1,8 +1,3 @@
-//
-//  DiagGaussianDistribution.swift
-//  Gymnazo
-//
-
 import MLX
 import MLXNN
 

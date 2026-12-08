@@ -1,7 +1,10 @@
 /// A variable-length sequence of values from one inner space.
 public struct SequenceValueSpace<Inner: ValueSpace>: ValueBatchingSpace {
+    /// The space of each element.
     public let space: Inner
+    /// The shortest allowed length.
     public let minLength: Int
+    /// The longest allowed length.
     public let maxLength: Int
 
     /// Creates a sequence space with inclusive minimum and maximum lengths.

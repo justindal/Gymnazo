@@ -1,7 +1,3 @@
-//
-//  CompositeObservationLayout.swift
-//
-
 import MLX
 
 /// Element offsets of each sub-space inside the flat array that ``Dict`` and ``Tuple``

@@ -5,10 +5,15 @@
 /// `(x - mean) / sqrt(variance + epsilon)`. Terminal observations are
 /// normalized with the same statistics but never update them.
 public actor NormalizeObservationValueVectorEnvironment: ValueVectorEnvironment {
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
+    /// When finished sub-environments are reset.
     public nonisolated let autoresetMode: AutoresetMode
+    /// Added to the variance to avoid division by zero.
     public nonisolated let epsilon: Double
 
     /// Whether reset and step observations update the running statistics.
@@ -136,11 +141,17 @@ public actor NormalizeObservationValueVectorEnvironment: ValueVectorEnvironment 
 /// divided by `sqrt(variance + epsilon)`. Next-step autoreset entries carry no
 /// reward and are skipped.
 public actor NormalizeRewardValueVectorEnvironment: ValueVectorEnvironment {
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
+    /// When finished sub-environments are reset.
     public nonisolated let autoresetMode: AutoresetMode
+    /// The discount factor of the tracked return.
     public nonisolated let gamma: Double
+    /// Added to the variance to avoid division by zero.
     public nonisolated let epsilon: Double
 
     /// Whether discounted returns update the running statistics.

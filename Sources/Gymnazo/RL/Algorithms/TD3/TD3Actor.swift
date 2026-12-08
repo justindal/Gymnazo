@@ -7,13 +7,26 @@ import MLXNN
 public final class TD3Actor: Module, Policy {
     public let observationSpace: any Space
     public let actionSpace: any Space
+    /// The hidden layer sizes of the networks.
     public let netArch: NetArch
+    /// The network that extracts features from observations.
     public let featuresExtractor: any FeaturesExtractor
     public let featuresDim: Int
+    /// Whether image observations are divided by 255.
     public let normalizeImages: Bool
 
     @ModuleInfo private var mu: Sequential
 
+    /// Creates the TD3 actor.
+    ///
+    /// - Parameters:
+    ///   - observationSpace: The observation space.
+    ///   - actionSpace: The action space. Must be a ``Box``.
+    ///   - netArch: The hidden layer sizes.
+    ///   - featuresExtractor: The features extractor, or `nil` to build one for the observation space.
+    ///   - normalizeImages: Whether image observations are divided by 255.
+    ///   - activation: Creates the activation placed after each hidden layer.
+    /// - Throws: ``GymnazoError`` when the spaces are unsupported.
     public init(
         observationSpace: any Space,
         actionSpace: any Space,
@@ -50,6 +63,7 @@ public final class TD3Actor: Module, Policy {
         super.init()
     }
 
+    /// Creates the TD3 actor from a configuration.
     public convenience init(
         observationSpace: any Space,
         actionSpace: any Space,

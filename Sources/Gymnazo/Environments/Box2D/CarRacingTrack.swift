@@ -4,33 +4,53 @@ import MLX
 
 /// Constants for the CarRacing track matching Gymnasium's car_racing.py.
 public enum TrackConstants {
+    /// The scale from Gymnasium track units to world units.
     public static let scale: Float = 6.0
+    /// The rough radius of the track.
     public static let trackRad: Float = 900 / scale
+    /// The half size of the playing field.
     public static let playfield: Float = 2000 / scale
+    /// The simulation frames per second.
     public static let fps: Float = 50
+    /// The camera zoom.
     public static let zoom: Float = 2.7
 
+    /// The distance between track points.
     public static let trackDetailStep: Float = 21 / scale
+    /// The largest turn between track points.
     public static let trackTurnRate: Float = 0.31
+    /// The half width of the road.
     public static let trackWidth: Float = 40 / scale
+    /// The width of the red and white curb.
     public static let border: Float = 8 / scale
+    /// The fewest consecutive sharp turns that get a curb.
     public static let borderMinCount: Int = 4
+    /// The size of a grass tile.
     public static let grassDim: Float = playfield / 20.0
 
+    /// The number of checkpoints the track passes through.
     public static let checkpoints: Int = 12
 
+    /// The Box2D collision category of road tiles.
     public static let tileCategory: UInt64 = 0x0001
 }
 
 /// A road tile on the track.
 public final class RoadTile {
+    /// The tile index along the track.
     public let idx: Int
+    /// The tile's friction.
     public var roadFriction: Float
+    /// Whether the car has driven over the tile.
     public var roadVisited: Bool
+    /// The tile color.
     public var color: (Float, Float, Float)
+    /// The tile polygon.
     public let vertices: [(Float, Float)]
+    /// The tile's Box2D shape, once added to a world.
     public var shapeId: b2ShapeId?
 
+    /// Creates a road tile.
     public init(
         idx: Int, roadFriction: Float, color: (Float, Float, Float), vertices: [(Float, Float)]
     ) {
@@ -44,11 +64,16 @@ public final class RoadTile {
 
 /// Track generation result containing all road data.
 public struct TrackData {
+    /// The track points: checkpoint angle, heading and position.
     public var track: [(alpha: Float, beta: Float, x: Float, y: Float)]
+    /// The road tiles.
     public var tiles: [RoadTile]
+    /// The road and curb polygons with their colors.
     public var roadPoly: [(vertices: [(Float, Float)], color: (Float, Float, Float))]
+    /// The angle where the lap starts.
     public var startAlpha: Float
 
+    /// Creates empty track data.
     public init() {
         self.track = []
         self.tiles = []

@@ -21,7 +21,9 @@ public typealias ValueInfo = [String: SpaceValue]
 
 /// A type-erased graph value containing nodes and directed edges.
 public struct GraphSpaceValue: Sendable, Equatable {
+    /// The node values, in order.
     public let nodes: [SpaceValue]
+    /// The edges between nodes.
     public let edges: [GraphSpaceEdgeValue]
 
     /// Creates a graph value from ordered nodes and edges.
@@ -33,8 +35,11 @@ public struct GraphSpaceValue: Sendable, Equatable {
 
 /// A directed edge in a type-erased graph value.
 public struct GraphSpaceEdgeValue: Sendable, Equatable {
+    /// The index of the edge's first node.
     public let source: Int
+    /// The index of the edge's second node.
     public let target: Int
+    /// The edge's value.
     public let value: SpaceValue
 
     /// Creates an edge between two node indices.

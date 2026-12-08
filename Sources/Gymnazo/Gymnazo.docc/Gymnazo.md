@@ -32,9 +32,21 @@ Gymnazo provides a collection of environments and utilities for developing and t
 
 - ``Env``
 - ``Space``
+- ``TensorSpace``
 - ``Wrapper``
 
-### Space Types (API)
+### Steps and Results
+
+- ``Step``
+- ``Reset``
+- ``Info``
+- ``InfoValue``
+- ``EnvInfoKey``
+- ``RenderMode``
+- ``RenderOutput``
+- ``GymnazoError``
+
+### Space Types
 
 - ``Discrete``
 - ``Box``
@@ -45,6 +57,30 @@ Gymnazo provides a collection of environments and utilities for developing and t
 - ``Dict``
 - ``SequenceSpace``
 - ``Graph``
+- ``OneOf``
+- ``AnySpace``
+
+### Space Utilities
+
+- ``flatten_space(_:)``
+- ``flatdim(_:)``
+- ``flatten(space:sample:)``
+- ``unflatten(space:flattened:)``
+- ``batchSpace(_:n:)``
+- ``concatenate(space:items:)``
+- ``iterate(space:items:)``
+- ``createEmptyArray(space:n:)``
+- ``packSample(_:space:)``
+- ``unpackSample(_:space:)``
+
+### Typed Values
+
+- ``ValueEnvironment``
+- ``ValueSpace``
+- ``SpaceValue``
+- ``AnyValueEnvironment``
+- ``AnyValueSpace``
+- ``MLXValueCodec``
 
 ### Vector Environment Types
 
@@ -52,28 +88,56 @@ Gymnazo provides a collection of environments and utilities for developing and t
 - ``SyncVectorEnv``
 - ``AsyncVectorEnv``
 - ``AutoresetMode``
+- ``VectorizationMode``
 - ``VectorStepResult``
 - ``VectorResetResult``
+- ``VectorWrapper``
 - ``AnyValueVectorEnvironment``
 - ``SyncValueVectorEnvironment``
 - ``ParallelValueVectorEnvironment``
 - ``ValueCollectionSession``
 - ``ValueVectorMode``
 
-### Wrappers
+### Common Wrappers
 
 - ``TimeLimit``
 - ``OrderEnforcing``
 - ``PassiveEnvChecker``
 - ``RecordEpisodeStatistics``
 - ``AutoReset``
+
+### Observation Wrappers
+
 - ``TransformObservation``
 - ``NormalizeObservation``
 - ``FlattenObservation``
-- ``TransformReward``
-- ``NormalizeReward``   
+- ``FilterObservation``
+- ``ReshapeObservation``
+- ``ResizeObservation``
+- ``RescaleObservation``
+- ``GrayscaleObservation``
+- ``DtypeObservation``
+- ``FrameStackObservation``
+- ``MaxAndSkipObservation``
+- ``DelayObservation``
+- ``TimeAwareObservation``
+- ``DiscretizeObservation``
+
+### Action and Reward Wrappers
+
 - ``ClipAction``
 - ``RescaleAction``
+- ``TransformAction``
+- ``DiscretizeAction``
+- ``StickyAction``
+- ``RepeatAction``
+- ``FrameSkip``
+- ``TransformReward``
+- ``NormalizeReward``
+- ``ShapeReward``
+
+### Rendering Wrappers
+
 - ``RenderCollection``
 - ``RecordVideo``
 - ``HumanRendering``
@@ -90,7 +154,10 @@ Gymnazo provides a collection of environments and utilities for developing and t
 ### Registration
 
 - ``Gymnazo``
+- ``GymnazoRegistry``
 - ``EnvSpec``
 - ``EnvOptions``
+- ``EnvCategory``
+- ``EnvCheckError``
 - ``ValueEnvSpec``
 - ``ValueGymnazoRegistry``
