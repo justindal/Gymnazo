@@ -306,6 +306,34 @@ public final class SyncVectorEnv: VectorEnv {
         )
     }
 
+    /// Renders every sub-environment in slot order.
+    ///
+    /// - Returns: Each sub-environment's ``Env/render()`` output.
+    /// - Throws: If the vector is closed or a sub-environment fails to render.
+    public func render() throws -> [RenderOutput?] {
+        guard !closed else {
+            throw GymnazoError.vectorEnvClosed
+        }
+        return try envs.map { try $0.render() }
+    }
+
+    /// Runs `body` on every sub-environment in slot order and keeps any changes it makes.
+    ///
+    /// - Parameter body: Work to run on each sub-environment.
+    /// - Returns: The result for each sub-environment, in slot order.
+    /// - Throws: If the vector is closed or `body` throws.
+    public func call<Result>(_ body: (inout any Env) throws -> Result) throws -> [Result] {
+        guard !closed else {
+            throw GymnazoError.vectorEnvClosed
+        }
+        var results: [Result] = []
+        results.reserveCapacity(numEnvs)
+        for index in envs.indices {
+            results.append(try body(&envs[index]))
+        }
+        return results
+    }
+
     /// Closes all sub-environments and releases resources.
     public func close() {
         guard !closed else { return }

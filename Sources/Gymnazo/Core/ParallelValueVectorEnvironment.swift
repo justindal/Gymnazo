@@ -30,6 +30,9 @@ private actor ValueEnvironmentWorker<Environment: ValueEnvironment> {
 public actor ParallelValueVectorEnvironment<Environment: ValueEnvironment> {
     public let numEnvs: Int
     public let autoresetMode: AutoresetMode
+    /// The most slots that reset or step at the same time, like Gymnasium's
+    /// `AsyncVectorEnv(max_concurrency=...)`; `nil` runs them all at once.
+    public let maxConcurrency: Int?
 
     private let workers: [ValueEnvironmentWorker<Environment>]
     private var needsReset: [Bool]
@@ -41,14 +44,17 @@ public actor ParallelValueVectorEnvironment<Environment: ValueEnvironment> {
     /// - Parameters:
     ///   - factories: Sendable environment factories in stable slot order.
     ///   - autoresetMode: How completed slots are reset.
-    /// - Throws: If factories is empty or a factory fails.
+    ///   - maxConcurrency: The most slots that reset or step at once; `nil` for no limit.
+    /// - Throws: If factories is empty, `maxConcurrency` is not positive, or a factory fails.
     public init(
         factories: [@Sendable () throws -> Environment],
-        autoresetMode: AutoresetMode = .nextStep
+        autoresetMode: AutoresetMode = .nextStep,
+        maxConcurrency: Int? = nil
     ) throws {
         guard !factories.isEmpty else {
             throw GymnazoError.invalidNumEnvs(factories.count)
         }
+        self.maxConcurrency = try validatedMaxConcurrency(maxConcurrency)
         self.numEnvs = factories.count
         self.autoresetMode = autoresetMode
         self.workers = try factories.map { ValueEnvironmentWorker(try $0()) }
@@ -69,23 +75,13 @@ public actor ParallelValueVectorEnvironment<Environment: ValueEnvironment> {
         try begin(allowInvalidState: true)
 
         do {
-            let results = try await withThrowingTaskGroup(
-                of: (Int, ValueReset<Environment.Observation>).self
-            ) { group in
-                for index in workers.indices {
+            let jobs: [@Sendable () async throws -> ValueReset<Environment.Observation>] =
+                try workers.indices.map { index in
                     let worker = workers[index]
                     let workerSeed = try derivedSeed(for: index, base: seed)
-                    group.addTask {
-                        (index, try await worker.reset(seed: workerSeed, options: options))
-                    }
+                    return { try await worker.reset(seed: workerSeed, options: options) }
                 }
-
-                var results = [ValueReset<Environment.Observation>?](repeating: nil, count: numEnvs)
-                for try await (index, result) in group {
-                    results[index] = result
-                }
-                return try ordered(results)
-            }
+            let results = try await boundedConcurrentResults(jobs, maxConcurrency: maxConcurrency)
 
             needsReset = Array(repeating: false, count: numEnvs)
             hasReset = true
@@ -120,38 +116,19 @@ public actor ParallelValueVectorEnvironment<Environment: ValueEnvironment> {
         }
 
         do {
-            let events = try await withThrowingTaskGroup(
-                of: ValueVectorEvent<Environment.Observation>.self
-            ) { group in
-                for index in workers.indices {
+            let jobs: [@Sendable () async throws -> ValueVectorEvent<Environment.Observation>] =
+                try workers.indices.map { index in
                     let worker = workers[index]
                     if needsReset[index] {
                         guard autoresetMode == .nextStep else {
                             throw GymnazoError.vectorEnvNeedsReset(index: index)
                         }
-                        group.addTask {
-                            .reset(index, try await worker.reset(seed: nil, options: nil))
-                        }
-                    } else {
-                        let action = actions[index]
-                        group.addTask {
-                            .step(index, try await worker.step(action))
-                        }
+                        return { .reset(index, try await worker.reset(seed: nil, options: nil)) }
                     }
+                    let action = actions[index]
+                    return { .step(index, try await worker.step(action)) }
                 }
-
-                var events = [ValueVectorEvent<Environment.Observation>?](
-                    repeating: nil,
-                    count: numEnvs
-                )
-                for try await event in group {
-                    switch event {
-                    case .reset(let index, _), .step(let index, _):
-                        events[index] = event
-                    }
-                }
-                return try ordered(events)
-            }
+            let events = try await boundedConcurrentResults(jobs, maxConcurrency: maxConcurrency)
 
             var observations = [Environment.Observation?](repeating: nil, count: numEnvs)
             var rewards = Array(repeating: 0.0, count: numEnvs)
@@ -195,24 +172,15 @@ public actor ParallelValueVectorEnvironment<Environment: ValueEnvironment> {
             }
 
             if !sameStepIndices.isEmpty {
-                let resets = try await withThrowingTaskGroup(
-                    of: (Int, ValueReset<Environment.Observation>).self
-                ) { group in
-                    for index in sameStepIndices {
+                let jobs: [@Sendable () async throws -> ValueReset<Environment.Observation>] =
+                    sameStepIndices.map { index in
                         let worker = workers[index]
-                        group.addTask {
-                            (index, try await worker.reset(seed: nil, options: nil))
-                        }
+                        return { try await worker.reset(seed: nil, options: nil) }
                     }
+                let resets = try await boundedConcurrentResults(
+                    jobs, maxConcurrency: maxConcurrency)
 
-                    var resets: [Int: ValueReset<Environment.Observation>] = [:]
-                    for try await (index, result) in group {
-                        resets[index] = result
-                    }
-                    return resets
-                }
-
-                for (index, reset) in resets {
+                for (index, reset) in zip(sameStepIndices, resets) {
                     observations[index] = reset.observation
                     resetInfos[index] = reset.info
                 }

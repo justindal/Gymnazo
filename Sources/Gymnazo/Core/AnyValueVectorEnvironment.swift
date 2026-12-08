@@ -19,6 +19,9 @@ public actor AnyValueVectorEnvironment {
     public nonisolated let mode: ValueVectorMode
     public nonisolated let observationSpace: AnyValueSpace
     public nonisolated let actionSpace: AnyValueSpace
+    /// The most slots that reset or step at the same time in ``ValueVectorMode/parallel``
+    /// mode, like Gymnasium's `AsyncVectorEnv(max_concurrency=...)`; `nil` runs them all at once.
+    public nonisolated let maxConcurrency: Int?
 
     private let environments: [AnyValueEnvironment]
     private var needsReset: [Bool]
@@ -28,11 +31,13 @@ public actor AnyValueVectorEnvironment {
     init(
         environments: [AnyValueEnvironment],
         mode: ValueVectorMode,
-        autoresetMode: AutoresetMode
+        autoresetMode: AutoresetMode,
+        maxConcurrency: Int? = nil
     ) throws {
         guard let first = environments.first else {
             throw GymnazoError.invalidNumEnvs(0)
         }
+        self.maxConcurrency = try validatedMaxConcurrency(maxConcurrency)
         self.environments = environments
         self.numEnvs = environments.count
         self.mode = mode
@@ -189,20 +194,13 @@ public actor AnyValueVectorEnvironment {
             }
             return results
         case .parallel:
-            return try await withThrowingTaskGroup(
-                of: (Int, ValueReset<SpaceValue>).self
-            ) { group in
-                for index in environments.indices {
+            let jobs: [@Sendable () async throws -> ValueReset<SpaceValue>] =
+                try environments.indices.map { index in
                     let environment = environments[index]
                     let derivedSeed = try derivedSeed(index: index, base: seed)
-                    group.addTask {
-                        (index, try await environment.reset(seed: derivedSeed, options: options))
-                    }
+                    return { try await environment.reset(seed: derivedSeed, options: options) }
                 }
-                var values = [ValueReset<SpaceValue>?](repeating: nil, count: numEnvs)
-                for try await (index, value) in group { values[index] = value }
-                return try orderedValues(values)
-            }
+            return try await boundedConcurrentResults(jobs, maxConcurrency: maxConcurrency)
         }
     }
 
@@ -227,28 +225,19 @@ public actor AnyValueVectorEnvironment {
             }
             return events
         case .parallel:
-            return try await withThrowingTaskGroup(of: AnyValueVectorEvent.self) { group in
-                for index in environments.indices {
+            let jobs: [@Sendable () async throws -> AnyValueVectorEvent] =
+                try environments.indices.map { index in
                     let environment = environments[index]
                     if needsReset[index] {
                         guard autoresetMode == .nextStep else {
                             throw GymnazoError.vectorEnvNeedsReset(index: index)
                         }
-                        group.addTask { .reset(index, try await environment.reset()) }
-                    } else {
-                        let action = actions[index]
-                        group.addTask { .step(index, try await environment.step(action)) }
+                        return { .reset(index, try await environment.reset()) }
                     }
+                    let action = actions[index]
+                    return { .step(index, try await environment.step(action)) }
                 }
-                var values = [AnyValueVectorEvent?](repeating: nil, count: numEnvs)
-                for try await event in group {
-                    switch event {
-                    case .reset(let index, _), .step(let index, _):
-                        values[index] = event
-                    }
-                }
-                return try orderedValues(values)
-            }
+            return try await boundedConcurrentResults(jobs, maxConcurrency: maxConcurrency)
         }
     }
 
@@ -264,17 +253,13 @@ public actor AnyValueVectorEnvironment {
             }
             return results
         case .parallel:
-            return try await withThrowingTaskGroup(
-                of: (Int, ValueReset<SpaceValue>).self
-            ) { group in
-                for index in indices {
-                    let environment = environments[index]
-                    group.addTask { (index, try await environment.reset()) }
-                }
-                var results: [(Int, ValueReset<SpaceValue>)] = []
-                for try await result in group { results.append(result) }
-                return results
+            let jobs: [@Sendable () async throws -> ValueReset<SpaceValue>] = indices.map {
+                index in
+                let environment = environments[index]
+                return { try await environment.reset() }
             }
+            let results = try await boundedConcurrentResults(jobs, maxConcurrency: maxConcurrency)
+            return Array(zip(indices, results))
         }
     }
 
