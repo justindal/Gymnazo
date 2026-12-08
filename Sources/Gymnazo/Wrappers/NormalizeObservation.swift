@@ -10,12 +10,25 @@ import MLX
 /// Uses Welford's online algorithm to maintain running statistics.
 public struct NormalizeObservation: Wrapper {
     public var env: any Env
-    public let epsilon: Float = 1e-8
+    public let epsilon: Float
 
     private let rms: RunningMeanStdMLX
 
-    public init(env: any Env) throws {
+    /// Creates the wrapper.
+    ///
+    /// - Parameters:
+    ///   - env: The environment to wrap. Its observation space must have a shape.
+    ///   - epsilon: Stability constant added to the standard deviation. Must be positive.
+    /// - Throws: ``GymnazoError/invalidObservationSpace`` if the space has no shape, or
+    ///   ``GymnazoError/invalidConfiguration(_:)`` if `epsilon` is not positive.
+    public init(env: any Env, epsilon: Float = 1e-8) throws {
+        guard epsilon > 0 else {
+            throw GymnazoError.invalidConfiguration(
+                "NormalizeObservation: epsilon must be positive, got \(epsilon)."
+            )
+        }
         self.env = env
+        self.epsilon = epsilon
         guard let shape = env.observationSpace.shape else {
             throw GymnazoError.invalidObservationSpace
         }
