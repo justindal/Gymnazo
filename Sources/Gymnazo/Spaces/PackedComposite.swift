@@ -114,7 +114,7 @@ func packedSampleBatch(_ space: any Space, key: MLXArray, count: Int) -> MLXArra
 ///   - space: The space the sample belongs to.
 /// - Returns: The structured sample.
 /// - Throws: If the space or sample size is unsupported.
-func unpackSample(_ packed: MLXArray, space: any Space) throws -> Any {
+public func unpackSample(_ packed: MLXArray, space: any Space) throws -> Any {
     if let erased = space as? AnySpace {
         return try unpackSample(packed, space: erased.base)
     }
@@ -170,7 +170,7 @@ func unpackSample(_ packed: MLXArray, space: any Space) throws -> Any {
 ///   - space: The space the sample belongs to.
 /// - Returns: The packed vector.
 /// - Throws: If the sample does not match the space structure.
-func packSample(_ sample: Any, space: any Space) throws -> MLXArray {
+public func packSample(_ sample: Any, space: any Space) throws -> MLXArray {
     if let erased = space as? AnySpace {
         return try packSample(sample, space: erased.base)
     }
