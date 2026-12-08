@@ -1,22 +1,5 @@
 import MLX
 
-/// Chainable wrapper methods for environments.
-///
-/// These extensions allow method chaining for a cleaner wrapper syntax:
-///
-/// ```swift
-/// let env = CartPole()
-///     .orderEnforced()
-///     .recordingStatistics()
-///     .timeLimited(500)
-/// ```
-///
-/// Instead of the nested constructor style:
-///
-/// ```swift
-/// let env = TimeLimit(env: RecordEpisodeStatistics(env: OrderEnforcing(env: CartPole())))
-/// ```
-
 extension Env {
     /// Wraps the environment in ``RenderCollection``.
     public func collectingRenders(popFrames: Bool = true, resetClean: Bool = true) -> RenderCollection {

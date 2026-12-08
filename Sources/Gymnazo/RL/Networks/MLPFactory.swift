@@ -1,21 +1,21 @@
 import MLX
 import MLXNN
 
-/// Create a multi layer perceptron (MLP), which is a
-/// collection of fully connected layers each followed
-/// by an activation function.
-///
-/// - Parameters:
-///     - inputDim: Dimension of the input vector.
-///     - outputDim: Dimension of the output vector.
-///     - hiddenLayers: The hidden layers of the network.
-///     - activation: The activation function to use for each layer.
-///     - squashOutput: Whether to squash the output using a Tanh activation function.
-///     - withBias: If set to False, the layers will not learn an additive bias.
-///     - preLinear: List of nn.Module to add before the linear layers.
-///     - postLinear: List of nn.Module to add after the linear layers.
-
+/// Builds multi-layer perceptrons.
 public enum MLPFactory {
+    /// Creates a multi-layer perceptron (MLP), a
+    /// collection of fully connected layers each followed
+    /// by an activation function.
+    ///
+    /// - Parameters:
+    ///   - inputDim: Dimension of the input vector.
+    ///   - outputDim: Dimension of the output vector.
+    ///   - hiddenLayers: The hidden layers of the network.
+    ///   - activation: The activation function to use for each layer.
+    ///   - squashOutput: Whether to squash the output using a Tanh activation function.
+    ///   - withBias: Whether the linear layers learn an additive bias.
+    ///   - preLinear: Creates a layer to add before each linear layer, given its input size.
+    ///   - postLinear: Creates a layer to add after each linear layer, given its output size.
     public static func make(
         inputDim: Int,
         outputDim: Int,

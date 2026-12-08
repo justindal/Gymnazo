@@ -1,17 +1,25 @@
 import MLX
 
+/// Stores off-policy transitions and samples random minibatches.
 public struct ReplayBuffer: Buffer {
+    /// Replay buffer settings.
     public struct Configuration: Sendable {
+        /// How a frame stack is filled at the start of an episode.
         public enum FrameStackPadding: String, Sendable, Codable {
             case reset
             case zero
         }
 
+        /// Frame stacking applied when sampling.
         public struct FrameStackConfig: Sendable, Codable, Equatable {
+            /// The number of stacked frames.
             public let size: Int
+            /// How the stack is filled at the start of an episode.
             public let padding: FrameStackPadding
+            /// The axis frames are stacked along. Negative values count from the end.
             public let axis: Int
 
+            /// Creates replay buffer settings. Each parameter sets the property of the same name.
             public init(size: Int, padding: FrameStackPadding = .reset, axis: Int = 0) {
                 precondition(size > 1)
                 self.size = size
@@ -26,18 +34,25 @@ public struct ReplayBuffer: Buffer {
                 axis = try container.decodeIfPresent(Int.self, forKey: .axis) ?? 0
             }
 
+            /// Returns ``axis`` as a non-negative axis for an array with `ndim` dimensions.
             public func resolvedAxis(ndim: Int) -> Int {
                 axis >= 0 ? axis : ndim + axis
             }
         }
 
         public let bufferSize: Int
+        /// Whether next observations are derived from the following entry instead of stored.
         public let optimizeMemoryUsage: Bool
+        /// Whether truncated transitions are marked as timeouts rather than terminal.
         public let handleTimeoutTermination: Bool
+        /// Frame stacking applied when sampling, or `nil`.
         public let frameStack: FrameStackConfig?
+        /// The sampling seed, or `nil` for a random one.
         public let seed: UInt64?
+        /// The most memory the buffer may allocate, or `nil` for the default budget.
         public let memoryBudgetBytes: Int?
 
+        /// Creates replay buffer settings. Each parameter sets the property of the same name.
         public init(
             bufferSize: Int,
             optimizeMemoryUsage: Bool = false,
@@ -57,21 +72,30 @@ public struct ReplayBuffer: Buffer {
         }
     }
 
+    /// A sampled minibatch.
     public struct Sample {
+        /// The observations.
         public let obs: MLXArray
+        /// The actions.
         public let actions: MLXArray
+        /// The rewards.
         public let rewards: MLXArray
+        /// The next observations.
         public let nextObs: MLXArray
+        /// Whether each transition ended its episode.
         public let dones: MLXArray
+        /// Whether each transition ended by truncation.
         public let timeouts: MLXArray
     }
 
+    /// The buffer settings.
     public let config: Configuration
     public var bufferSize: Int { config.bufferSize }
     public let observationSpace: any Space
     public let actionSpace: any Space
     /// The number of sub-environments.
     public let numEnvs: Int
+    /// The requested and effective capacity.
     public let allocationInfo: ReplayBufferAllocationInfo
 
     var observations: MLXArray
@@ -92,6 +116,9 @@ public struct ReplayBuffer: Buffer {
 
     public var count: Int { isBufferFull ? bufferSize : position }
 
+    /// Creates an empty buffer.
+    ///
+    /// - Throws: ``GymnazoError`` when the spaces are unsupported.
     public init(
         observationSpace: any Space,
         actionSpace: any Space,
@@ -183,6 +210,9 @@ public struct ReplayBuffer: Buffer {
         randomGenerator = SeededGenerator(seed: config.seed ?? UInt64.random(in: 0...UInt64.max))
     }
 
+    /// Adds one transition.
+    ///
+    /// - Throws: ``GymnazoError`` when the observation or action does not match the buffer's spaces.
     public mutating func add(
         obs: MLXArray,
         action: MLXArray,

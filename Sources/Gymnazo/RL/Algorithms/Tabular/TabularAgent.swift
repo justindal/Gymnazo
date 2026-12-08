@@ -1,14 +1,27 @@
 import MLX
 
+/// A tabular Q-learning or SARSA agent for discrete observation and action spaces.
+///
+/// The observation space must be ``Discrete`` or a ``Tuple`` of ``Discrete`` spaces.
+///
+/// ```swift
+/// let agent = TabularAgent(env: try await Gymnazo.make("FrozenLake"), updateRule: .qLearning)
+/// try await agent.learn(totalTimesteps: 100_000, callbacks: nil)
+/// ```
 public actor TabularAgent {
+    /// The temporal-difference update the agent uses.
     public enum UpdateRule: String, Sendable, Codable {
         case qLearning
         case sarsa
     }
 
+    /// The temporal-difference update the agent uses.
     public let updateRule: UpdateRule
+    /// Learning and exploration settings.
     public let config: TabularConfig
+    /// The number of rows in the table.
     public let numStates: Int
+    /// The number of columns in the table.
     public let numActions: Int
 
     var env: (any Env)?
@@ -24,6 +37,17 @@ public actor TabularAgent {
     private(set) var isSessionRunning = false
     var callbackRunner: CallbackRunner?
 
+    /// Creates an agent with a zero table and no environment.
+    ///
+    /// Attach an environment with ``setEnv(_:)`` before training.
+    ///
+    /// - Parameters:
+    ///   - updateRule: The temporal-difference update.
+    ///   - config: Learning and exploration settings.
+    ///   - numStates: The number of states.
+    ///   - numActions: The number of actions.
+    ///   - seed: The PRNG seed, or `nil` for a random one.
+    ///   - stateStrides: Strides that map a ``Tuple`` observation to a state index. Empty for ``Discrete``.
     public init(
         updateRule: UpdateRule,
         config: TabularConfig,
@@ -45,6 +69,7 @@ public actor TabularAgent {
         self.key = MLX.key(seed ?? UInt64.random(in: 0..<UInt64.max))
     }
 
+    /// Creates an agent from a saved table and counters.
     public init(
         updateRule: UpdateRule,
         config: TabularConfig,
@@ -71,6 +96,13 @@ public actor TabularAgent {
         self.key = MLX.key(seed ?? UInt64.random(in: 0..<UInt64.max))
     }
 
+    /// Creates an agent sized for `env`.
+    ///
+    /// - Parameters:
+    ///   - env: The environment to train in. Its action space must be ``Discrete``.
+    ///   - updateRule: The temporal-difference update.
+    ///   - config: Learning and exploration settings.
+    ///   - seed: The PRNG seed, or `nil` for a random one.
     public init(
         env: sending any Env,
         updateRule: UpdateRule,
@@ -96,6 +128,7 @@ public actor TabularAgent {
         self.key = MLX.key(seed ?? UInt64.random(in: 0..<UInt64.max))
     }
 
+    /// Returns the number of states for an observation space and the strides that map a ``Tuple`` observation to a state index.
     public static func stateSpaceInfo(
         from observationSpace: any Space
     ) -> (numStates: Int, strides: [Int]) {
@@ -117,6 +150,13 @@ public actor TabularAgent {
             "TabularAgent requires Discrete or Tuple(Discrete...) observation space.")
     }
 
+    /// Trains the agent for `totalTimesteps` environment steps.
+    ///
+    /// - Parameters:
+    ///   - totalTimesteps: The number of steps to take.
+    ///   - callbacks: Callbacks for steps, episodes and snapshots.
+    ///   - resetProgress: Whether to reset the timestep counter first.
+    /// - Throws: ``GymnazoError`` when no environment is attached or training is already running.
     public func learn(
         totalTimesteps: Int,
         callbacks: LearnCallbacks?,
@@ -285,6 +325,7 @@ public actor TabularAgent {
         return recorder.result
     }
 
+    /// Returns the greedy action for `state`, or an epsilon-greedy one when `deterministic` is `false`.
     public func predict(state: Int32, deterministic: Bool = true) -> Int32 {
         if !deterministic {
             var k = nextKey(for: &key, stream: .cpu)
@@ -304,6 +345,7 @@ public actor TabularAgent {
         return MLXArray(predict(state: state, deterministic: deterministic))
     }
 
+    /// Returns the action for a typed observation.
     public func act(
         observation: SpaceValue,
         deterministic: Bool = true
@@ -312,20 +354,27 @@ public actor TabularAgent {
         return .discrete(Int(predict(state: Int32(state), deterministic: deterministic)))
     }
 
+    /// Stops training or evaluation at the next step.
     public func stop() {
         shouldContinue = false
     }
 
+    /// The number of timesteps taken so far.
     public var numTimesteps: Int { timesteps }
+    /// The current exploration rate.
     public var epsilon: Double { explorationRate }
     var table: MLXArray { qTable }
     var strides: [Int] { stateStrides }
 
+    /// The Q-table as a flat array, row by row.
     public func tableValues() -> [Float] {
         eval(qTable)
         return qTable.asArray(Float.self)
     }
 
+    /// Attaches the environment used by ``learn(totalTimesteps:callbacks:resetProgress:)`` and ``evaluate(episodes:deterministic:callbacks:)``.
+    ///
+    /// - Throws: ``GymnazoError/invalidState(_:)`` while training or evaluation is running.
     public func setEnv(_ environment: sending any Env) throws {
         guard !isSessionRunning else {
             throw GymnazoError.invalidState(
@@ -334,6 +383,7 @@ public actor TabularAgent {
         env = environment
     }
 
+    /// Replaces the timestep counter, exploration rate and Q-table.
     public func restore(timesteps: Int, explorationRate: Double, qTable: MLXArray) {
         self.timesteps = timesteps
         self.explorationRate = explorationRate

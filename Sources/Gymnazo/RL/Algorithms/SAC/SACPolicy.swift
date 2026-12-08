@@ -9,12 +9,16 @@ public final class SACActor: Module, Policy {
     public let observationSpace: any Space
     private let _actionSpace: any Space
     public var actionSpace: any Space { _actionSpace }
+    /// The hidden layer sizes of the networks.
     public let netArch: NetArch
 
+    /// The network that extracts features from observations.
     public let featuresExtractor: any FeaturesExtractor
+    /// Whether image observations are divided by 255.
     public let normalizeImages: Bool
 
     private let actionDim: Int
+    /// Whether the policy uses generalized State-Dependent Exploration (gSDE).
     public let useSDE: Bool
     private let fullStd: Bool
     private let clipMean: Float
@@ -27,6 +31,21 @@ public final class SACActor: Module, Policy {
     private var squashedDiagGaussian = SquashedDiagGaussianDistribution()
     private var sdeDist: StateDependentNoiseDistribution
 
+    /// Creates the SAC actor.
+    ///
+    /// - Parameters:
+    ///   - observationSpace: The observation space.
+    ///   - actionSpace: The action space. Must be a ``Box``.
+    ///   - netArch: The hidden layer sizes.
+    ///   - featuresExtractor: The features extractor, or `nil` to build one for the observation space.
+    ///   - normalizeImages: Whether image observations are divided by 255.
+    ///   - activation: Creates the activation placed after each hidden layer.
+    ///   - useSDE: Whether to use gSDE.
+    ///   - logStdInit: The initial log standard deviation.
+    ///   - fullStd: Whether gSDE uses one standard deviation per feature and action.
+    ///   - clipMean: The bound the mean action is clipped to.
+    ///   - initializationKey: The PRNG key for weight initialization, or `nil` for a random one.
+    /// - Throws: ``GymnazoError`` when the spaces are unsupported.
     public init(
         observationSpace: any Space,
         actionSpace: any Space,
@@ -92,6 +111,7 @@ public final class SACActor: Module, Policy {
         }
     }
 
+    /// Creates the SAC actor from a configuration.
     public convenience init(
         observationSpace: any Space,
         actionSpace: any Space,
@@ -139,6 +159,7 @@ public final class SACActor: Module, Policy {
         sdeDist.sampleWeights(logStd: sdeLogStd, batchSize: batchSize, key: key)
     }
 
+    /// The gSDE standard deviation, or `nil` when gSDE is off.
     public func getStd() -> MLXArray? {
         guard useSDE else { return nil }
         return sdeDist.getStd(logStd: sdeLogStd)

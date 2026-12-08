@@ -1,8 +1,9 @@
 import MLX
 
-/// Gymnazo ``Space`` Information
-/// Get metadata to rebuild spaces from checkpoint metadata
-/// when loading algorithms without requiring a live environment instance.
+/// A serializable description of a ``Space``.
+///
+/// Checkpoints store descriptors so algorithms can rebuild their spaces when loading,
+/// without a live environment.
 public struct SpaceDescriptor: Codable, Sendable, Equatable {
     /// Spaces that can be serialized and reconstructed.
     public enum Kind: String, Codable, Sendable {
@@ -17,19 +18,32 @@ public struct SpaceDescriptor: Codable, Sendable, Equatable {
 
     /// Encoded space family.
     public let kind: Kind
+    /// The shape, for spaces that have one.
     public let shape: [Int]?
+    /// The lower bounds of a box.
     public let low: [Float]?
+    /// The upper bounds of a box.
     public let high: [Float]?
+    /// The data type name.
     public let dtype: String?
+    /// The size of a discrete space.
     public let n: Int?
+    /// The start of a discrete space.
     public let start: Int?
+    /// The sizes of a multi-discrete space.
     public let nvec: [Int]?
+    /// The shortest length of a text space.
     public let minLength: Int?
+    /// The longest length of a text space.
     public let maxLength: Int?
+    /// The characters of a text space.
     public let charset: String?
+    /// The sub-spaces of a tuple space.
     public let tupleItems: [SpaceDescriptor]?
+    /// The sub-spaces of a dictionary space.
     public let dictItems: [String: SpaceDescriptor]?
 
+    /// Creates a descriptor. Fields that do not apply to `kind` stay `nil`.
     public init(
         kind: Kind,
         shape: [Int]? = nil,
