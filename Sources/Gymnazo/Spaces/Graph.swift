@@ -39,6 +39,10 @@ public struct GraphSample {
 }
 
 /// A space representing graph-structured samples with node and edge features.
+///
+/// Node and edge spaces may be ``Box``, ``Discrete``, ``MultiBinary``, ``MultiDiscrete``,
+/// or composite ``Dict``, ``Tuple`` and ``OneOf`` spaces. Composite features are stored as
+/// packed float32 rows of width `packedSize`, the same layout their `sample` returns.
 public struct Graph<NodeSpace: TensorSpace, EdgeSpace: TensorSpace>: Space, AnyGraphSpace {
     public let nodeSpace: NodeSpace
     public let edgeSpace: EdgeSpace
@@ -72,10 +76,10 @@ public struct Graph<NodeSpace: TensorSpace, EdgeSpace: TensorSpace>: Space, AnyG
         precondition(maxNodes >= 0, "maxNodes must be non-negative")
         precondition(maxEdges >= 0, "maxEdges must be non-negative")
         precondition(maxNodes > 0 || maxEdges == 0, "A graph without nodes cannot contain edges")
-        guard let ns = nodeSpace.shape else {
+        guard let ns = nodeSpace.shape ?? packedElementCount(of: nodeSpace).map({ [$0] }) else {
             fatalError("Graph requires nodeSpace with a defined shape")
         }
-        guard let es = edgeSpace.shape else {
+        guard let es = edgeSpace.shape ?? packedElementCount(of: edgeSpace).map({ [$0] }) else {
             fatalError("Graph requires edgeSpace with a defined shape")
         }
         self.nodeSpace = nodeSpace

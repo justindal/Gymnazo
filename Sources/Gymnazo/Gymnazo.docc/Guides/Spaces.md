@@ -48,6 +48,23 @@ space.containsOneOf(index: index, value: value)  // true
 
 On the typed path, ``OneOfValueSpace`` uses ``OneOfValue`` and erases to `.tuple([.discrete(index), value])`.
 
+## Graph features
+
+``Graph`` node and edge spaces can be ``Box``, ``Discrete``, ``MultiBinary``, ``MultiDiscrete``, or the composite ``Dict``, ``Tuple`` and ``OneOf`` spaces, as in Gymnasium 1.4. Composite features are stored as packed float32 rows (the layout their `sample` returns), and flattening a graph flattens each row with the composite's own layout, so a `Dict` node with a `Discrete` key becomes a one-hot segment.
+
+```swift
+let space = Graph(
+    nodeSpace: Dict(["kind": Discrete(n: 3), "position": Box(low: -1, high: 1, shape: [2])]),
+    edgeSpace: Tuple(Discrete(n: 2), MultiBinary(n: 2)),
+    maxNodes: 8,
+    maxEdges: 16
+)
+let graph = space.sampleGraph(key: MLX.key(0), mask: nil, probability: nil)
+space.containsGraph(graph)  // true
+```
+
+On the typed path, ``GraphValueSpace`` already accepts ``DictionaryValueSpace`` and ``TupleValueSpace`` node and edge spaces.
+
 ## Flattening
 
 Use ``flatten_space(_:)`` to transform many structured spaces into a flat ``Box`` (when possible). ``SequenceSpace`` and ``Graph`` preserve structure and flatten their internal element/node/edge spaces.
