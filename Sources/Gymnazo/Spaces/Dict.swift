@@ -46,18 +46,7 @@ public struct Dict: Space {
 
     /// Returns `true` if the concatenated array can be split into valid sub-space samples.
     public func contains(_ x: MLXArray) -> Bool {
-        let sortedKeys = spaces.keys.sorted()
-        var offset = 0
-        for k in sortedKeys {
-            let space = spaces[k]!
-            guard let spaceShape = space.shape else { return false }
-            let size = spaceShape.reduce(1, *)
-            if offset + size > x.size { return false }
-            let slice = x[offset..<(offset + size)].reshaped(spaceShape)
-            if !space.contains(slice) { return false }
-            offset += size
-        }
-        return offset == x.size
+        packedContains(x, spaces: spaces.keys.sorted().map { spaces[$0]! })
     }
 
     public subscript(key: String) -> (any Space)? {
