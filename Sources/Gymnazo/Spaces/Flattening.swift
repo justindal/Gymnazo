@@ -182,7 +182,7 @@ public func unflatten(space: any Space, flattened: Any) throws -> Any {
                 actual: flattened
             )
         }
-        return unflattenGraph(space: graph, flattened: gSample)
+        return try unflattenGraph(space: graph, flattened: gSample)
     }
 
     throw GymnazoError.unsupportedSpaceOperation(
@@ -718,8 +718,10 @@ private func flattenGraph(space: any Space, sample: GraphSample) throws -> Graph
         )
     }
 
-    let nodes = flattenGraphValues(space: g.nodeSpaceAny, values: sample.nodes, count: g.maxNodes)
-    let edges = flattenGraphValues(space: g.edgeSpaceAny, values: sample.edges, count: g.maxEdges)
+    let nodes = try flattenGraphValues(
+        space: g.nodeSpaceAny, values: sample.nodes, count: g.maxNodes)
+    let edges = try flattenGraphValues(
+        space: g.edgeSpaceAny, values: sample.edges, count: g.maxEdges)
 
     return GraphSample(
         nodes: nodes,
@@ -730,10 +732,12 @@ private func flattenGraph(space: any Space, sample: GraphSample) throws -> Graph
     )
 }
 
-private func unflattenGraph(space: any AnyGraphSpace, flattened: GraphSample) -> GraphSample {
-    let nodes = unflattenGraphValues(
+private func unflattenGraph(space: any AnyGraphSpace, flattened: GraphSample) throws
+    -> GraphSample
+{
+    let nodes = try unflattenGraphValues(
         space: space.nodeSpaceAny, values: flattened.nodes, count: space.maxNodes)
-    let edges = unflattenGraphValues(
+    let edges = try unflattenGraphValues(
         space: space.edgeSpaceAny, values: flattened.edges, count: space.maxEdges)
 
     return GraphSample(
@@ -745,7 +749,29 @@ private func unflattenGraph(space: any AnyGraphSpace, flattened: GraphSample) ->
     )
 }
 
-private func flattenGraphValues(space: any TensorSpace, values: MLXArray, count: Int) -> MLXArray {
+private func isRowPackedSpace(_ space: any Space) -> Bool {
+    space is Dict || space is Tuple || space is OneOf || space is Discrete
+}
+
+private func flattenGraphValues(space: any TensorSpace, values: MLXArray, count: Int) throws
+    -> MLXArray
+{
+    if isRowPackedSpace(space) {
+        let width = packedElementCount(of: space)!
+        let rows = values.reshaped([count, width])
+        let flatWidth = try flatdim(space)
+        guard count > 0 else { return MLX.zeros([0, flatWidth], dtype: .float32) }
+        let flattened = try (0..<count).map { row -> MLXArray in
+            let sample = try unpackSample(rows[row], space: space)
+            guard let flat = try flatten(space: space, sample: sample) as? MLXArray else {
+                throw GymnazoError.unsupportedSpaceOperation(
+                    operation: "flattenGraphValues", spaceType: spaceTypeName(space))
+            }
+            return flat.asType(.float32)
+        }
+        return MLX.stacked(flattened)
+    }
+
     if let box = space as? Box {
         let elementShape = box.shape ?? []
         let elementCount = elementShape.reduce(1, *)
@@ -787,8 +813,23 @@ private func flattenGraphValues(space: any TensorSpace, values: MLXArray, count:
     return values.asType(.float32).reshaped([count, elementCount])
 }
 
-private func unflattenGraphValues(space: any TensorSpace, values: MLXArray, count: Int) -> MLXArray
+private func unflattenGraphValues(space: any TensorSpace, values: MLXArray, count: Int) throws
+    -> MLXArray
 {
+    if isRowPackedSpace(space) {
+        let width = packedElementCount(of: space)!
+        let flatWidth = try flatdim(space)
+        let rows = values.reshaped([count, flatWidth])
+        guard count > 0 else {
+            return MLX.zeros([0, width], dtype: space is Discrete ? .int32 : .float32)
+        }
+        let packed = try (0..<count).map { row -> MLXArray in
+            try packSample(try unflatten(space: space, flattened: rows[row]), space: space)
+        }
+        let stacked = MLX.stacked(packed)
+        return space is Discrete ? stacked.asType(.int32) : stacked
+    }
+
     if let box = space as? Box {
         let elementShape = box.shape ?? []
         return values.asType(box.dtype ?? .float32).reshaped([count] + elementShape)
