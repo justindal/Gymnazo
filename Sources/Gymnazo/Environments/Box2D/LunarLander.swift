@@ -518,7 +518,7 @@ public struct LunarLander: Env {
             return nil
         case .rgbArray:
             return currentSnapshot.flatMap { .frame(LunarLanderImageRenderer.image(snapshot: $0)) }
-        case .ansi, .statePixels:
+        case .ansi, .statePixels, .rgbArrayList, .depthArray, .depthArrayList:
             return nil
         }
     }

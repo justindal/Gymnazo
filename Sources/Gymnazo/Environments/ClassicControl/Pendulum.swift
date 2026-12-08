@@ -191,7 +191,7 @@ public struct Pendulum: Env {
                     maxTorque: maxTorque
                 )
             )
-        case .ansi, .statePixels:
+        case .ansi, .statePixels, .rgbArrayList, .depthArray, .depthArrayList:
             return nil
         }
     }

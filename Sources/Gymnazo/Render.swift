@@ -1,3 +1,5 @@
+import MLX
+
 #if canImport(CoreGraphics)
     import CoreGraphics
 #endif
@@ -7,6 +9,22 @@ public enum RenderMode: String, Sendable, Codable, CaseIterable {
     case rgbArray = "rgb_array"
     case ansi = "ansi"
     case statePixels = "state_pixels"
+    /// Every `rgb_array` frame since the last ``Env/render()`` call, as a ``RenderOutput/collection(_:)``.
+    case rgbArrayList = "rgb_array_list"
+    /// A depth image, as ``RenderOutput/depthArray(_:)``. No bundled environment renders depth;
+    /// custom environments can.
+    case depthArray = "depth_array"
+    /// Every `depth_array` frame since the last ``Env/render()`` call, as a ``RenderOutput/collection(_:)``.
+    case depthArrayList = "depth_array_list"
+
+    /// The single-frame mode a list mode collects, or `nil` for a single-frame mode.
+    public var collectedMode: RenderMode? {
+        switch self {
+        case .rgbArrayList: return .rgbArray
+        case .depthArrayList: return .depthArray
+        default: return nil
+        }
+    }
 }
 
 public enum RenderOutput {
@@ -16,6 +34,8 @@ public enum RenderOutput {
         case rgbArray(CGImage)
         case statePixels(CGImage)
     #endif
+    /// A depth frame: one distance per pixel, shape `[height, width]`.
+    case depthArray(MLXArray)
     case other(any Sendable)
     /// A collection of frames captured by a render wrapper.
     case collection([RenderOutput])

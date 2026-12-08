@@ -197,7 +197,7 @@ public struct MountainCarContinuous: Env {
             #endif
         case .rgbArray:
             return .frame(ClassicControlImageRenderer.image(mountainCar: currentSnapshot))
-        case .ansi, .statePixels:
+        case .ansi, .statePixels, .rgbArrayList, .depthArray, .depthArrayList:
             return nil
         }
     }

@@ -76,7 +76,7 @@ public struct TwentyFortyEight: Env {
             #else
                 return nil
             #endif
-        case .ansi, .statePixels:
+        case .ansi, .statePixels, .rgbArrayList, .depthArray, .depthArrayList:
             return nil
         }
     }

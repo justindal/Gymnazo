@@ -83,6 +83,21 @@ Only `renderOnly: true` is supported: MLX environments have single-array observa
 var env = CartPole(renderMode: .rgbArray).collectingRenders(popFrames: false)
 ```
 
+### List render modes
+
+`make` accepts Gymnasium's list modes. `render_mode: "rgb_array_list"` (or ``RenderMode/rgbArrayList``) builds the environment with `rgb_array` and wraps it in ``RenderCollection``, so `render()` returns every frame since the last call as ``RenderOutput/collection(_:)``:
+
+```swift
+var env = try await Gymnazo.make("CartPole", options: ["render_mode": "rgb_array_list"])
+_ = try env.reset(seed: 0)
+_ = try env.step(MLXArray(Int32(0)))
+if case .collection(let frames) = try env.render() {
+    print(frames.count)  // 2: the reset frame and the step frame
+}
+```
+
+`depth_array` and `depth_array_list` work the same way for environments that render depth frames as ``RenderOutput/depthArray(_:)`` (an `MLXArray` of shape `[height, width]`). No bundled environment renders depth; the modes are there for custom environments.
+
 ## Topics
 
 ### Video

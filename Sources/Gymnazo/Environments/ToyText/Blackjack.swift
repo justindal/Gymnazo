@@ -334,7 +334,7 @@ public final class Blackjack: Env {
             #else
                 return nil
             #endif
-        case .ansi, .statePixels:
+        case .ansi, .statePixels, .rgbArrayList, .depthArray, .depthArrayList:
             print("[Gymnazo] Unsupported renderMode \(mode.rawValue).")
             return nil
         }

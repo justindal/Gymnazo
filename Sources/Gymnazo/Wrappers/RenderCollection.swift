@@ -4,7 +4,7 @@ import MLX
 /// Gymnasium's `RenderCollection`.
 ///
 /// A frame is captured after every reset and step. ``render()`` returns the captured
-/// frames as ``RenderOutput/collection(_:)``.
+/// frames as ``RenderOutput/collection(_:)``. Copies of the wrapper share one frame buffer.
 public struct RenderCollection: Wrapper {
     public var env: any Env
     public var renderMode: RenderMode?
@@ -13,7 +13,13 @@ public struct RenderCollection: Wrapper {
     /// Whether ``reset(seed:options:)`` discards frames from the previous episode.
     public let resetClean: Bool
     /// The frames collected since they were last cleared.
-    public private(set) var frames: [RenderOutput] = []
+    public var frames: [RenderOutput] { buffer.frames }
+
+    private final class FrameBuffer {
+        var frames: [RenderOutput] = []
+    }
+
+    private let buffer = FrameBuffer()
 
     /// Creates a render-collecting wrapper around an environment.
     ///
@@ -40,7 +46,7 @@ public struct RenderCollection: Wrapper {
         options: EnvOptions?
     ) throws -> Reset {
         if resetClean {
-            frames.removeAll(keepingCapacity: true)
+            buffer.frames.removeAll(keepingCapacity: true)
         }
         let result = try env.reset(seed: seed, options: options)
         try capture()
@@ -60,24 +66,28 @@ public struct RenderCollection: Wrapper {
 
     /// Returns all captured frames, clearing them when ``popFrames`` is `true`.
     ///
+    /// This is the ``Env/render()`` requirement, so it also runs when the wrapper is
+    /// held as `any Env`, which is how `make` returns it for `rgb_array_list`.
+    ///
     /// - Returns: A collection output, including an empty collection when no frame was captured.
-    public mutating func render() throws -> RenderOutput? {
-        let result = RenderOutput.collection(frames)
+    public func render() throws -> RenderOutput? {
+        let result = RenderOutput.collection(buffer.frames)
         if popFrames {
-            frames.removeAll(keepingCapacity: true)
+            buffer.frames.removeAll(keepingCapacity: true)
         }
         return result
     }
 
     /// Returns the captured frames and clears them regardless of ``popFrames``.
-    public mutating func takeFrames() -> [RenderOutput] {
-        defer { frames.removeAll(keepingCapacity: true) }
-        return frames
+    @discardableResult
+    public func takeFrames() -> [RenderOutput] {
+        defer { buffer.frames.removeAll(keepingCapacity: true) }
+        return buffer.frames
     }
 
-    private mutating func capture() throws {
+    private func capture() throws {
         if let frame = try env.render() {
-            frames.append(frame)
+            buffer.frames.append(frame)
         }
     }
 }

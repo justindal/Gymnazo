@@ -391,7 +391,7 @@ public struct CarRacing: Env {
                 }
             #endif
             return nil
-        case .ansi:
+        case .ansi, .rgbArrayList, .depthArray, .depthArrayList:
             return nil
         }
     }
