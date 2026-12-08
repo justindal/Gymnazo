@@ -207,6 +207,14 @@ struct EnvAPIChecker {
                     throw EnvCheckError("render() in \(mode.rawValue) mode must return an image.")
                 }
             #endif
+        case .depthArray:
+            guard case .depthArray = output else {
+                throw EnvCheckError("render() in depth_array mode must return .depthArray.")
+            }
+        case .rgbArrayList, .depthArrayList:
+            guard case .collection = output else {
+                throw EnvCheckError("render() in \(mode.rawValue) mode must return a .collection of frames.")
+            }
         case .human:
             break
         }
