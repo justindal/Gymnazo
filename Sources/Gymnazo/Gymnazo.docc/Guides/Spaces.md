@@ -17,7 +17,7 @@ All spaces conform to ``Space``:
 import Gymnazo
 import MLX
 
-let space = Discrete(3)      // {0, 1, 2}
+let space = Discrete(n: 3)      // {0, 1, 2}
 let action = space.sample(key: MLX.key(0))  // Returns MLXArray (scalar)
 let ok = space.contains(action)
 

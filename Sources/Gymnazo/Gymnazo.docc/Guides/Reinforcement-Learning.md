@@ -58,7 +58,7 @@ import Gymnazo
 
 let env = try await Gymnazo.make("Pendulum")
 
-let model = SAC(env: env)
+let model = try SAC(env: env)
 
 try await model.learn(totalTimesteps: 100_000, callbacks: nil)
 ```
@@ -66,13 +66,13 @@ try await model.learn(totalTimesteps: 100_000, callbacks: nil)
 Configure SAC with ``OffPolicyConfig`` and ``SACNetworksConfig``:
 
 ```swift
-let model = SAC(
+let model = try SAC(
     env: env,
     learningRate: ConstantLearningRate(3e-4),
     config: OffPolicyConfig(
+        learningStarts: 1000,
         batchSize: 256,
-        gamma: 0.99,
-        learningStarts: 1000
+        gamma: 0.99
     ),
     entCoef: .auto()
 )
@@ -113,7 +113,7 @@ import Gymnazo
 
 let env = try await Gymnazo.make("Pendulum")
 
-let model = TD3(env: env)
+let model = try TD3(env: env)
 
 try await model.learn(totalTimesteps: 100_000, callbacks: nil)
 ```
@@ -121,7 +121,7 @@ try await model.learn(totalTimesteps: 100_000, callbacks: nil)
 Configure TD3 with ``OffPolicyConfig``, ``TD3PolicyConfig``, and ``TD3AlgorithmConfig``:
 
 ```swift
-let model = TD3(
+let model = try TD3(
     env: env,
     learningRate: ConstantLearningRate(1e-3),
     policyConfig: TD3PolicyConfig(
@@ -135,9 +135,9 @@ let model = TD3(
         actionNoise: .normal(std: 0.1)
     ),
     config: OffPolicyConfig(
+        learningStarts: 1000,
         batchSize: 256,
-        gamma: 0.99,
-        learningStarts: 1000
+        gamma: 0.99
     )
 )
 ```

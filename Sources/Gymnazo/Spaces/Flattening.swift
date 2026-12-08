@@ -9,13 +9,13 @@ private func spaceTypeName(_ space: any Space) -> String {
     String(describing: type(of: space))
 }
 
-/// Creates a ``GymnazoError.invalidSampleType`` error.
+/// Creates a ``GymnazoError/invalidSampleType(operation:expected:actual:)`` error.
 ///
 /// - Parameters:
 ///   - operation: The operation that caused the error.
 ///   - expected: The expected type of the sample.
 ///   - actual: The actual type of the sample.
-/// - Returns: A ``GymnazoError.invalidSampleType`` error.
+/// - Returns: A ``GymnazoError/invalidSampleType(operation:expected:actual:)`` error.
 private func makeSampleTypeError(
     operation: String,
     expected: String,
