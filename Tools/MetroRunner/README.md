@@ -33,7 +33,8 @@ Build on macOS Apple Silicon using Xcode so MLX's Metal resources are present:
 
 ```sh
 xcodebuild -workspace .swiftpm/xcode/package.xcworkspace -scheme GymnazoProfiler \
-  -destination 'platform=macOS,arch=arm64' -derivedDataPath /tmp/gymnazo-replay build
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath /tmp/gymnazo-replay \
+  -skipPackagePluginValidation build
 /tmp/gymnazo-replay/Build/Products/Debug/GymnazoProfiler metro-replay \
   captures/original_jump.jsonl --flat-track --output captures/swift_jump.jsonl
 python3 Tools/MetroRunner/compare_traces.py captures/original_jump.jsonl \

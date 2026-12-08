@@ -333,6 +333,9 @@ public struct AcrobotSnapshot: Sendable, Equatable {
 
 #if canImport(SwiftUI) && canImport(SpriteKit)
     import SpriteKit
+    #if canImport(_SpriteKit_SwiftUI)
+        import _SpriteKit_SwiftUI
+    #endif
 
     public struct AcrobotView: View {
         let snapshot: AcrobotSnapshot
