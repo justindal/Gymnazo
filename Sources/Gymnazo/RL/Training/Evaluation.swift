@@ -3,14 +3,22 @@ import MLX
 
 /// Result of evaluating a policy on an environment.
 public struct EvaluationResult: Sendable {
+    /// Mean episode return.
     public let meanReward: Double
+    /// Standard deviation of episode returns.
     public let stdReward: Double
+    /// Mean episode length.
     public let meanEpisodeLength: Double
+    /// Standard deviation of episode lengths.
     public let stdEpisodeLength: Double
+    /// The return of each episode.
     public let episodeRewards: [Double]
+    /// The length of each episode.
     public let episodeLengths: [Int]
+    /// Fraction of successful episodes, or `nil` when the environment reports no success.
     public let successRate: Double?
 
+    /// Creates an evaluation result.
     public init(
         meanReward: Double,
         stdReward: Double,

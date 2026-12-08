@@ -9,27 +9,59 @@ import MLXOptimizers
 public final class TD3Policy: Module, Policy {
     public let observationSpace: any Space
     public let actionSpace: any Space
+    /// The learning rate schedule of both optimizers.
     public let learningRateSchedule: any LearningRateSchedule
+    /// The hidden layer sizes of the networks.
     public let netArch: NetArch
+    /// The activation placed after each hidden layer.
     public let activation: ActivationConfig
+    /// How the features extractors are built.
     public let featuresExtractorConfig: FeaturesExtractorConfig
+    /// Whether image observations are divided by 255.
     public let normalizeImages: Bool
+    /// The number of Q-networks.
     public let nCritics: Int
+    /// Whether the actor and critic share one features extractor.
     public let shareFeaturesExtractor: Bool
+    /// The actor optimizer settings.
     public let actorOptimizerConfig: OptimizerConfig
+    /// The critic optimizer settings.
     public let criticOptimizerConfig: OptimizerConfig
 
+    /// The actor.
     @ModuleInfo public var actor: TD3Actor
+    /// The target actor.
     @ModuleInfo public var actorTarget: TD3Actor
+    /// The critic.
     @ModuleInfo public var critic: SACCritic
+    /// The target critic.
     @ModuleInfo public var criticTarget: SACCritic
 
+    /// The actor optimizer.
     public var actorOptimizer: Adam
+    /// The critic optimizer.
     public var criticOptimizer: Adam
 
+    /// The network that extracts features from observations.
     public var featuresExtractor: any FeaturesExtractor { actor.featuresExtractor }
     public var squashOutput: Bool { true }
 
+    /// Creates the TD3 actor, critic and their targets.
+    ///
+    /// - Parameters:
+    ///   - observationSpace: The observation space.
+    ///   - actionSpace: The action space. Must be a ``Box``.
+    ///   - learningRateSchedule: The learning rate schedule of both optimizers.
+    ///   - netArch: The hidden layer sizes, or `nil` for the default of the features extractor.
+    ///   - activation: The activation placed after each hidden layer.
+    ///   - featuresExtractor: How the features extractors are built.
+    ///   - normalizeImages: Whether image observations are divided by 255.
+    ///   - nCritics: The number of Q-networks.
+    ///   - shareFeaturesExtractor: Whether the actor and critic share one features extractor.
+    ///   - actorOptimizer: The actor optimizer settings.
+    ///   - criticOptimizer: The critic optimizer settings.
+    ///   - initializationSeed: The seed for weight initialization, or `nil` for a random one.
+    /// - Throws: ``GymnazoError`` when the spaces are unsupported.
     public init(
         observationSpace: any Space,
         actionSpace: any Space,
@@ -94,6 +126,7 @@ public final class TD3Policy: Module, Policy {
         try syncTargetsFromOnline()
     }
 
+    /// Creates the TD3 networks from a configuration.
     public convenience init(
         observationSpace: any Space,
         actionSpace: any Space,
@@ -121,10 +154,12 @@ public final class TD3Policy: Module, Policy {
         actor(observation, deterministic: deterministic)
     }
 
+    /// Returns the actor's actions for an observation.
     public func predict(observation: MLXArray, deterministic: Bool = true) -> MLXArray {
         actor.predict(observation: observation, deterministic: deterministic)
     }
 
+    /// Returns the actor's actions for a dictionary observation.
     public func predict(observation: [String: MLXArray], deterministic: Bool = true) -> MLXArray {
         actor.predict(observation: observation, deterministic: deterministic)
     }
@@ -136,6 +171,7 @@ public final class TD3Policy: Module, Policy {
         )) ?? FlattenExtractor(featuresDim: observationSpace.shape?.reduce(1, *) ?? 1)
     }
 
+    /// Puts every network in training or evaluation mode.
     public func setTrainingMode(_ mode: Bool) {
         actor.train(mode)
         critic.train(mode)
@@ -143,12 +179,14 @@ public final class TD3Policy: Module, Policy {
         criticTarget.train(false)
     }
 
+    /// Sets both optimizers' learning rates for the remaining training progress.
     public func updateOptimizers(progressRemaining: Double) {
         let lr = Float(learningRateSchedule.value(at: progressRemaining))
         actorOptimizer.learningRate = lr
         criticOptimizer.learningRate = lr
     }
 
+    /// Copies the actor and critic weights into their targets.
     public func syncTargetsFromOnline() throws {
         do {
             try actorTarget.update(parameters: actor.parameters(), verify: .noUnusedKeys)

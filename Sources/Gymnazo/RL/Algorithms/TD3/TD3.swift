@@ -10,14 +10,16 @@ import MLXOptimizers
 ///
 /// ## Usage
 /// ```swift
-/// let env = try await Gymnazo.make("Pendulum")
-/// let model = TD3(env: env)
+/// let model = try TD3(env: try await Gymnazo.make("Pendulum"))
 /// try await model.learn(totalTimesteps: 100_000, callbacks: nil)
-/// let action = model(observation: obs)
+/// let action = await model.act(observation: [1, 0, 0])
 /// ```
 public actor TD3 {
+    /// Replay and update settings.
     public nonisolated let offPolicyConfig: OffPolicyConfig
+    /// Actor and critic architecture.
     public nonisolated let policyConfig: TD3PolicyConfig
+    /// TD3-specific settings.
     public nonisolated let algorithmConfig: TD3AlgorithmConfig
 
     private var env: (any Env)?
@@ -379,6 +381,7 @@ public actor TD3 {
         return .continuous(action.reshaped([-1]).asArray(Float.self))
     }
 
+    /// Returns one action per observation, for a batch of typed observations.
     public func act(
         observations: [TensorValue<Float>],
         deterministic: Bool = true
@@ -431,6 +434,7 @@ public actor TD3 {
         shouldContinue = false
     }
 
+    /// The number of timesteps taken so far.
     public var numTimesteps: Int { timesteps }
 
     func actorParameterValues() -> [Float] {

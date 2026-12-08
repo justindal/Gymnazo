@@ -4,11 +4,16 @@ import MLXOptimizers
 
 /// Configuration for the DQN Q-Network.
 public struct DQNPolicyConfig: Sendable, Codable, Equatable {
+    /// The hidden layer sizes of each network.
     public var netArch: [Int]
+    /// How the features extractor is built.
     public var featuresExtractor: FeaturesExtractorConfig
+    /// The activation placed after each hidden layer.
     public var activation: ActivationConfig
+    /// Whether image observations are divided by 255.
     public var normalizeImages: Bool
 
+    /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
         netArch: [Int] = [64, 64],
         featuresExtractor: FeaturesExtractorConfig = .auto,
@@ -25,21 +30,36 @@ public struct DQNPolicyConfig: Sendable, Codable, Equatable {
 /// Configuration for DQN hyperparameters.
 public struct DQNConfig: Sendable, Codable {
     public let bufferSize: Int
+    /// Steps collected before training starts.
     public let learningStarts: Int
+    /// The minibatch size of each gradient step.
     public let batchSize: Int
+    /// The soft update coefficient for the target network. `1` copies it outright.
     public let tau: Double
+    /// The discount factor.
     public let gamma: Double
+    /// How often training rounds run.
     public let trainFrequency: TrainFrequency
+    /// Gradient steps per training round.
     public let gradientSteps: GradientSteps
+    /// Gradient steps between target network updates.
     public let targetUpdateInterval: Int
+    /// The fraction of training over which epsilon decays.
     public let explorationFraction: Double
+    /// The initial epsilon.
     public let explorationInitialEps: Double
+    /// The final epsilon.
     public let explorationFinalEps: Double
+    /// The gradient norm clip, or `nil` for none.
     public let maxGradNorm: Double?
+    /// Whether the replay buffer derives next observations from the following entry instead of storing them.
     public let optimizeMemoryUsage: Bool
+    /// Whether truncated episodes bootstrap from the next observation instead of counting as terminal.
     public let handleTimeoutTermination: Bool
+    /// Frame stacking applied inside the replay buffer, or `nil` for none.
     public let replayFrameStack: ReplayBuffer.Configuration.FrameStackConfig?
 
+    /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
         bufferSize: Int = 1_000_000,
         learningStarts: Int = 100,
@@ -97,8 +117,10 @@ public struct DQNConfig: Sendable, Codable {
 
 /// Optimizer configuration for DQN.
 public struct DQNOptimizerConfig: Sendable, Codable, Equatable {
+    /// The Q-network optimizer settings.
     public var optimizer: OptimizerConfig
 
+    /// Creates a configuration. Each parameter sets the property of the same name.
     public init(optimizer: OptimizerConfig = .adam()) {
         self.optimizer = optimizer
     }

@@ -9,14 +9,16 @@ import MLXOptimizers
 ///
 /// ## Usage
 /// ```swift
-/// let env = try await Gymnazo.make("Pendulum")
-/// let model = SAC(env: env)
+/// let model = try SAC(env: try await Gymnazo.make("Pendulum"))
 /// try await model.learn(totalTimesteps: 100_000, callbacks: nil)
-/// let action = model(observation: obs)
+/// let action = await model.act(observation: [1, 0, 0])
 /// ```
 public actor SAC {
+    /// Replay and update settings.
     public nonisolated let offPolicyConfig: OffPolicyConfig
+    /// Actor and critic architecture.
     public nonisolated let networksConfig: SACNetworksConfig
+    /// Optimizer settings.
     public nonisolated let optimizerConfig: SACOptimizerConfig
 
     private var env: (any Env)?
@@ -434,6 +436,7 @@ public actor SAC {
         return .continuous(action.reshaped([-1]).asArray(Float.self))
     }
 
+    /// Returns one action per observation, for a batch of typed observations.
     public func act(
         observations: [TensorValue<Float>],
         deterministic: Bool = true
@@ -480,6 +483,7 @@ public actor SAC {
         shouldContinue = false
     }
 
+    /// The number of timesteps taken so far.
     public var numTimesteps: Int { timesteps }
 
     func criticTargetParameterValues() -> [Float] {

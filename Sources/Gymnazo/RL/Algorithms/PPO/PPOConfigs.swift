@@ -31,6 +31,7 @@ public struct PPOConfig: Sendable, Codable, Equatable {
     /// Frequency at which SDE noise is re-sampled. `-1` samples only at the start of each rollout.
     public let sdeSampleFreq: Int
 
+    /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
         nSteps: Int = 2048,
         batchSize: Int = 64,
@@ -102,6 +103,7 @@ public struct PPOPolicyConfig: Sendable, Codable, Equatable {
     /// If `true`, uses a full-covariance SDE noise matrix; otherwise uses a diagonal.
     public let fullStd: Bool
 
+    /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
         netArch: NetArch = .shared([64, 64]),
         featuresExtractor: FeaturesExtractorConfig = .auto,

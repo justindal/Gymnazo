@@ -1,9 +1,13 @@
 import MLX
 
+/// The size a replay buffer was asked for and the size it got.
 public struct ReplayBufferAllocationInfo: Sendable, Equatable {
+    /// The requested capacity.
     public let requested: Int
+    /// The capacity after applying the memory budget.
     public let effective: Int
 
+    /// The requested capacity.
     public var wasCapped: Bool { requested != effective }
 }
 

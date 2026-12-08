@@ -2,7 +2,9 @@ import Foundation
 
 /// Callback that displays training progress.
 public final class ProgressCallback: Callback {
+    /// Timesteps between log lines.
     public let logInterval: Int
+    /// Receives logged metrics, if set.
     public var logger: (any Logger)?
 
     private var startTime: Date?
@@ -130,7 +132,9 @@ public final class ProgressCallback: Callback {
 
 /// Callback that logs to the console at regular intervals.
 public final class ConsoleLogCallback: Callback {
+    /// Timesteps between log lines.
     public let logInterval: Int
+    /// The logged metrics, each with its key and a `String(format:)` format.
     public let metrics: [(key: String, format: String)]
 
     private var lastLogTimestep: Int = 0

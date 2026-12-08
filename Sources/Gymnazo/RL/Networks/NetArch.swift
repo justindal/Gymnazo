@@ -1,14 +1,13 @@
 /// Architecture specification for actor-critic networks.
-///
-/// - Parameters:
-///   - actor: Policy (actor) network hidden sizes.
-///   - critic: Critic network hidden sizes.
 public enum NetArch: Sendable, Equatable, Codable {
+    /// The same hidden layer sizes for the actor and the critic.
     case shared([Int])
+    /// Separate hidden layer sizes for the actor and the critic.
     case separate(actor: [Int], critic: [Int])
 }
 
 extension NetArch {
+    /// The actor's hidden layer sizes.
     public var actor: [Int] {
         switch self {
         case .shared(let dims):
@@ -18,6 +17,7 @@ extension NetArch {
         }
     }
 
+    /// The critic's hidden layer sizes.
     public var critic: [Int] {
         switch self {
         case .shared(let dims):

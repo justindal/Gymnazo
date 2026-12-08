@@ -8,20 +8,17 @@ import MLXNN
 /// and outputs Q(s, a).
 ///
 /// By default creates two critic networks for clipped Q-learning (TD3/SAC).
-///
-/// - Parameters:
-///     - observationSpace: Observation space.
-///     - actionSpace: Action space (must be Box for continuous actions).
-///     - netArch: Network architecture for Q-networks.
-///     - featuresExtractor: Network to extract features.
-///     - featuresDim: Number of features from the extractor.
-///     - nCritics: Number of critic networks (default 2).
-///     - shareFeaturesExtractor: Whether the extractor is shared with the actor.
+/// The action space must be a ``Box``.
 public protocol ContinuousCritic: Model {
+    /// The hidden layer sizes of each Q-network.
     var netArch: [Int] { get }
+    /// The number of features from the extractor.
     var featuresDim: Int { get }
+    /// The number of Q-networks.
     var nCritics: Int { get }
+    /// Whether the features extractor is shared with the actor.
     var shareFeaturesExtractor: Bool { get }
+    /// The Q-networks.
     var qNetworks: [Sequential] { get }
 
     /// Computes Q-values from all critic networks.
@@ -46,7 +43,9 @@ public protocol ContinuousCritic: Model {
 }
 
 extension ContinuousCritic {
+    /// The number of Q-networks.
     public var nCritics: Int { 2 }
+    /// Whether the actor and critic share one features extractor.
     public var shareFeaturesExtractor: Bool { false }
 
     public func callAsFunction(obs: MLXArray, actions: MLXArray) -> [MLXArray] {

@@ -2,21 +2,18 @@ import Foundation
 import MLX
 import MLXNN
 
-/// Base Model Protocol:
-/// Make predictions in response to observations
+/// A network that makes predictions from observations.
 ///
 /// For policies, the prediction is an action.
 /// For critics, the prediction is the estimated value of the observation.
-///
-/// - Parameters:
-///     - observationSpace: The observation space of the environment.
-///     - actionSpace: The action space of the environment.
-///     - featuresExtractor: Network to extract features.
-///     - normalizeImages: Whether to normalize images or not, dividing by 255.0. True by default.
 public protocol Model: Module {
+    /// The observation space of the environment.
     var observationSpace: any Space { get }
+    /// The action space of the environment.
     var actionSpace: any Space { get }
+    /// The network that extracts features, if any.
     var featuresExtractor: (any FeaturesExtractor)? { get }
+    /// Whether image observations are divided by 255. Defaults to `true`.
     var normalizeImages: Bool { get }
 
     /// Creates a new features extractor instance.
@@ -34,8 +31,10 @@ public protocol Model: Module {
 }
 
 extension Model {
+    /// Whether image observations are divided by 255.
     public var normalizeImages: Bool { true }
 
+    /// The network that extracts features from observations.
     public var featuresExtractor: (any FeaturesExtractor)? { nil }
 
     /// Preprocesses the observation and extracts features using the provided extractor.

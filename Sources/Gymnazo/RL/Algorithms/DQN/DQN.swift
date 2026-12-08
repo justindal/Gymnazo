@@ -2,9 +2,22 @@ import MLX
 import MLXNN
 import MLXOptimizers
 
+/// Deep Q-Network (DQN), an off-policy algorithm for discrete action spaces.
+///
+/// DQN learns action values with a replay buffer and a target network, and explores
+/// with an epsilon-greedy schedule.
+///
+/// ```swift
+/// let model = try DQN(env: try await Gymnazo.make("CartPole"))
+/// try await model.learn(totalTimesteps: 100_000, callbacks: nil)
+/// let action = await model.act(observation: [0, 0, 0, 0])
+/// ```
 public actor DQN {
+    /// DQN hyperparameters.
     public nonisolated let config: DQNConfig
+    /// Q-network architecture.
     public nonisolated let policyConfig: DQNPolicyConfig
+    /// Optimizer settings.
     public nonisolated let optimizerConfig: DQNOptimizerConfig
 
     private var env: (any Env)?
@@ -26,6 +39,16 @@ public actor DQN {
     private var key: MLXArray
     private var compiledStep: (([MLXArray]) -> [MLXArray])?
 
+    /// Creates a DQN agent bound to an environment.
+    ///
+    /// - Parameters:
+    ///   - env: The environment to train in. Its action space must be ``Discrete``.
+    ///   - learningRate: The learning rate schedule. Defaults to 1e-4.
+    ///   - policyConfig: Q-network architecture.
+    ///   - config: DQN hyperparameters.
+    ///   - optimizerConfig: Optimizer settings.
+    ///   - seed: The PRNG seed, or `nil` for a random one.
+    /// - Throws: ``GymnazoError`` when the action space is not ``Discrete``.
     public init(
         env: sending any Env,
         learningRate: any LearningRateSchedule = ConstantLearningRate(1e-4),
@@ -64,6 +87,9 @@ public actor DQN {
             learningRate: lr, schedule: learningRate)
     }
 
+    /// Creates a DQN agent from spaces, with an optional environment.
+    ///
+    /// Attach an environment with ``setEnv(_:)`` before training if none is given.
     public init(
         observationSpace: any Space,
         actionSpace: Discrete,
@@ -131,6 +157,13 @@ public actor DQN {
         self.key = MLX.key(seed ?? UInt64.random(in: 0..<UInt64.max))
     }
 
+    /// Trains the agent for `totalTimesteps` environment steps.
+    ///
+    /// - Parameters:
+    ///   - totalTimesteps: The number of steps to take.
+    ///   - callbacks: Callbacks for steps, episodes, updates and snapshots.
+    ///   - resetProgress: Whether to reset the timestep counter first.
+    /// - Throws: ``GymnazoError`` when no environment is attached or training is already running.
     public func learn(
         totalTimesteps: Int,
         callbacks: LearnCallbacks?,
@@ -252,6 +285,7 @@ public actor DQN {
         self.env = environment
     }
 
+    /// Runs `episodes` episodes without learning.
     public func evaluate(
         episodes: Int,
         deterministic: Bool = true,
@@ -301,6 +335,7 @@ public actor DQN {
         self.env = environment
     }
 
+    /// Returns the action for an observation.
     public func act(
         observation: [Float],
         deterministic: Bool = true
@@ -310,6 +345,7 @@ public actor DQN {
         return .discrete(Int(action.reshaped([-1]).asArray(Int32.self)[0]))
     }
 
+    /// Returns one action per observation, for a batch of typed observations.
     public func act(
         observations: [TensorValue<Float>],
         deterministic: Bool = true
@@ -374,11 +410,14 @@ public actor DQN {
         return action
     }
 
+    /// Stops training or evaluation at the next step.
     public func stop() {
         shouldContinue = false
     }
 
+    /// The number of timesteps taken so far.
     public var numTimesteps: Int { timesteps }
+    /// The current exploration rate.
     public var epsilon: Double { explorationRate }
     var valueObservationShape: [Int]? { policy.observationSpace.shape }
     var qNet: DQNPolicy { policy }
@@ -390,6 +429,9 @@ public actor DQN {
         return arrays.flatMap { $0.asArray(Float.self) }
     }
 
+    /// Attaches the environment used for training and evaluation.
+    ///
+    /// - Throws: ``GymnazoError/invalidState(_:)`` while training or evaluation is running.
     public func setEnv(_ environment: sending any Env) throws {
         guard !isSessionRunning else {
             throw GymnazoError.invalidState(

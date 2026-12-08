@@ -2,17 +2,13 @@ import MLX
 
 /// Converts a typed action into replay-buffer elements.
 public protocol ReplayActionValue: Sendable {
-    /// Returns the flattened action values stored in replay.
-    ///
-    /// - Returns: Scalar action elements in replay order.
+    /// The flattened action values stored in replay, in replay order.
     var replayElements: [Float] { get }
 }
 
 /// Converts a typed scalar into a replay-buffer value.
 public protocol ReplayScalarValue: Sendable {
-    /// Returns the scalar value stored in replay.
-    ///
-    /// - Returns: The scalar converted to a replay float.
+    /// The scalar converted to the float stored in replay.
     var replayValue: Float { get }
 }
 

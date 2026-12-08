@@ -13,6 +13,7 @@ public enum LearningRateScheduleData: Codable, Sendable {
         warmupInitialValue: Double
     )
 
+    /// Recreates the schedule.
     public func makeSchedule() -> any LearningRateSchedule {
         switch self {
         case .constant(let value):
@@ -34,6 +35,7 @@ public enum LearningRateScheduleData: Codable, Sendable {
         }
     }
 
+    /// Returns the serializable form of `schedule`, or `nil` for custom schedules.
     public static func from(_ schedule: any LearningRateSchedule) -> LearningRateScheduleData? {
         switch schedule {
         case let s as ConstantLearningRate:

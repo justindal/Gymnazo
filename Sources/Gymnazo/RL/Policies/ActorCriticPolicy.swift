@@ -4,31 +4,37 @@ import MLXNN
 /// Policy protocol for actor-critic algorithms (A2C, PPO, etc.).
 ///
 /// Has both policy (actor) and value (critic) prediction capabilities.
-///
-/// - Parameters:
-///     - netArch: Network architecture specification for policy and value networks.
-///     - orthoInit: Whether to use orthogonal initialization.
-///     - useSDE: Whether to use State-Dependent Exploration.
-///     - logStdInit: Initial value for log standard deviation.
-///     - fullStd: Whether to use (features x actions) parameters for std in gSDE.
-///     - shareFeatureExtractor: Whether to share features extractor between actor and critic.
 public protocol ActorCriticPolicy: Policy {
+    /// The hidden layer sizes of the policy and value networks.
     var netArch: NetArch { get }
+    /// Whether layers use orthogonal initialization.
     var orthoInit: Bool { get }
+    /// Whether the policy uses generalized State-Dependent Exploration (gSDE).
     var useSDE: Bool { get }
+    /// The initial log standard deviation of continuous actions.
     var logStdInit: Float { get }
+    /// Whether gSDE uses one standard deviation per feature and action.
     var fullStd: Bool { get }
+    /// Whether the actor and critic share one features extractor.
     var shareFeatureExtractor: Bool { get }
 
+    /// The number of features the extractors output.
     var featuresDim: Int { get }
+    /// The features extractor of the actor.
     var piFeatureExtractor: any FeaturesExtractor { get }
+    /// The features extractor of the critic.
     var vfFeatureExtractor: any FeaturesExtractor { get }
 
+    /// The hidden layers of the actor and critic.
     var mlpExtractor: MLPExtractor { get }
+    /// The layer that outputs action distribution parameters.
     var actionNet: any UnaryLayer { get }
+    /// The layer that outputs the state value.
     var valueNet: Linear { get }
 
+    /// The action distribution for the action space.
     var actionDist: any Distribution { get }
+    /// The log standard deviation of continuous actions, or `nil` for discrete action spaces.
     var logStd: MLXArray? { get set }
 
     /// Computes actions, values, and log probabilities from both actor and critic networks.
@@ -66,16 +72,23 @@ public protocol ActorCriticPolicy: Policy {
 }
 
 extension ActorCriticPolicy {
+    /// Whether layers use orthogonal initialization.
     public var orthoInit: Bool { true }
+    /// Whether the policy uses generalized State-Dependent Exploration (gSDE).
     public var useSDE: Bool { false }
+    /// The initial log standard deviation of continuous actions.
     public var logStdInit: Float { 0.0 }
+    /// Whether gSDE uses one standard deviation per feature and action.
     public var fullStd: Bool { true }
+    /// Whether the actor and critic share one features extractor.
     public var shareFeatureExtractor: Bool { true }
 
+    /// The features extractor of the actor.
     public var piFeatureExtractor: any FeaturesExtractor {
         featuresExtractor
     }
 
+    /// The features extractor of the critic.
     public var vfFeatureExtractor: any FeaturesExtractor {
         featuresExtractor
     }
@@ -99,6 +112,7 @@ extension ActorCriticPolicy {
         return getDistribution(obs: observation).getActions(deterministic: deterministic)
     }
 
+    /// Resamples the gSDE noise for `nEnvs` environments. Does nothing when gSDE is off.
     public func resetNoise(nEnvs: Int) {
         guard useSDE, let sdeDist = actionDist as? StateDependentNoiseDistribution else {
             return
@@ -109,10 +123,14 @@ extension ActorCriticPolicy {
 
 /// Result of an actor-critic pass through the networks.
 public struct ActorCriticOutput {
+    /// The sampled or mode actions.
     public let actions: MLXArray
+    /// The value estimates.
     public let values: MLXArray
+    /// The log probability of the actions.
     public let logProb: MLXArray
 
+    /// Creates a value from its fields.
     public init(actions: MLXArray, values: MLXArray, logProb: MLXArray) {
         self.actions = actions
         self.values = values
@@ -122,10 +140,14 @@ public struct ActorCriticOutput {
 
 /// Result of action evaluation.
 public struct ActionEvaluation {
+    /// The value estimates.
     public let values: MLXArray
+    /// The log probability of the actions.
     public let logProb: MLXArray
+    /// The distribution entropy, or `nil` when it has no closed form.
     public let entropy: MLXArray?
 
+    /// Creates a value from its fields.
     public init(values: MLXArray, logProb: MLXArray, entropy: MLXArray?) {
         self.values = values
         self.logProb = logProb
@@ -135,9 +157,13 @@ public struct ActionEvaluation {
 
 /// Standard gains for orthogonal initialization in actor-critic methods.
 public enum ActorCriticInitGains {
+    /// Gain for the features extractor, √2.
     public static let featuresExtractor: Float = Float(2).squareRoot()
+    /// Gain for the hidden layers, √2.
     public static let mlpExtractor: Float = Float(2).squareRoot()
+    /// Gain for the action layer.
     public static let actionNet: Float = 0.01
+    /// Gain for the value layer.
     public static let valueNet: Float = 1.0
 }
 
