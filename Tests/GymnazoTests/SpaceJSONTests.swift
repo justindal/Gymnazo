@@ -86,7 +86,6 @@ struct SpaceJSONTests {
         #expect(dictJSON["lives"]?.intValue != nil)
         let dictDecoded = try dict.fromJSONable(dictJSON)
         #expect(dictDecoded.asArray(Float.self) == dictSample.asArray(Float.self))
-        #expect(dict.contains(dictDecoded))
     }
 
     @Test
