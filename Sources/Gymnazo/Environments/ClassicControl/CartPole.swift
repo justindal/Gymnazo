@@ -267,7 +267,7 @@ public struct CartPole: Env {
             #endif
         case .rgbArray:
             return .frame(ClassicControlImageRenderer.image(cartPole: currentSnapshot, poleLength: length))
-        case .ansi, .statePixels:
+        case .ansi, .statePixels, .rgbArrayList, .depthArray, .depthArrayList:
             return nil
         }
     }

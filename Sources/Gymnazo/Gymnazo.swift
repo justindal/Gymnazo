@@ -804,16 +804,33 @@ private func buildEnv(
         autoreset: resolvedAutoreset
     )
 
+    // A list mode (`rgb_array_list`, `depth_array_list`) builds the environment with
+    // its single-frame mode and collects frames with RenderCollection, as Gymnasium does.
+    let requestedRenderMode = try EnvOptionParser.renderMode(finalOptions)
+    let collectedRenderMode = requestedRenderMode?.collectedMode
+    if let collectedRenderMode {
+        finalOptions["render_mode"] = collectedRenderMode.rawValue
+    }
+
     var env = try applyDefaultWrappers(
         env: try spec.entryPoint(finalOptions),
         config: config
     )
+
+    if collectedRenderMode != nil, let requestedRenderMode {
+        var collection = RenderCollection(env: env)
+        collection.renderMode = requestedRenderMode
+        env = collection
+    }
 
     var appliedSpec = spec
     appliedSpec.maxEpisodeSteps = resolvedMaxSteps
     appliedSpec.disableEnvChecker = resolvedDisableChecker
     appliedSpec.autoreset = resolvedAutoreset
     appliedSpec.options = finalOptions
+    if collectedRenderMode != nil, let requestedRenderMode {
+        appliedSpec.options["render_mode"] = requestedRenderMode.rawValue
+    }
 
     env.spec = appliedSpec
 

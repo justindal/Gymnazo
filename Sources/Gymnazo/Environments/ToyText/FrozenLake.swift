@@ -514,7 +514,7 @@ public final class FrozenLake: Env {
             #else
                 return nil
             #endif
-        case .statePixels:
+        case .statePixels, .rgbArrayList, .depthArray, .depthArrayList:
             print("[Gymnazo] Unsupported renderMode \(mode.rawValue).")
             return nil
         }
