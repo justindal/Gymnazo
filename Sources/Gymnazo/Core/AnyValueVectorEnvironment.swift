@@ -14,10 +14,15 @@ private enum AnyValueVectorEvent: Sendable {
 /// Each slot owns its own environment actor. The vector preserves terminal
 /// observations and reset metadata independently from current observations.
 public actor AnyValueVectorEnvironment {
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
+    /// When finished sub-environments are reset.
     public nonisolated let autoresetMode: AutoresetMode
+    /// Whether slots run one after another or in parallel.
     public nonisolated let mode: ValueVectorMode
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
     /// The most slots that reset or step at the same time in ``ValueVectorMode/parallel``
     /// mode, like Gymnasium's `AsyncVectorEnv(max_concurrency=...)`; `nil` runs them all at once.

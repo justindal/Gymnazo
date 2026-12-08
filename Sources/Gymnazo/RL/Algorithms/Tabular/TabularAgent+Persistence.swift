@@ -1,8 +1,3 @@
-//
-//  TabularAgent+Persistence.swift
-//  Gymnazo
-//
-
 import Foundation
 import MLX
 

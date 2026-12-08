@@ -1,7 +1,3 @@
-//
-// PassiveEnvChecker.swift
-//
-
 import MLX
 
 /// Wrapper that runs passive validation on the first reset/step/render call to ensure

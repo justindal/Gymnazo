@@ -1,7 +1,3 @@
-//
-//  NormalizeObservation.swift
-//
-
 import Foundation
 import MLX
 
@@ -10,6 +6,7 @@ import MLX
 /// Uses Welford's online algorithm to maintain running statistics.
 public struct NormalizeObservation: Wrapper {
     public var env: any Env
+    /// Added to the variance to avoid division by zero.
     public let epsilon: Float
 
     private let rms: RunningMeanStdMLX

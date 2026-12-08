@@ -1,7 +1,3 @@
-//
-//  FilterObservation.swift
-//
-
 import MLX
 
 /// Keeps a subset of the entries of a ``Dict`` or ``Tuple`` observation.

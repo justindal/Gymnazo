@@ -1,8 +1,3 @@
-//
-//  CheckpointCallback.swift
-//  Gymnazo
-//
-
 import Foundation
 
 /// Callback for saving model checkpoints at regular intervals.

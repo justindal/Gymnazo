@@ -1,7 +1,3 @@
-//
-//  VectorActionWrappers.swift
-//
-
 import MLX
 
 extension VectorWrappers {
@@ -88,6 +84,7 @@ extension VectorWrappers {
     /// Vector form of `ClipAction`. The exposed action space is left unchanged.
     @MainActor
     public final class ClipAction: TransformAction {
+        /// Wraps `env`, clipping actions to its ``Box`` action space.
         public init(env: any VectorEnv) throws {
             let space = try VectorWrappers.boxActionSpace(env)
             super.init(env: env, transform: { actions in
@@ -102,9 +99,14 @@ extension VectorWrappers {
     /// Vector form of `RescaleAction`. The exposed ``singleActionSpace`` is the source range.
     @MainActor
     public final class RescaleAction: TransformAction {
+        /// The lower bound of incoming actions.
         public let sourceLow: Float
+        /// The upper bound of incoming actions.
         public let sourceHigh: Float
 
+        /// Wraps `env`, rescaling actions from `[sourceLow, sourceHigh]`.
+        ///
+        /// - Throws: ``GymnazoError`` when the action space is not a ``Box`` or `sourceLow >= sourceHigh`.
         public init(env: any VectorEnv, sourceLow: Float = -1.0, sourceHigh: Float = 1.0) throws {
             let space = try VectorWrappers.boxActionSpace(env)
             guard sourceLow < sourceHigh else {

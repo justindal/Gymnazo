@@ -1,9 +1,3 @@
-//
-//  CombinedExtractor.swift
-//  Gymnazo
-//
-//
-
 import MLX
 import MLXNN
 

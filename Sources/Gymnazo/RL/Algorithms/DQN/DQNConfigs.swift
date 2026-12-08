@@ -1,8 +1,3 @@
-//
-//  DQNConfigs.swift
-//  Gymnazo
-//
-
 import MLX
 import MLXNN
 import MLXOptimizers

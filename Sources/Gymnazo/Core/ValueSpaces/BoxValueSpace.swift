@@ -2,7 +2,9 @@ import Foundation
 
 /// A continuous typed tensor space with per-element bounds.
 public struct BoxValueSpace: ValueBatchingSpace {
+    /// The lower bound of each element.
     public let low: TensorValue<Float>
+    /// The upper bound of each element.
     public let high: TensorValue<Float>
 
     /// Creates a box with scalar bounds broadcast across shape.

@@ -1,8 +1,3 @@
-//
-//  Evaluation.swift
-//  Gymnazo
-//
-
 import Foundation
 import MLX
 

@@ -1,7 +1,3 @@
-//
-//  ReshapeObservation.swift
-//
-
 import MLX
 
 /// Reshapes ``Box`` observations to a new shape with the same number of elements.
@@ -13,6 +9,7 @@ import MLX
 /// ```
 public struct ReshapeObservation: Wrapper {
     public var env: any Env
+    /// The shape of reshaped observations.
     public let shape: [Int]
     public let observationSpace: any Space
 

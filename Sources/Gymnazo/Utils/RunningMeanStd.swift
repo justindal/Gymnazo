@@ -1,10 +1,3 @@
-//
-//  RunningMeanStd.swift
-//  Gymnazo
-//
-//  Generic Welford's algorithm for computing running mean and variance.
-//
-
 import Foundation
 import MLX
 
@@ -13,10 +6,14 @@ import MLX
 /// This is useful for normalizing observations or rewards during training.
 ///
 public final class RunningMeanStd<T: FloatingPoint> {
+    /// The running mean.
     public private(set) var mean: T
+    /// The sum of squared differences from the mean.
     public private(set) var varSum: T
+    /// The number of values seen.
     public private(set) var count: T
 
+    /// Creates empty statistics.
     public init() {
         self.mean = T.zero
         self.varSum = T.zero
@@ -48,10 +45,14 @@ public final class RunningMeanStd<T: FloatingPoint> {
 
 /// Computes running mean and variance for MLXArrays using Welford's algorithm.
 public final class RunningMeanStdMLX {
+    /// The running mean of each element.
     public private(set) var mean: MLXArray
+    /// The sum of squared differences from the mean, per element.
     public private(set) var varSum: MLXArray
+    /// The number of values seen.
     public private(set) var count: Float
 
+    /// Creates empty statistics for arrays of the given shape.
     public init(shape: [Int]) {
         self.mean = MLX.zeros(shape)
         self.varSum = MLX.zeros(shape)

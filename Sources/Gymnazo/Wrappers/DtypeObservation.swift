@@ -1,7 +1,3 @@
-//
-//  DtypeObservation.swift
-//
-
 import MLX
 
 /// Casts observations to a given dtype.
@@ -14,6 +10,7 @@ import MLX
 /// ```
 public struct DtypeObservation: Wrapper {
     public var env: any Env
+    /// The data type of converted observations.
     public let dtype: DType
     public let observationSpace: any Space
 

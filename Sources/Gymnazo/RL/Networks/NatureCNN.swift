@@ -1,9 +1,3 @@
-//
-//  NatureCNN.swift
-//  Gymnazo
-//
-//
-
 import MLX
 import MLXNN
 

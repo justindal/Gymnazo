@@ -3,6 +3,7 @@
     import MLX
 
     extension CGImage {
+        /// Returns the image's pixels as tightly packed RGB bytes, row by row, or `nil` if drawing fails.
         public func rgbBytes() -> [UInt8]? {
             let width = self.width
             let height = self.height

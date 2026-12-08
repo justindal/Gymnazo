@@ -1,8 +1,3 @@
-//
-//  Callback.swift
-//  Gymnazo
-//
-
 import Foundation
 
 /// Event types that can trigger callback invocations.

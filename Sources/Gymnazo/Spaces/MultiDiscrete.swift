@@ -1,18 +1,24 @@
-//
-//  MultiDiscrete.swift
-//
-
 import Foundation
 import MLX
 
+/// A vector of independent discrete values, like Gymnasium's `MultiDiscrete`.
+///
+/// Element `i` takes values in `start[i] ..< start[i] + nvec[i]`.
+///
+/// ```swift
+/// let space = MultiDiscrete([3, 2])
+/// ```
 public struct MultiDiscrete: Space {
+    /// The number of values of each element.
     public let nvec: MLXArray
+    /// The smallest value of each element.
     public let start: MLXArray
     public let shape: [Int]?
     public let dtype: DType? = .int32
     private let counts: [Int]
     private let starts: [Int]
 
+    /// Creates a space with `nvec[i]` values for element `i`, starting at `start[i]` (default 0).
     public init(_ nvec: [Int], start: [Int]? = nil) {
         let starts = start ?? [Int](repeating: 0, count: nvec.count)
         precondition(!nvec.isEmpty, "MultiDiscrete requires at least one dimension")
@@ -29,6 +35,7 @@ public struct MultiDiscrete: Space {
         self.shape = [nvec.count]
     }
 
+    /// Creates a space with `nvec[i]` values for element `i`, starting at `start[i]` (default 0).
     public init(_ nvec: MLXArray, start: MLXArray? = nil) {
         let counts = nvec.asType(.int32).asArray(Int32.self).map(Int.init)
         let starts = (start ?? MLX.zeros(nvec.shape, dtype: .int32))
@@ -108,6 +115,7 @@ public struct MultiDiscrete: Space {
 }
 
 extension MultiDiscrete: TensorSpace {
+    /// Samples `count` values, stacked along a new leading axis.
     public func sampleBatch(key: MLXArray, count: Int) -> MLXArray {
         precondition(count >= 0, "count must be non-negative")
         guard let elementShape = self.shape else {

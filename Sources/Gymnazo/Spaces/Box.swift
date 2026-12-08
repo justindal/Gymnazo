@@ -1,7 +1,3 @@
-//
-//  Box.swift
-//
-
 import MLX
 
 /// Continuous space with per-dimension lower and upper bounds.
@@ -20,7 +16,9 @@ import MLX
 /// )
 /// ```
 public struct Box: Space {
+    /// The lower bound of each element.
     public let low: MLXArray
+    /// The upper bound of each element.
     public let high: MLXArray
     public let shape: [Int]?
     public let dtype: DType?
@@ -144,6 +142,7 @@ public struct Box: Space {
 }
 
 extension Box: TensorSpace {
+    /// Samples `count` values, stacked along a new leading axis.
     public func sampleBatch(key: MLXArray, count: Int) -> MLXArray {
         precondition(count >= 0, "count must be non-negative")
         let elementShape = shape ?? low.shape

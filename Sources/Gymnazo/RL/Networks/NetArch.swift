@@ -1,8 +1,3 @@
-//
-//  NetArch.swift
-//  Gymnazo
-//
-
 /// Architecture specification for actor-critic networks.
 ///
 /// - Parameters:

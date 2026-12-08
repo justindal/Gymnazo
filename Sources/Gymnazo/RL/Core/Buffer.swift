@@ -1,8 +1,3 @@
-//
-//  Buffer.swift
-//  Gymnazo
-//
-
 import Foundation
 import MLX
 

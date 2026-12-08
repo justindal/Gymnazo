@@ -1,15 +1,13 @@
-//
-//  Dict.swift
-//
-
 import Foundation
 import MLX
 
 /// A space representing a dictionary of named sub-spaces.
 /// Samples are concatenated MLXArrays from each sub-space (sorted by key).
 public struct Dict: Space {
+    /// The sub-spaces, by key.
     public let spaces: [String: any Space]
 
+    /// Creates a dictionary space from keyed sub-spaces.
     public init(_ spaces: [String: any Space]) {
         self.spaces = spaces
     }
@@ -49,6 +47,7 @@ public struct Dict: Space {
         packedContains(x, spaces: spaces.keys.sorted().map { spaces[$0]! })
     }
 
+    /// The sub-space for `key`, or `nil`.
     public subscript(key: String) -> (any Space)? {
         return spaces[key]
     }

@@ -1,10 +1,6 @@
-//
-// TimeLimit.swift
-//
-
 import MLX
 
-/// wrapper that enforces a maximum number of steps per episode by emitting the
+/// A wrapper that enforces a maximum number of steps per episode by emitting the
 /// truncation signal once the configured limit is reached.
 public final class TimeLimit: Wrapper {
     public var env: any Env
@@ -14,6 +10,9 @@ public final class TimeLimit: Wrapper {
     private var elapsedSteps: Int = 0
     private var cachedSpec: EnvSpec?
 
+    /// Wraps `env` to truncate episodes after `maxEpisodeSteps` steps.
+    ///
+    /// - Throws: ``GymnazoError/invalidMaxEpisodeSteps(_:)`` when `maxEpisodeSteps` is not positive.
     public init(env: any Env, maxEpisodeSteps: Int) throws {
         guard maxEpisodeSteps > 0 else {
             throw GymnazoError.invalidMaxEpisodeSteps(maxEpisodeSteps)

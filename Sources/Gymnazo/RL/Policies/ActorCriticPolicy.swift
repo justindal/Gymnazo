@@ -1,8 +1,3 @@
-//
-//  ActorCriticPolicy.swift
-//  Gymnazo
-//
-
 import MLX
 import MLXNN
 

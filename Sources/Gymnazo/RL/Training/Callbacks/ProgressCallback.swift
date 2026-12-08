@@ -1,8 +1,3 @@
-//
-//  ProgressCallback.swift
-//  Gymnazo
-//
-
 import Foundation
 
 /// Callback that displays training progress.

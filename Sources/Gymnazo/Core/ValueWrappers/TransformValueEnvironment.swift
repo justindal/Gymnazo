@@ -9,8 +9,10 @@ public struct TransformObservationValueEnvironment<
     public typealias ObservationSpace = OutputSpace
     public typealias ActionSpace = Base.ActionSpace
 
+    /// The wrapped environment.
     public var base: Base
     public let valueObservationSpace: OutputSpace
+    /// Maps each observation.
     public let transform: @Sendable (Base.Observation) throws -> Output
 
     public var valueActionSpace: ActionSpace {
@@ -67,7 +69,9 @@ public struct TransformRewardValueEnvironment<Base: ValueEnvironment>: ValueEnvi
     public typealias ObservationSpace = Base.ObservationSpace
     public typealias ActionSpace = Base.ActionSpace
 
+    /// The wrapped environment.
     public var base: Base
+    /// Maps each reward.
     public let transform: @Sendable (Double) throws -> Double
 
     public var valueObservationSpace: ObservationSpace {
@@ -125,8 +129,10 @@ public struct TransformActionValueEnvironment<
     public typealias ObservationSpace = Base.ObservationSpace
     public typealias ActionSpace = InputSpace
 
+    /// The wrapped environment.
     public var base: Base
     public let valueActionSpace: InputSpace
+    /// Maps an action from the wrapper's action space to the wrapped environment's.
     public let transform: @Sendable (Input) throws -> Base.Action
 
     public var valueObservationSpace: ObservationSpace {

@@ -1,10 +1,11 @@
-//
-// Wrapper.swift
-//
-
 import MLX
 
+/// An environment that wraps another and changes part of its behavior, like Gymnasium's `Wrapper`.
+///
+/// Every requirement of ``Env`` has a default that forwards to ``env``, so a wrapper only
+/// implements what it changes.
 public protocol Wrapper: Env {
+    /// The wrapped environment.
     var env: any Env { get set }
 }
 

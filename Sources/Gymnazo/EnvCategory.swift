@@ -1,7 +1,4 @@
-//
-// EnvCategory.swift
-//
-
+/// The group an environment is listed under.
 public enum EnvCategory: String, Sendable, CaseIterable {
     case toyText = "Toy Text"
     case classicControl = "Classic Control"

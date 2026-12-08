@@ -1,8 +1,3 @@
-//
-//  LearningRateScheduleData.swift
-//  Gymnazo
-//
-
 import Foundation
 
 /// Serializable representation of a learning rate schedule.

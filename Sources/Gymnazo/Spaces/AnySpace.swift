@@ -1,11 +1,14 @@
 import MLX
 
+/// A type-erased space that forwards to another space.
 public struct AnySpace: Space {
+    /// The wrapped space.
     public let base: any Space
 
     public var shape: [Int]? { base.shape }
     public var dtype: DType? { base.dtype }
 
+    /// Wraps `space`.
     public init(_ space: any Space) {
         self.base = space
     }

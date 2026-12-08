@@ -1,8 +1,12 @@
 /// Applies typed observation, action, and reward transforms to a vector actor.
 public actor TransformAnyValueVectorEnvironment: ValueVectorEnvironment {
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
+    /// When finished sub-environments are reset.
     public nonisolated let autoresetMode: AutoresetMode
 
     private let base: any ValueVectorEnvironment

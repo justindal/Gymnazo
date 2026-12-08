@@ -1,10 +1,3 @@
-//
-//  ResizeObservation.swift
-//  Gymnazo
-//
-//  Resizes image observations to a specified shape.
-//
-
 import MLX
 
 /// Resizes image observations to a specified shape.
@@ -38,7 +31,9 @@ import MLX
 /// - ``targetWidth``
 public struct ResizeObservation: Wrapper {
     public var env: any Env
+    /// The height of resized observations.
     public let targetHeight: Int
+    /// The width of resized observations.
     public let targetWidth: Int
     public let observationSpace: any Space
 

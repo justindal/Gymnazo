@@ -1,15 +1,25 @@
 /// Registration metadata and construction closure for a typed environment.
 public struct ValueEnvSpec: Sendable {
+    /// Creates the type-erased environment from creation options.
     public typealias EntryPoint = @Sendable (EnvOptions) throws -> AnyValueEnvironment
 
+    /// The environment identifier.
     public let id: String
+    /// Creates the environment.
     public let entryPoint: EntryPoint
+    /// A human-readable name.
     public let displayName: String?
+    /// A description of the environment.
     public let description: String?
+    /// The group the environment is listed under.
     public let category: EnvCategory?
+    /// Rendering capabilities and timing.
     public let metadata: EnvMetadata
+    /// The step limit ``TimeLimit`` enforces, or `nil` for none.
     public let maxEpisodeSteps: Int?
+    /// The episode return at which the environment counts as solved.
     public let rewardThreshold: Double?
+    /// Whether the environment is nondeterministic even with a fixed seed.
     public let nondeterministic: Bool
 
     /// Creates a typed environment specification.
@@ -49,6 +59,7 @@ public struct ValueEnvSpec: Sendable {
 
 /// Actor-isolated registry for typed value environments.
 public actor ValueGymnazoRegistry {
+    /// The shared registry.
     public static let shared = ValueGymnazoRegistry()
 
     private var specs: [String: ValueEnvSpec] = [:]

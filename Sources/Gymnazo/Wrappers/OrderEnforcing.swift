@@ -1,7 +1,3 @@
-//
-// OrderEnforcing.swift
-//
-
 import MLX
 
 /// Ensures `reset()` is called before `step()` or `render()`.
@@ -12,10 +8,16 @@ public final class OrderEnforcing: Wrapper {
     private var cachedSpec: EnvSpec?
     private let disableRenderOrderEnforcing: Bool
 
+    /// Wraps `env`, enforcing order for both ``step(_:)`` and ``render()``.
     public required convenience init(env: any Env) {
         self.init(env: env, disableRenderOrderEnforcing: false)
     }
 
+    /// Wraps `env` to require a reset before stepping.
+    ///
+    /// - Parameters:
+    ///   - env: The environment to wrap.
+    ///   - disableRenderOrderEnforcing: Allow ``render()`` before the first reset.
     public init(env: any Env, disableRenderOrderEnforcing: Bool) {
         self.env = env
         self.disableRenderOrderEnforcing = disableRenderOrderEnforcing
@@ -62,6 +64,7 @@ public final class OrderEnforcing: Wrapper {
         }
     }
 
+    /// Whether the environment has been reset.
     public var hasResetFlag: Bool {
         hasReset
     }

@@ -1,10 +1,3 @@
-//
-//  GrayscaleObservation.swift
-//  Gymnazo
-//
-//  Converts RGB image observations to grayscale.
-//
-
 import MLX
 
 /// Converts RGB image observations to grayscale.
@@ -43,6 +36,7 @@ import MLX
 /// - ``keepDim``
 public struct GrayscaleObservation: Wrapper {
     public var env: any Env
+    /// Whether observations keep a trailing channel dimension of size 1.
     public let keepDim: Bool
     public let observationSpace: any Space
 

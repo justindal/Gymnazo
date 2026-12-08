@@ -4,6 +4,7 @@ public struct RolloutBuffer: RolloutBuffering {
     public let bufferSize: Int
     public let observationSpace: any Space
     public let actionSpace: any Space
+    /// The number of sub-environments.
     public let numEnvs: Int
 
     public private(set) var count: Int = 0

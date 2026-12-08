@@ -1,9 +1,3 @@
-//
-//  MLPExtractor.swift
-//  Gymnazo
-//
-//
-
 import MLX
 import MLXNN
 
@@ -34,7 +28,6 @@ public final class MLPExtractor: Module {
         let piDims = netArch.actor
         let vfDims = netArch.critic
 
-        // Build policy network
         var piLayers: [any UnaryLayer] = []
         var lastPi = featureDim
         for dim in piDims {
@@ -43,7 +36,6 @@ public final class MLPExtractor: Module {
             lastPi = dim
         }
 
-        // Build value network
         var vfLayers: [any UnaryLayer] = []
         var lastVf = featureDim
         for dim in vfDims {
