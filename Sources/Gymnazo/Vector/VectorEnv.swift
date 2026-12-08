@@ -1,7 +1,3 @@
-//
-//  VectorEnv.swift
-//
-
 import MLX
 
 /// Autoreset mode for vector environments.
@@ -37,6 +33,7 @@ public struct VectorStepResult {
     /// Per-environment info dictionaries.
     public let infos: [Info]
 
+    /// Creates a step result.
     public init(
         observations: MLXArray,
         rewards: MLXArray,
@@ -60,6 +57,7 @@ public struct VectorResetResult {
     /// Per-environment info dictionaries.
     public let infos: [Info]
 
+    /// Creates a reset result.
     public init(observations: MLXArray, infos: [Info]) {
         self.observations = observations
         self.infos = infos

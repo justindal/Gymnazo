@@ -1,7 +1,3 @@
-//
-//  VectorRecordEpisodeStatistics.swift
-//
-
 import Foundation
 import MLX
 
@@ -23,13 +19,18 @@ extension VectorWrappers {
     public final class RecordEpisodeStatistics: VectorWrapper {
         public let env: any VectorEnv
 
+        /// How many recent episodes the queues keep.
         public let bufferLength: Int
+        /// The info key that receives the statistics.
         public let statsKey: String
 
         /// The number of completed episodes across all slots.
         public private(set) var episodeCount: Int = 0
+        /// Durations in seconds of the most recent episodes.
         public private(set) var timeQueue: [Double] = []
+        /// Returns of the most recent episodes.
         public private(set) var returnQueue: [Double] = []
+        /// Lengths of the most recent episodes.
         public private(set) var lengthQueue: [Int] = []
 
         /// The running return of each slot's current episode.
@@ -40,6 +41,9 @@ extension VectorWrappers {
         private var episodeStartTimes: [TimeInterval]
         private var previousDones: [Bool]
 
+        /// Wraps `env` to record episode statistics.
+        ///
+        /// - Throws: ``GymnazoError/invalidRecordBufferLength(_:)`` when `bufferLength` is not positive.
         public init(
             env: any VectorEnv,
             bufferLength: Int = 100,

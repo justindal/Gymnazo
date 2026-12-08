@@ -183,7 +183,6 @@ public struct Acrobot: Env {
 
     /// Compute the derivatives for the dynamics
     /// s_augmented = [theta1, theta2, dtheta1, dtheta2, torque]
-    /// TODO use MLX grad?
     private func dsdt(_ sAugmented: [Float]) -> [Float] {
         let m1 = linkMass1
         let m2 = linkMass2

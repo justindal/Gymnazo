@@ -17,6 +17,7 @@
         private var continuations: [UUID: AsyncStream<CGImage>.Continuation] = [:]
         private var count = 0
 
+        /// Creates an empty stream.
         public init() {}
 
         /// The most recent frame, if any.
@@ -147,8 +148,17 @@
     public struct AddRenderObservation: Wrapper {
         public var env: any Env
         public let observationSpace: any Space
+        /// The key the frame is stored under.
         public let renderKey: String
 
+        /// Wraps `env` so its observations are its `rgb_array` frames.
+        ///
+        /// - Parameters:
+        ///   - env: The environment to wrap. Its render mode must be `rgb_array`.
+        ///   - renderOnly: Must be `true`; dictionary observations are not supported.
+        ///   - renderKey: The key the frame is stored under.
+        ///   - obsKey: The key of the original observation, kept for Gymnasium parity.
+        /// - Throws: ``GymnazoError/invalidConfiguration(_:)`` when `renderOnly` is `false`.
         public init(
             env: any Env,
             renderOnly: Bool = true,
@@ -226,6 +236,7 @@
             private let stream: FrameStream
             @State private var frame: CGImage?
 
+            /// Creates a view showing the frames of `stream`.
             public init(stream: FrameStream) {
                 self.stream = stream
             }

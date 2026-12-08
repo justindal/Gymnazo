@@ -5,7 +5,9 @@ public struct TimeLimitValueEnvironment<Base: ValueEnvironment>: ValueEnvironmen
     public typealias ObservationSpace = Base.ObservationSpace
     public typealias ActionSpace = Base.ActionSpace
 
+    /// The wrapped environment.
     public var base: Base
+    /// The step limit of an episode.
     public let maxEpisodeSteps: Int
 
     private var elapsedSteps = 0

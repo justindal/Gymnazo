@@ -1,15 +1,20 @@
-//
-// Discrete.swift
-//
-
 import MLX
 
+/// A space of `n` integers, `start ..< start + n`, like Gymnasium's `Discrete`.
+///
+/// ```swift
+/// let space = Discrete(n: 3)
+/// space.contains(MLXArray(Int32(2)))  // true
+/// ```
 public struct Discrete: Space {
+    /// The number of values.
     public let n: Int
+    /// The smallest value.
     public let start: Int
     public var shape: [Int]? { [1] }
     public var dtype: DType? { .int32 }
 
+    /// Creates a space of `n` integers starting at `start`.
     public init(n: Int, start: Int = 0) {
         precondition(n > 0, "Discrete requires n > 0")
         precondition(!start.addingReportingOverflow(n).overflow, "Discrete bounds overflow Int")

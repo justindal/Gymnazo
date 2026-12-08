@@ -1,7 +1,3 @@
-//
-//  MaxAndSkipObservation.swift
-//
-
 import MLX
 
 /// Repeats each action for `skip` steps and returns the element-wise max of the last two observations.

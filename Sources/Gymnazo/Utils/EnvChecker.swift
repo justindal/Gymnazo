@@ -1,7 +1,3 @@
-//
-// EnvChecker.swift
-//
-
 import MLX
 
 /// Environment validation.

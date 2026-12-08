@@ -1,8 +1,3 @@
-//
-//  StopTrainingCallbacks.swift
-//  Gymnazo
-//
-
 import Foundation
 
 /// Callback that stops training when mean reward exceeds a threshold.

@@ -1,3 +1,4 @@
+/// Errors thrown by environments, wrappers, spaces and algorithms.
 public enum GymnazoError: Error, Sendable, Equatable {
     case unregisteredEnvironment(id: String)
     case invalidRecordBufferLength(Int)

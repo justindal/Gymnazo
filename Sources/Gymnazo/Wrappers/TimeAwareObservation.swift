@@ -1,7 +1,3 @@
-//
-//  TimeAwareObservation.swift
-//
-
 import MLX
 
 /// Adds the number of steps taken in the current episode to each observation.

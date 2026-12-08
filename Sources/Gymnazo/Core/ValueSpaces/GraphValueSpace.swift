@@ -1,6 +1,8 @@
 /// A graph value with typed nodes and directed edges.
 public struct GraphValue<Node: Sendable, Edge: Sendable>: Sendable {
+    /// The node values, in order.
     public let nodes: [Node]
+    /// The edges between nodes.
     public let edges: [GraphEdge<Edge>]
 
     /// Creates a graph from ordered nodes and edges.
@@ -16,8 +18,11 @@ public struct GraphValue<Node: Sendable, Edge: Sendable>: Sendable {
 
 /// A directed edge in a typed graph value.
 public struct GraphEdge<Value: Sendable>: Sendable {
+    /// The index of the edge's first node.
     public let source: Int
+    /// The index of the edge's second node.
     public let target: Int
+    /// The edge's value.
     public let value: Value
 
     /// Creates an edge between node indices.
@@ -35,11 +40,17 @@ public struct GraphEdge<Value: Sendable>: Sendable {
 
 /// A graph space with independent node and edge spaces.
 public struct GraphValueSpace<NodeSpace: ValueSpace, EdgeSpace: ValueSpace>: ValueBatchingSpace {
+    /// The space of each node.
     public let nodeSpace: NodeSpace
+    /// The space of each edge.
     public let edgeSpace: EdgeSpace
+    /// The most nodes a graph may have.
     public let maxNodes: Int
+    /// The most edges a graph may have.
     public let maxEdges: Int
+    /// Whether an edge may connect a node to itself.
     public let allowSelfLoops: Bool
+    /// Whether edges have a direction.
     public let directed: Bool
 
     /// Creates a graph space with optional node and edge count limits.

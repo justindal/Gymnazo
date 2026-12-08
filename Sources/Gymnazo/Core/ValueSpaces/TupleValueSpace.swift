@@ -1,5 +1,6 @@
 /// An ordered product of heterogeneous typed value spaces.
 public struct TupleValueSpace: ValueBatchingSpace, SpaceValueConvertible {
+    /// The sub-spaces, in order.
     public let spaces: [AnyValueSpace]
 
     /// Creates a tuple space from ordered erased spaces.

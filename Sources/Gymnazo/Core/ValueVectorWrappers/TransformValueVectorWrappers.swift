@@ -5,9 +5,13 @@
 ///
 /// The wrapper's action space is unbounded with the base action shape.
 public actor ClipActionValueVectorEnvironment: ValueVectorEnvironment {
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
+    /// When finished sub-environments are reset.
     public nonisolated let autoresetMode: AutoresetMode
 
     private let core: TransformAnyValueVectorEnvironment
@@ -74,11 +78,17 @@ public actor ClipActionValueVectorEnvironment: ValueVectorEnvironment {
 
 /// Linearly rescales box actions from `[min, max]` to the base action bounds.
 public actor RescaleActionValueVectorEnvironment: ValueVectorEnvironment {
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
+    /// When finished sub-environments are reset.
     public nonisolated let autoresetMode: AutoresetMode
+    /// The smallest action value.
     public nonisolated let minAction: Float
+    /// The largest action value.
     public nonisolated let maxAction: Float
     private let core: TransformAnyValueVectorEnvironment
 
@@ -164,11 +174,17 @@ public actor RescaleActionValueVectorEnvironment: ValueVectorEnvironment {
 
 /// Clips rewards to optional lower and upper bounds.
 public actor ClipRewardValueVectorEnvironment: ValueVectorEnvironment {
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
+    /// When finished sub-environments are reset.
     public nonisolated let autoresetMode: AutoresetMode
+    /// The lower bound, or `nil` for none.
     public nonisolated let minReward: Double?
+    /// The upper bound, or `nil` for none.
     public nonisolated let maxReward: Double?
     private let core: TransformAnyValueVectorEnvironment
 
@@ -237,9 +253,13 @@ public actor ClipRewardValueVectorEnvironment: ValueVectorEnvironment {
 /// Uses the base space's ``ValueFlatteningSpace`` encoding, so discrete
 /// values become one-hot segments and dictionaries flatten in sorted key order.
 public actor FlattenObservationValueVectorEnvironment: ValueVectorEnvironment {
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
+    /// When finished sub-environments are reset.
     public nonisolated let autoresetMode: AutoresetMode
 
     private let core: TransformAnyValueVectorEnvironment
@@ -317,10 +337,15 @@ public actor FlattenObservationValueVectorEnvironment: ValueVectorEnvironment {
 
 /// Reshapes box observations without changing their elements.
 public actor ReshapeObservationValueVectorEnvironment: ValueVectorEnvironment {
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
+    /// When finished sub-environments are reset.
     public nonisolated let autoresetMode: AutoresetMode
+    /// The shape of each reshaped observation.
     public nonisolated let shape: [Int]
     private let core: TransformAnyValueVectorEnvironment
 
@@ -389,11 +414,17 @@ public actor ReshapeObservationValueVectorEnvironment: ValueVectorEnvironment {
 
 /// Linearly rescales finite box observations to `[min, max]`.
 public actor RescaleObservationValueVectorEnvironment: ValueVectorEnvironment {
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
+    /// When finished sub-environments are reset.
     public nonisolated let autoresetMode: AutoresetMode
+    /// The lower bound observations are rescaled to.
     public nonisolated let minObservation: Float
+    /// The upper bound observations are rescaled to.
     public nonisolated let maxObservation: Float
     private let core: TransformAnyValueVectorEnvironment
 
@@ -480,9 +511,13 @@ public actor RescaleObservationValueVectorEnvironment: ValueVectorEnvironment {
 ///
 /// The vector counterpart of ``DtypeObservationValueEnvironment``.
 public actor DtypeObservationValueVectorEnvironment: ValueVectorEnvironment {
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
+    /// When finished sub-environments are reset.
     public nonisolated let autoresetMode: AutoresetMode
 
     private let core: TransformAnyValueVectorEnvironment
@@ -544,9 +579,13 @@ public actor DtypeObservationValueVectorEnvironment: ValueVectorEnvironment {
 
 /// Keeps selected keys of dictionary observations or indices of tuple observations.
 public actor FilterObservationValueVectorEnvironment: ValueVectorEnvironment {
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
+    /// When finished sub-environments are reset.
     public nonisolated let autoresetMode: AutoresetMode
 
     private let core: TransformAnyValueVectorEnvironment

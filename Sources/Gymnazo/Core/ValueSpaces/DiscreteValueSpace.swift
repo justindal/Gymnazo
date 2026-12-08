@@ -1,6 +1,8 @@
 /// A finite integer space with optional non-zero starting offset.
 public struct DiscreteValueSpace: ValueBatchingSpace {
+    /// The number of values.
     public let n: Int
+    /// The smallest value.
     public let start: Int
 
     /// Creates n consecutive integer values starting at start.

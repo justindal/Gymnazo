@@ -1,7 +1,3 @@
-//
-// WrapperAttributes.swift
-//
-
 /// Typed lookup through a wrapper stack, the Swift form of Gymnasium's
 /// `get_wrapper_attr`, `set_wrapper_attr` and `has_wrapper_attr`.
 ///

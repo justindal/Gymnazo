@@ -2,8 +2,11 @@ import MLX
 
 /// A type-erased view of a ``SequenceSpace``.
 public protocol AnySequenceSpace {
+    /// The shortest allowed length.
     var minLength: Int { get }
+    /// The longest allowed length.
     var maxLength: Int { get }
+    /// The space of each element.
     var elementSpace: any TensorSpace { get }
 }
 
@@ -12,7 +15,9 @@ public protocol AnySequenceSpace {
 /// This is the sample type for ``SequenceSpace``. The first dimension of `values` is `maxLength` and `mask`
 /// indicates which leading items are valid.
 public struct SequenceSample {
+    /// The elements, padded to `maxLength` rows.
     public let values: MLXArray
+    /// Which rows of ``values`` are real elements.
     public let mask: MLXArray
 
     /// Creates a sequence sample.
@@ -28,8 +33,11 @@ public struct SequenceSample {
 
 /// A space representing variable-length sequences of elements from an inner space.
 public struct SequenceSpace<Inner: TensorSpace>: Space, AnySequenceSpace {
+    /// The space of each element.
     public let space: Inner
+    /// The shortest allowed length.
     public let minLength: Int
+    /// The longest allowed length, and the padded length of samples.
     public let maxLength: Int
 
     private let elementShape: [Int]
@@ -56,6 +64,7 @@ public struct SequenceSpace<Inner: TensorSpace>: Space, AnySequenceSpace {
 
     public var shape: [Int]? { nil }
     public var dtype: DType? { nil }
+    /// ``space``, type-erased.
     public var elementSpace: any TensorSpace { space }
 
     /// Samples a sequence from the space and returns just the values tensor.

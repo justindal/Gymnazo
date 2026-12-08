@@ -1,8 +1,3 @@
-//
-//  TabularConfig.swift
-//  Gymnazo
-//
-
 public struct TabularConfig: Sendable, Codable {
     public let learningRate: Double
     public let gamma: Double

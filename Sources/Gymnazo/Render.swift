@@ -4,6 +4,7 @@ import MLX
     import CoreGraphics
 #endif
 
+/// How an environment renders, matching Gymnasium's `render_mode` strings.
 public enum RenderMode: String, Sendable, Codable, CaseIterable {
     case human = "human"
     case rgbArray = "rgb_array"
@@ -27,6 +28,7 @@ public enum RenderMode: String, Sendable, Codable, CaseIterable {
     }
 }
 
+/// A frame returned by ``Env/render()``.
 public enum RenderOutput {
     /// An ANSI text frame.
     case ansi(String)
@@ -62,7 +64,9 @@ public enum RenderOutput {
 
 /// Rendering capabilities and timing metadata for an environment.
 public struct EnvMetadata: Sendable, Codable, Equatable {
+    /// The render modes the environment supports.
     public let renderModes: [RenderMode]
+    /// The frame rate for rendering and video, or `nil` if unspecified.
     public let renderFPS: Int?
 
     /// Creates environment rendering metadata.

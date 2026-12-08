@@ -1,7 +1,3 @@
-//
-//  BoundedConcurrency.swift
-//
-
 /// Checks a vector's `maxConcurrency` setting: `nil` (no limit) or a positive count.
 func validatedMaxConcurrency(_ maxConcurrency: Int?) throws -> Int? {
     if let maxConcurrency, maxConcurrency < 1 {

@@ -1,8 +1,3 @@
-//
-//  OffPolicyAlgorithm.swift
-//  Gymnazo
-//
-
 public enum TrainFrequencyUnit: String, Sendable, Codable {
     case step
     case episode

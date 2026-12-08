@@ -1,7 +1,3 @@
-//
-// RecordEpisodeStatistics.swift
-//
-
 import Foundation
 import MLX
 
@@ -10,9 +6,13 @@ import MLX
 public final class RecordEpisodeStatistics: Wrapper {
     public var env: any Env
 
+    /// The number of episodes completed.
     public private(set) var episodeCount: Int = 0
+    /// Durations in seconds of the most recent episodes.
     public private(set) var timeQueue: [Double] = []
+    /// Returns of the most recent episodes.
     public private(set) var returnQueue: [Double] = []
+    /// Lengths of the most recent episodes.
     public private(set) var lengthQueue: [Int] = []
 
     private let bufferLength: Int
@@ -22,10 +22,18 @@ public final class RecordEpisodeStatistics: Wrapper {
     private var episodeReturns: Double = 0.0
     private var episodeLengths: Int = 0
 
+    /// Wraps `env`, keeping statistics for the last 100 episodes under ``EnvInfoKey/episode``.
     public convenience init(env: any Env) throws {
         try self.init(env: env, bufferLength: 100, statsKey: EnvInfoKey.episode)
     }
 
+    /// Wraps `env` to record episode statistics.
+    ///
+    /// - Parameters:
+    ///   - env: The environment to wrap.
+    ///   - bufferLength: How many recent episodes the queues keep. Must be positive.
+    ///   - statsKey: The info key that receives the statistics.
+    /// - Throws: ``GymnazoError/invalidRecordBufferLength(_:)`` when `bufferLength` is not positive.
     public init(
         env: any Env,
         bufferLength: Int = 100,

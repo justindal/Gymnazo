@@ -1,10 +1,6 @@
 import Foundation
 import MLX
 
-// Gymnasium's `gymnasium.utils.performance` helpers: benchmark_step,
-// benchmark_init and benchmark_render. Each runs for about `targetDuration`
-// and returns how many operations completed per second.
-
 /// Measures environment steps per second with random actions (Gymnasium's `benchmark_step`).
 ///
 /// The environment is reset with `seed` first, and reset again whenever an

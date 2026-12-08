@@ -13,6 +13,7 @@
         /// An animated GIF, written with ImageIO.
         case gif
 
+        /// The file name extension for the format.
         public var fileExtension: String { rawValue }
     }
 
@@ -52,6 +53,7 @@
         private var size: (width: Int, height: Int) = (0, 0)
         private var finished = false
 
+        /// Creates a writer for an MP4 file at `url`.
         public init(url: URL, fps: Int) {
             self.url = url
             self.fps = Int32(fps)
@@ -195,6 +197,7 @@
         private var frames: [CGImage] = []
         private var finished = false
 
+        /// Creates a writer for a GIF file at `url`.
         public init(url: URL, fps: Int) {
             self.url = url
             self.fps = fps

@@ -5,6 +5,7 @@ import MLX
 /// The wrapper writes terminal observation and info into the info dictionary.
 public struct AutoReset: Wrapper {
     public var env: any Env
+    /// When the wrapper resets a finished episode.
     public let mode: AutoresetMode
 
     private var needsReset: Bool = true
@@ -19,6 +20,7 @@ public struct AutoReset: Wrapper {
         self.mode = mode
     }
 
+    /// Wraps `env` with the ``AutoresetMode/nextStep`` mode.
     public init(env: any Env) {
         self.init(env: env, mode: .nextStep)
     }

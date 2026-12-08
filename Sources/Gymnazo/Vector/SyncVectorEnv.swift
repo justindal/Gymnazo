@@ -1,7 +1,3 @@
-//
-//  SyncVectorEnv.swift
-//
-
 import MLX
 
 /// Vectorized environment that serially runs multiple environments.

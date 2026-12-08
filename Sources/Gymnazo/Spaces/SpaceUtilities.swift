@@ -1,14 +1,5 @@
 import MLX
 
-// Gymnasium's `gymnasium.vector.utils` space helpers: batch_space, iterate,
-// concatenate and create_empty_array.
-//
-// Batched samples use the structured form that ``flatten(space:sample:)`` takes:
-// `MLXArray` for tensor spaces, `[Any]` for ``Tuple`` and `[String: Any]` for ``Dict``.
-// Tensor spaces stack along a new leading axis. ``TextSpace``, ``SequenceSpace``,
-// ``Graph``, ``OneOf`` and other spaces batch as `n` independent copies, so their
-// batched samples are `[Any]` arrays of single samples.
-
 private func isStackedSpace(_ space: any Space) -> Bool {
     space is Box || space is Discrete || space is MultiDiscrete || space is MultiBinary
 }

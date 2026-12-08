@@ -1,8 +1,3 @@
-//
-//  MLPFactory.swift
-//  Gymnazo
-//
-
 import MLX
 import MLXNN
 

@@ -1,7 +1,3 @@
-//
-// EnvSpecJSON.swift
-//
-
 import Foundation
 
 extension EnvSpec {

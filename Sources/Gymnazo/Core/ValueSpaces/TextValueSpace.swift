@@ -1,7 +1,10 @@
 /// A bounded string space with a fixed character set.
 public struct TextValueSpace: ValueBatchingSpace {
+    /// The shortest allowed length.
     public let minLength: Int
+    /// The longest allowed length.
     public let maxLength: Int
+    /// The characters a value may contain.
     public let charset: Set<Character>
     private let characters: [Character]
 

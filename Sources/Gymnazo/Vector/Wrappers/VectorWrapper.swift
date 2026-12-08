@@ -1,7 +1,3 @@
-//
-//  VectorWrapper.swift
-//
-
 import MLX
 
 /// A vector environment that wraps another ``VectorEnv`` and forwards everything to it by default.
@@ -85,6 +81,7 @@ func vectorBatchedSpace(_ single: any Space, numEnvs: Int) -> any Space {
 open class VectorObservationWrapper: VectorWrapper {
     public let env: any VectorEnv
 
+    /// Wraps `env`.
     public init(env: any VectorEnv) {
         self.env = env
     }
@@ -142,6 +139,7 @@ open class VectorObservationWrapper: VectorWrapper {
 open class VectorActionWrapper: VectorWrapper {
     public let env: any VectorEnv
 
+    /// Wraps `env`.
     public init(env: any VectorEnv) {
         self.env = env
     }
@@ -167,6 +165,7 @@ open class VectorActionWrapper: VectorWrapper {
 open class VectorRewardWrapper: VectorWrapper {
     public let env: any VectorEnv
 
+    /// Wraps `env`.
     public init(env: any VectorEnv) {
         self.env = env
     }

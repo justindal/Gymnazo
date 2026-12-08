@@ -1,13 +1,10 @@
-//
-//  Schedules.swift
-//  Gymnazo
-//
-
 import Foundation
 
 /// Linear learning rate schedule that decays from initial to final value.
 public struct LinearSchedule: LearningRateSchedule, Codable, Sendable {
+    /// The rate at the start of training.
     public let initialValue: Double
+    /// The rate at the end of training.
     public let finalValue: Double
 
     /// Creates a linear learning rate schedule.
@@ -27,7 +24,9 @@ public struct LinearSchedule: LearningRateSchedule, Codable, Sendable {
 
 /// Exponential learning rate schedule.
 public struct ExponentialSchedule: LearningRateSchedule, Codable, Sendable {
+    /// The rate at the start of training.
     public let initialValue: Double
+    /// The factor applied as training progresses.
     public let decayRate: Double
 
     /// Creates an exponential learning rate schedule.
@@ -48,8 +47,11 @@ public struct ExponentialSchedule: LearningRateSchedule, Codable, Sendable {
 
 /// Step learning rate schedule that reduces at specified milestones.
 public struct StepSchedule: LearningRateSchedule, Codable, Sendable {
+    /// The rate at the start of training.
     public let initialValue: Double
+    /// Fractions of training done at which the rate is multiplied by ``gamma``, in descending order.
     public let milestones: [Double]
+    /// The factor applied at each milestone.
     public let gamma: Double
 
     /// Creates a step learning rate schedule.
@@ -78,7 +80,9 @@ public struct StepSchedule: LearningRateSchedule, Codable, Sendable {
 
 /// Cosine annealing learning rate schedule.
 public struct CosineAnnealingSchedule: LearningRateSchedule, Codable, Sendable {
+    /// The rate at the start of training.
     public let initialValue: Double
+    /// The rate at the end of training.
     public let minValue: Double
 
     /// Creates a cosine annealing learning rate schedule.
@@ -99,8 +103,11 @@ public struct CosineAnnealingSchedule: LearningRateSchedule, Codable, Sendable {
 
 /// Warmup learning rate schedule that linearly increases then follows another schedule.
 public struct WarmupSchedule: LearningRateSchedule {
+    /// The schedule followed after warmup.
     public let baseSchedule: any LearningRateSchedule
+    /// The fraction of training spent warming up.
     public let warmupFraction: Double
+    /// The rate at the start of warmup.
     public let warmupInitialValue: Double
 
     /// Creates a warmup learning rate schedule.
@@ -137,6 +144,7 @@ public struct WarmupSchedule: LearningRateSchedule {
 public struct ScheduleFunction: LearningRateSchedule {
     private let function: @Sendable (Double) -> Double
 
+    /// Creates a schedule from a function of the remaining training progress, from 1 to 0.
     public init(_ function: @escaping @Sendable (Double) -> Double) {
         self.function = function
     }
@@ -145,6 +153,7 @@ public struct ScheduleFunction: LearningRateSchedule {
         function(progressRemaining)
     }
 
+    /// Returns the rate for the remaining training progress.
     public func callAsFunction(_ progressRemaining: Double) -> Double {
         function(progressRemaining)
     }
