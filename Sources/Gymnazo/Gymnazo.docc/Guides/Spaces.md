@@ -65,6 +65,20 @@ space.containsGraph(graph)  // true
 
 On the typed path, ``GraphValueSpace`` already accepts ``DictionaryValueSpace`` and ``TupleValueSpace`` node and edge spaces.
 
+## Batching utilities
+
+Gymnasium's vector space helpers are available as ``batchSpace(_:n:)``, ``iterate(space:items:)``, ``concatenate(space:items:)`` and ``createEmptyArray(space:n:)``. They work on structured samples: `MLXArray` for tensor spaces, `[Any]` for ``Tuple`` and `[String: Any]` for ``Dict``. ``unpackSample(_:space:)`` turns a packed `Dict` or `Tuple` sample into that form and ``packSample(_:space:)`` reverses it.
+
+```swift
+let space = Dict(["action": Discrete(n: 4), "position": Box(low: -1, high: 1, shape: [2])])
+let samples = try (0..<8).map { try unpackSample(space.sample(key: MLX.key(UInt64($0))), space: space) }
+let batch = try concatenate(space: space, items: samples)   // ["action": [8], "position": [8, 2]]
+let batched = batchSpace(space, n: 8)                         // Dict(MultiDiscrete, Box [8, 2])
+let perEnv = try iterate(space: space, items: batch)          // 8 samples again
+```
+
+Tensor spaces stack along a new leading axis, and ``Discrete`` batches to ``MultiDiscrete``. ``TextSpace``, ``SequenceSpace``, ``Graph`` and ``OneOf`` batch as a ``Tuple`` of copies, and their batched samples are arrays of single samples.
+
 ## Flattening
 
 Use ``flatten_space(_:)`` to transform many structured spaces into a flat ``Box`` (when possible). ``SequenceSpace`` and ``Graph`` preserve structure and flatten their internal element/node/edge spaces.
@@ -83,3 +97,7 @@ Use ``flatten_space(_:)`` to transform many structured spaces into a flat ``Box`
 - ``SequenceSpace``
 - ``Graph``
 - ``flatten_space(_:)``
+- ``batchSpace(_:n:)``
+- ``iterate(space:items:)``
+- ``concatenate(space:items:)``
+- ``createEmptyArray(space:n:)``
