@@ -90,6 +90,15 @@ Call flow: `Your code → NormalizeObservation → [make() wrappers] → CartPol
 | `.autoReset(mode:)`            | `AutoReset`                        | Resets episodes automatically |
 | `.actionsClipped()`            | `ClipAction`                       | Clips actions to bounds       |
 | `.actionsRescaled(from:)`      | `RescaleAction`                    | Rescales action range         |
+| `.actionsTransformed(actionSpace:_:)` | `TransformAction`           | Custom action transform       |
+| `.actionsDiscretized(bins:)`   | `DiscretizeAction`                 | Discrete actions for a Box    |
+| `.actionsRepeated(_:)`         | `RepeatAction`                     | Repeats each action N times   |
+| `.stickyActions(probability:)` | `StickyAction`                     | Randomly repeats last action  |
+| `.maxAndSkip(_:)`              | `MaxAndSkipObservation`            | Skips frames, max-pools last 2 |
+| `.observationsDelayed(by:)`    | `DelayObservation`                 | Delays observations           |
+| `.timeAware(normalizeTime:)`   | `TimeAwareObservation`             | Adds elapsed time             |
+| `.filteringObservation(keys:)` | `FilterObservation`                | Keeps Dict keys or Tuple items |
+| `.observationsDiscretized(bins:)` | `DiscretizeObservation`         | Discrete obs for a Box        |
 | `.validated()`                 | PassiveEnvChecker + OrderEnforcing | Standard validation stack     |
 | `.validated(maxSteps:)`        | + TimeLimit                        | Validation with time limit    |
 | `.recordingVideo(to:...)`      | `RecordVideo`                      | Records MP4 or GIF videos     |
@@ -237,7 +246,7 @@ let clippedStep = try env.step(MLXArray([2.0]))  // Clipped to 1.0
 Rescales actions from a source range (default `[-1, 1]`) to the environment's action space bounds:
 
 ```swift
-var env: any Env = RescaleAction(
+var env: any Env = try RescaleAction(
     env: MountainCarContinuous(),
     sourceLow: -1.0,
     sourceHigh: 1.0
@@ -245,6 +254,32 @@ var env: any Env = RescaleAction(
 
 // Your agent outputs [-1, 1], wrapper rescales to env's actual range
 ```
+
+### Stateful and Discretizing Wrappers
+
+These match Gymnasium's wrappers of the same name and work on any `Env`, including environments from `Gymnazo.make(...)`:
+
+```swift
+var env = try await Gymnazo.make("CartPole")
+env = try env
+    .stickyActions(probability: 0.25, seed: 7)  // Machado et al. sticky actions
+    .observationsDelayed(by: 1)                 // Zeros until the first observation arrives
+    .timeAware(normalizeTime: true)             // Appends t / maxEpisodeSteps
+
+// Tabular methods on continuous environments
+var mountainCar = try await Gymnazo.make("MountainCar")
+mountainCar = try mountainCar.observationsDiscretized(bins: 10)  // Discrete(n: 100)
+
+var pendulum = try await Gymnazo.make("Pendulum")
+pendulum = try pendulum.actionsDiscretized(bins: 9)  // Discrete(n: 9)
+```
+
+- ``StickyAction`` repeats the previous action with probability `repeatActionProbability`, optionally for a random number of steps. Its generator is reseeded on a seeded reset.
+- ``RepeatAction`` repeats every action `numRepeats` times and sums the rewards. ``MaxAndSkipObservation`` does the same and also returns the element-wise max of the last two observations.
+- ``DelayObservation`` returns zeros for the first `delay` observations of each episode.
+- ``TimeAwareObservation`` reads the episode length from the spec set by `make(...)` or from a ``TimeLimit`` in the chain. For ``Dict`` and ``Tuple`` spaces it adds a `time` entry; for other spaces it flattens the observation and appends the time, like Gymnasium's default `flatten=True`.
+- ``FilterObservation`` keeps keys of a ``Dict`` or indices of a ``Tuple`` observation. On the `Env` path these observations are flat arrays (dictionary entries in sorted key order), and the filter keeps that layout.
+- ``DiscretizeObservation`` and ``DiscretizeAction`` split a finite ``Box`` into equal-width bins and expose a ``Discrete`` space, or a ``MultiDiscrete`` space with `multidiscrete: true`.
 
 ### Rendering Wrappers
 
@@ -379,6 +414,7 @@ var env: any Env = CartPole().autoReset(mode: .sameStep)
 - ``TimeLimit``
 - ``RecordEpisodeStatistics``
 - ``AutoReset``
+- ``TimeAwareObservation``
 
 ### Validation
 
@@ -390,6 +426,10 @@ var env: any Env = CartPole().autoReset(mode: .sameStep)
 - ``TransformObservation``
 - ``NormalizeObservation``
 - ``FlattenObservation``
+- ``DelayObservation``
+- ``FilterObservation``
+- ``MaxAndSkipObservation``
+- ``DiscretizeObservation``
 
 ### Reward Wrappers
 
@@ -400,6 +440,10 @@ var env: any Env = CartPole().autoReset(mode: .sameStep)
 
 - ``ClipAction``
 - ``RescaleAction``
+- ``TransformAction``
+- ``DiscretizeAction``
+- ``StickyAction``
+- ``RepeatAction``
 
 ### Rendering Wrappers
 
