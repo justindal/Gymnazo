@@ -60,17 +60,16 @@ public struct CartPoleValueEnvironment: ValueEnvironment {
     ///
     /// - Parameters:
     ///   - seed: Optional deterministic reset seed.
-    ///   - options: CartPole does not support reset options.
+    ///   - options: Optional `low` and `high` initial-state bounds.
     /// - Returns: The initial observation and reset metadata.
-    /// - Throws: If the environment is closed or options are supplied.
+    /// - Throws: If the environment is closed or options are invalid.
     public mutating func resetValue(
         seed: UInt64?,
         options: ValueResetOptions?
     ) throws -> ValueReset<TensorValue<Float>> {
         try ensureOpen()
-        guard options?.isEmpty != false else {
-            throw GymnazoError.invalidConfiguration("CartPole does not support reset options.")
-        }
+        let bounds = try ResetOptionParser.bounds(
+            options, low: -0.05, high: 0.05, environment: "CartPole")
         if let seed {
             generator = SeededGenerator(seed: seed)
         } else if generator == nil {
@@ -79,7 +78,7 @@ public struct CartPoleValueEnvironment: ValueEnvironment {
         guard var generator else {
             throw GymnazoError.invalidState("CartPole random state is unavailable.")
         }
-        state = (0..<4).map { _ in generator.uniform(in: -0.05...0.05) }
+        state = (0..<4).map { _ in generator.uniform(in: bounds) }
         self.generator = generator
         needsReset = false
         return ValueReset(observation: try observation())

@@ -165,16 +165,18 @@ public struct MountainCar: Env {
     ///
     /// - Parameters:
     ///   - seed: Optional random seed for reproducibility.
-    ///   - options: Optional dictionary for custom reset bounds.
+    ///   - options: Optional `low` and `high` bounds for the initial position,
+    ///     defaulting to `-0.6` and `-0.4` as in Gymnasium.
     /// - Returns: A tuple containing the initial observation and info dictionary.
     public mutating func reset(seed: UInt64? = nil, options: EnvOptions? = nil) throws -> Reset {
+        let bounds = try ResetOptionParser.bounds(options, low: -0.6, high: -0.4)
         if let seed {
             self.randomGenerator = SeededGenerator(seed: seed)
         } else if self.randomGenerator == nil {
             self.randomGenerator = SeededGenerator(seed: UInt64.random(in: 0...UInt64.max))
         }
 
-        let position = randomGenerator!.uniform(in: -0.6 ... -0.4)
+        let position = randomGenerator!.uniform(in: bounds)
         let velocity: Float = 0.0
 
         self.state = [position, velocity]

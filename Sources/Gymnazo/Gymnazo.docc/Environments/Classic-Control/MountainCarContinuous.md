@@ -49,6 +49,18 @@ let env = try await Gymnazo.make("MountainCarContinuous", options: [
 - `render_mode` (String, optional): `"human"` or `"rgb_array"`.
 - `goal_velocity` (Float, default 0.0): required velocity at the goal position to count as success.
 
+Reset supports optional bounds, as in Gymnasium:
+
+```swift
+var env = try await Gymnazo.make("MountainCarContinuous")
+let reset = try env.reset(seed: 0, options: ["low": -0.5, "high": -0.5])
+```
+
+- `options["low"]` (number, default -0.6): lower bound for the initial position, sampled uniformly.
+- `options["high"]` (number, default -0.4): upper bound for the initial position, sampled uniformly.
+
+Numbers may be `Double`, `Float` or `Int`. Non-numeric values, non-finite values or `low > high` throw ``GymnazoError/invalidConfiguration(_:)``.
+
 Note: `"rgb_array"` is currently not implemented for this environment and returns `nil`.
 
  

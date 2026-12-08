@@ -38,19 +38,16 @@ public struct MountainCarContinuousValueEnvironment: ValueEnvironment {
     ///
     /// - Parameters:
     ///   - seed: Optional deterministic reset seed.
-    ///   - options: MountainCarContinuous does not support reset options.
+    ///   - options: Optional `low` and `high` initial-state bounds.
     /// - Returns: The initial observation and reset metadata.
-    /// - Throws: If the environment is closed or options are supplied.
+    /// - Throws: If the environment is closed or options are invalid.
     public mutating func resetValue(
         seed: UInt64?,
         options: ValueResetOptions?
     ) throws -> ValueReset<TensorValue<Float>> {
         try ensureOpen()
-        guard options?.isEmpty != false else {
-            throw GymnazoError.invalidConfiguration(
-                "MountainCarContinuous does not support reset options."
-            )
-        }
+        let bounds = try ResetOptionParser.bounds(
+            options, low: -0.6, high: -0.4, environment: "MountainCarContinuous")
         if let seed {
             generator = SeededGenerator(seed: seed)
         } else if generator == nil {
@@ -59,7 +56,7 @@ public struct MountainCarContinuousValueEnvironment: ValueEnvironment {
         guard var generator else {
             throw GymnazoError.invalidState("MountainCarContinuous random state is unavailable.")
         }
-        state = (generator.uniform(in: -0.6 ... -0.4), 0)
+        state = (generator.uniform(in: bounds), 0)
         self.generator = generator
         needsReset = false
         return ValueReset(observation: try observation())

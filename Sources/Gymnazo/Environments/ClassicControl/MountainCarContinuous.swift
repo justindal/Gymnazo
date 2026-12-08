@@ -161,9 +161,11 @@ public struct MountainCarContinuous: Env {
     ///
     /// - Parameters:
     ///   - seed: Optional random seed for reproducibility.
-    ///   - options: Optional dictionary for custom reset bounds.
+    ///   - options: Optional `low` and `high` bounds for the initial position,
+    ///     defaulting to `-0.6` and `-0.4` as in Gymnasium.
     /// - Returns: A tuple containing the initial observation and info dictionary.
     public mutating func reset(seed: UInt64? = nil, options: EnvOptions? = nil) throws -> Reset {
+        let bounds = try ResetOptionParser.bounds(options, low: -0.6, high: -0.4)
         if let seed {
             generator = SeededGenerator(seed: seed)
         } else if generator == nil {
@@ -172,7 +174,7 @@ public struct MountainCarContinuous: Env {
         guard var generator else {
             throw GymnazoError.invalidState("Random generator is unavailable")
         }
-        let position = generator.uniform(in: -0.6 ... -0.4)
+        let position = generator.uniform(in: bounds)
         self.generator = generator
         state = (position: position, velocity: 0.0)
         lastForce = nil
