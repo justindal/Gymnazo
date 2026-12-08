@@ -1,8 +1,3 @@
-//
-//  Logger.swift
-//  Gymnazo
-//
-
 import Foundation
 
 /// Namespaced keys for consistent logging across algorithms.

@@ -1,6 +1,8 @@
 /// A typed tensor of independent integer ranges with optional starts.
 public struct MultiDiscreteValueSpace: ValueBatchingSpace {
+    /// The number of values of each element.
     public let nvec: TensorValue<Int>
+    /// The smallest value of each element.
     public let start: TensorValue<Int>
 
     /// Creates a multi-discrete space from range sizes and optional starts.

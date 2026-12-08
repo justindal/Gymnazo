@@ -1,7 +1,3 @@
-//
-// CheckEnv.swift
-//
-
 import MLX
 
 /// A failed check from ``Gymnazo/checkEnv(_:skipRenderCheck:skipCloseCheck:)``.
@@ -9,6 +5,7 @@ public struct EnvCheckError: Error, Sendable, Equatable, CustomStringConvertible
     /// What the environment did wrong.
     public let message: String
 
+    /// Creates an error with a description of the failed check.
     public init(_ message: String) {
         self.message = message
     }

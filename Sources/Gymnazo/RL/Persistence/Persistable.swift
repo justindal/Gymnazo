@@ -1,8 +1,3 @@
-//
-//  Persistable.swift
-//  Gymnazo
-//
-
 import Foundation
 import MLX
 import MLXNN

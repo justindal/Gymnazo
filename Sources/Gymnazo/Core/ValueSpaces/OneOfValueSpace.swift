@@ -1,6 +1,8 @@
 /// A value from a ``OneOfValueSpace``: the chosen sub-space index and its value.
 public struct OneOfValue: Sendable, Equatable {
+    /// The index of the chosen sub-space.
     public let index: Int
+    /// The value from the chosen sub-space.
     public let value: SpaceValue
 
     /// Creates a one-of value.
@@ -18,6 +20,7 @@ public struct OneOfValue: Sendable, Equatable {
 ///
 /// Erased values use Gymnasium's tuple form, `.tuple([.discrete(index), value])`.
 public struct OneOfValueSpace: ValueBatchingSpace, SpaceValueConvertible {
+    /// The sub-spaces, in order.
     public let spaces: [AnyValueSpace]
 
     /// Creates a one-of space from ordered erased sub-spaces.

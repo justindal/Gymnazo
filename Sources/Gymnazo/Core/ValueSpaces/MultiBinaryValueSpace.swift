@@ -1,5 +1,6 @@
 /// A typed tensor space containing only boolean values.
 public struct MultiBinaryValueSpace: ValueBatchingSpace {
+    /// The shape of a value.
     public let shape: [Int]
 
     /// Creates a boolean tensor space with the supplied shape.

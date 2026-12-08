@@ -1,7 +1,3 @@
-//
-//  DelayObservation.swift
-//
-
 import MLX
 
 /// Delays observations by a fixed number of steps.

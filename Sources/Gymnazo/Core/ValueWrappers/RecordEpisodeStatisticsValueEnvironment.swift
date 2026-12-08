@@ -7,10 +7,15 @@ public struct RecordEpisodeStatisticsValueEnvironment<Base: ValueEnvironment>: V
     public typealias ObservationSpace = Base.ObservationSpace
     public typealias ActionSpace = Base.ActionSpace
 
+    /// The wrapped environment.
     public var base: Base
+    /// The number of episodes completed.
     public private(set) var episodeCount = 0
+    /// Durations in seconds of the most recent episodes.
     public private(set) var timeQueue: [Double] = []
+    /// Returns of the most recent episodes.
     public private(set) var returnQueue: [Double] = []
+    /// Lengths of the most recent episodes.
     public private(set) var lengthQueue: [Int] = []
 
     private let bufferLength: Int

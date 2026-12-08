@@ -3,6 +3,7 @@
 /// Value spaces keep sampling and containment checks independent from MLX. The
 /// associated value is the exact Swift type accepted by the environment.
 public protocol ValueSpace<Value>: Sendable {
+    /// The Swift type of a value in the space.
     associatedtype Value: Sendable
 
     /// Returns whether a value belongs to the space.
@@ -33,6 +34,7 @@ extension ValueSpace {
 
 /// A batch of values with one value per environment slot.
 public struct ValueBatch<Value: Sendable>: Sendable {
+    /// The values, in slot order.
     public let values: [Value]
 
     /// Creates a batch from ordered values.

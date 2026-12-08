@@ -1,7 +1,3 @@
-//
-//  Discretize.swift
-//
-
 import MLX
 
 /// Shared bin bookkeeping for ``DiscretizeObservation`` and ``DiscretizeAction``.

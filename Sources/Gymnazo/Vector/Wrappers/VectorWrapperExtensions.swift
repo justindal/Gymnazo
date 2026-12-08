@@ -1,7 +1,3 @@
-//
-//  VectorWrapperExtensions.swift
-//
-
 import MLX
 
 /// Chainable constructors for the wrappers in ``VectorWrappers``.

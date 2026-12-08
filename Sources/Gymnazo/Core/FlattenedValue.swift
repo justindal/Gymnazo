@@ -9,7 +9,9 @@ public indirect enum FlattenedValue: Sendable, Equatable {
 
 /// A flattened graph value retaining node and edge structure.
 public struct FlattenedGraphValue: Sendable, Equatable {
+    /// The flattened node values, in order.
     public let nodes: [FlattenedValue]
+    /// The flattened edges.
     public let edges: [FlattenedGraphEdge]
 
     /// Creates a flattened graph from ordered nodes and edges.
@@ -25,8 +27,11 @@ public struct FlattenedGraphValue: Sendable, Equatable {
 
 /// A flattened graph edge with source and target indices.
 public struct FlattenedGraphEdge: Sendable, Equatable {
+    /// The index of the edge's first node.
     public let source: Int
+    /// The index of the edge's second node.
     public let target: Int
+    /// The flattened edge value.
     public let value: FlattenedValue
 
     /// Creates a flattened graph edge.

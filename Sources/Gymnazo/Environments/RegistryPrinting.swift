@@ -1,7 +1,3 @@
-//
-// RegistryPrinting.swift
-//
-
 import Foundation
 
 extension Gymnazo {

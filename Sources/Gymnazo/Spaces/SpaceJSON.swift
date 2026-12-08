@@ -1,7 +1,3 @@
-//
-// SpaceJSON.swift
-//
-
 import MLX
 
 /// JSON round trip for samples of the MLX spaces, like Gymnasium's

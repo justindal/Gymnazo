@@ -1,10 +1,13 @@
-//
-// Registration.swift
-//
-
+/// Keyword options for creating or resetting an environment, like Gymnasium's `**kwargs`.
+///
+/// ```swift
+/// let env = try await Gymnazo.make("LunarLander", options: ["enable_wind": true])
+/// ```
 public struct EnvOptions: Sendable, ExpressibleByDictionaryLiteral {
+    /// The underlying key-value storage.
     public var storage: [String: any Sendable]
 
+    /// Creates options from a dictionary.
     public init(_ storage: [String: any Sendable] = [:]) {
         self.storage = storage
     }
@@ -18,20 +21,28 @@ public struct EnvOptions: Sendable, ExpressibleByDictionaryLiteral {
         self.storage = values
     }
 
+    /// Accesses the option stored under a key.
     public subscript(_ key: String) -> (any Sendable)? {
         get { storage[key] }
         set { storage[key] = newValue }
     }
 
+    /// Whether no options are set.
     public var isEmpty: Bool { storage.isEmpty }
+    /// The number of options set.
     public var count: Int { storage.count }
 }
 
+/// An extra wrapper that ``Gymnazo`` applies when it makes an environment from an ``EnvSpec``.
 public struct WrapperSpec: Sendable {
+    /// The wrapper's identifier.
     public let id: String
+    /// Wraps an environment, given the wrapper's options.
     public let entryPoint: @Sendable (any Env, EnvOptions) throws -> any Env
+    /// Options passed to ``entryPoint``.
     public var options: EnvOptions = [:]
 
+    /// Creates a wrapper spec.
     public init(
         id: String,
         entryPoint: @escaping @Sendable (any Env, EnvOptions) throws -> any Env,
@@ -43,30 +54,45 @@ public struct WrapperSpec: Sendable {
     }
 }
 
+/// A registered environment: how to create it and which wrappers `make` applies,
+/// like Gymnasium's `EnvSpec`.
 public struct EnvSpec: Sendable {
+    /// Creates an environment from creation options.
     public typealias EntryPoint = @Sendable (EnvOptions) throws -> any Env
 
+    /// The environment identifier, in the form `[namespace/]name[-vN]`.
     public let id: String
+    /// Creates the base environment.
     public var entryPoint: EntryPoint
 
+    /// A human-readable name.
     public var displayName: String?
     public var description: String?
+    /// The group the environment is listed under.
     public var category: EnvCategory?
     public var metadata: EnvMetadata
 
+    /// The episode return at which the environment counts as solved.
     public var rewardThreshold: Double? = nil
+    /// Whether the environment is nondeterministic even with a fixed seed.
     public var nondeterministic: Bool = false
 
+    /// The step limit ``TimeLimit`` enforces, or `nil` for none.
     public var maxEpisodeSteps: Int? = nil
+    /// Whether `make` wraps the environment in ``OrderEnforcing``.
     public var orderEnforce: Bool = true
+    /// Whether `make` skips ``PassiveEnvChecker``.
     public var disableEnvChecker: Bool = false
     /// Whether `make` wraps the environment in ``AutoReset``.
     public var autoreset: Bool = false
 
+    /// Default creation options, merged under the caller's options.
     public var options: EnvOptions = [:]
 
+    /// Wrappers applied after the default ones.
     public var additionalWrappers: [WrapperSpec] = []
 
+    /// The namespace before `/` in ``id``, or `nil`.
     public var namespace: String? {
         if let slashRange = id.range(of: "/") {
             return String(id[..<slashRange.lowerBound])
@@ -74,6 +100,7 @@ public struct EnvSpec: Sendable {
         return nil
     }
 
+    /// The name in ``id``, without namespace or version.
     public var name: String {
         var namePart = id
         if let slashRange = id.range(of: "/") {
@@ -85,6 +112,7 @@ public struct EnvSpec: Sendable {
         return namePart
     }
 
+    /// The version after `-v` in ``id``, or `nil`.
     public var version: Int? {
         if let versionString = id.split(separator: "-").last,
             versionString.starts(with: "v"),
@@ -95,6 +123,7 @@ public struct EnvSpec: Sendable {
         return nil
     }
 
+    /// Creates an environment spec.
     public init(
         id: String,
         entryPoint: @escaping EntryPoint,

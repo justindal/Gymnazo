@@ -1,8 +1,3 @@
-//
-//  AlgorithmCheckpoint.swift
-//  Gymnazo
-//
-
 import Foundation
 
 /// Identifies the type of algorithm stored in a checkpoint.

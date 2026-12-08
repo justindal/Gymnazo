@@ -6,7 +6,9 @@ where Base.ObservationSpace: SpaceValueConvertible {
     public typealias ObservationSpace = Base.ObservationSpace
     public typealias ActionSpace = Base.ActionSpace
 
+    /// The wrapped environment.
     public var base: Base
+    /// When the wrapper resets a finished episode.
     public let mode: AutoresetMode
 
     private var needsReset = true

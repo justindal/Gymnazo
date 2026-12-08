@@ -1,8 +1,3 @@
-//
-//  DistributionFactory.swift
-//  Gymnazo
-//
-
 import MLX
 import MLXNN
 

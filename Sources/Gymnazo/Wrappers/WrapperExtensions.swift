@@ -1,7 +1,3 @@
-//
-//  WrapperExtensions.swift
-//
-
 import MLX
 
 /// Chainable wrapper methods for environments.
@@ -22,6 +18,7 @@ import MLX
 /// ```
 
 extension Env {
+    /// Wraps the environment in ``RenderCollection``.
     public func collectingRenders(popFrames: Bool = true, resetClean: Bool = true) -> RenderCollection {
         RenderCollection(env: self, popFrames: popFrames, resetClean: resetClean)
     }
@@ -74,12 +71,14 @@ extension Env {
         try TimeLimit(env: self, maxEpisodeSteps: maxSteps)
     }
 
+    /// Wraps the environment in ``TransformReward``.
     public func rewardsTransformed(
         _ transform: @escaping (Double) -> Double
     ) -> TransformReward {
         TransformReward(env: self, transform: transform)
     }
 
+    /// Wraps the environment in ``NormalizeReward``.
     public func rewardsNormalized(
         gamma: Double = 0.99,
         epsilon: Double = 1e-8
@@ -87,12 +86,14 @@ extension Env {
         try NormalizeReward(env: self, gamma: gamma, epsilon: epsilon)
     }
 
+    /// Wraps the environment in ``AutoReset``.
     public func autoReset(
         mode: AutoresetMode = .nextStep
     ) -> AutoReset {
         AutoReset(env: self, mode: mode)
     }
 
+    /// Wraps the environment in ``FlattenObservation``.
     public func observationsFlattened() throws -> FlattenObservation {
         try FlattenObservation(env: self)
     }
@@ -137,6 +138,7 @@ extension Env {
         try ResizeObservation(env: self, shape: shape)
     }
 
+    /// Wraps the environment in ``FrameSkip``, repeating each action `skip` times.
     public func frameSkipped(_ skip: Int = 2) throws -> FrameSkip {
         try FrameSkip(env: self, skip: skip)
     }

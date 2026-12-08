@@ -1,7 +1,3 @@
-//
-// SpaceValueJSON.swift
-//
-
 /// JSON form of ``SpaceValue``.
 ///
 /// Each value is an object with one key naming its case, for example

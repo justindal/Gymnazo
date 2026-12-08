@@ -1,7 +1,10 @@
 /// One policy/environment interaction frame from a typed collection.
 public struct ValueCollectionFrame<Observation: Sendable, Action: Sendable>: Sendable {
+    /// The observations, in slot order.
     public let observations: [Observation]
+    /// The actions the policy returned, in slot order.
     public let actions: [Action]
+    /// The result of applying the actions.
     public let step: ValueVectorStep<Observation>
 
     /// Creates a collection frame in environment order.
@@ -23,7 +26,9 @@ public struct ValueCollectionFrame<Observation: Sendable, Action: Sendable>: Sen
 
 /// A reset result and ordered frames collected from typed environments.
 public struct ValueCollection<Observation: Sendable, Action: Sendable>: Sendable {
+    /// The reset that started the collection.
     public let reset: ValueVectorReset<Observation>
+    /// The collected frames, in order.
     public let frames: [ValueCollectionFrame<Observation, Action>]
 
     /// Creates a typed collection result.
@@ -42,10 +47,12 @@ public struct ValueCollection<Observation: Sendable, Action: Sendable>: Sendable
 
 /// Exclusively owns a synchronous typed vector during policy collection.
 public actor ValueCollectionSession<Environment: ValueEnvironment> {
+    /// Maps one observation per slot to one action per slot.
     public typealias Policy =
         @Sendable ([Environment.Observation]) async throws
         -> [Environment.Action]
 
+    /// The number of sub-environments.
     public nonisolated let numEnvs: Int
 
     private var environments: SyncValueVectorEnvironment<Environment>

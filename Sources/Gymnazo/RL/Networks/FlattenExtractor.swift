@@ -1,9 +1,3 @@
-//
-//  FlattenExtractor.swift
-//  Gymnazo
-//
-//
-
 import MLX
 import MLXNN
 

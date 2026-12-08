@@ -1,12 +1,12 @@
-//
-// FunctionalWrappers.swift
-//
-
 import MLX
 
+/// A base class for wrappers that only change observations.
+///
+/// Subclass it and override ``observation(_:)``.
 open class ObservationWrapper: Wrapper {
     public var env: any Env
 
+    /// Wraps `env`.
     public required init(env: any Env) {
         self.env = env
     }
@@ -33,9 +33,13 @@ open class ObservationWrapper: Wrapper {
     }
 }
 
+/// A base class for wrappers that only change rewards.
+///
+/// Subclass it and override ``reward(_:)``.
 open class RewardWrapper: Wrapper {
     public var env: any Env
 
+    /// Wraps `env`.
     public required init(env: any Env) {
         self.env = env
     }
@@ -57,12 +61,16 @@ open class RewardWrapper: Wrapper {
     }
 }
 
+/// A base class for wrappers that only change actions.
+///
+/// Subclass it and override ``action(_:)``.
 open class ActionWrapper: Wrapper {
     public var env: any Env
 
     /// The space of actions the wrapper accepts. Override it when ``action(_:)`` changes it.
     open var actionSpace: any Space { env.actionSpace }
 
+    /// Wraps `env`.
     public required init(env: any Env) {
         self.env = env
     }

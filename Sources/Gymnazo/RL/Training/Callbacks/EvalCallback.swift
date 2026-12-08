@@ -1,8 +1,3 @@
-//
-//  EvalCallback.swift
-//  Gymnazo
-//
-
 import Foundation
 import MLX
 

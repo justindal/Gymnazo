@@ -1,8 +1,3 @@
-//
-//  SquashedDiagGaussianDistribution.swift
-//  Gymnazo
-//
-
 import MLX
 
 /// Squashed Gaussian distribution with diagonal covariance.

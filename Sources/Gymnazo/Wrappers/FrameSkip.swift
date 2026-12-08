@@ -1,8 +1,3 @@
-//
-//  FrameSkip.swift
-//  Gymnazo
-//
-
 import MLX
 
 /// Repeats actions for a specified number of frames and accumulates rewards.
@@ -44,6 +39,7 @@ public struct FrameSkip: Wrapper {
         self.skip = skip
     }
 
+    /// Wraps `env`, repeating each action twice.
     public init(env: any Env) throws {
         try self.init(env: env, skip: 2)
     }

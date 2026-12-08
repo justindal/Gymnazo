@@ -6,8 +6,11 @@ import MLX
 /// Note: This space samples character indices as MLXArray for Space protocol conformance.
 /// Use `sampleString` for direct String sampling.
 public struct TextSpace: Space {
+    /// The shortest allowed length.
     public let minLength: Int
+    /// The longest allowed length.
     public let maxLength: Int
+    /// The characters a sample may contain.
     public let charset: [Character]
 
     public var shape: [Int]? { [maxLength] }

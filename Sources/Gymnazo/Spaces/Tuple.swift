@@ -1,19 +1,18 @@
-//
-//  Tuple.swift
-//
-
 import Foundation
 import MLX
 
 /// A space representing a tuple of multiple sub-spaces.
 /// Samples are concatenated MLXArrays from each sub-space.
 public struct Tuple: Space {
+    /// The sub-spaces, in order.
     public let spaces: [any Space]
 
+    /// Creates a tuple space from ordered sub-spaces.
     public init(_ spaces: [any Space]) {
         self.spaces = spaces
     }
 
+    /// Creates a tuple space from ordered sub-spaces.
     public init(_ spaces: any Space...) {
         self.spaces = spaces
     }
@@ -51,6 +50,7 @@ public struct Tuple: Space {
         packedContains(x, spaces: spaces)
     }
 
+    /// The sub-space at `index`.
     public subscript(index: Int) -> any Space {
         return spaces[index]
     }

@@ -2,20 +2,31 @@ import MLX
 
 /// A type-erased view of a ``Graph`` space.
 public protocol AnyGraphSpace {
+    /// The number of node rows in a sample.
     var maxNodes: Int { get }
+    /// The number of edge rows in a sample.
     var maxEdges: Int { get }
+    /// Whether an edge may connect a node to itself.
     var allowSelfLoops: Bool { get }
+    /// Whether edges have a direction.
     var directed: Bool { get }
+    /// The space of each node's features.
     var nodeSpaceAny: any TensorSpace { get }
+    /// The space of each edge's features.
     var edgeSpaceAny: any TensorSpace { get }
 }
 
 /// A padded, fixed-shape representation of a sampled graph.
 public struct GraphSample {
+    /// Node features, shape `[maxNodes] + nodeShape`.
     public let nodes: MLXArray
+    /// Edge features, shape `[maxEdges] + edgeShape`.
     public let edges: MLXArray
+    /// Edge endpoints, shape `[maxEdges, 2]`, with `-1` for padded edges.
     public let edgeLinks: MLXArray
+    /// Which node rows are real, shape `[maxNodes]`.
     public let nodeMask: MLXArray
+    /// Which edge rows are real, shape `[maxEdges]`.
     public let edgeMask: MLXArray
 
     /// Creates a graph sample.
@@ -44,11 +55,17 @@ public struct GraphSample {
 /// or composite ``Dict``, ``Tuple`` and ``OneOf`` spaces. Composite features are stored as
 /// packed float32 rows of width `packedSize`, the same layout their `sample` returns.
 public struct Graph<NodeSpace: TensorSpace, EdgeSpace: TensorSpace>: Space, AnyGraphSpace {
+    /// The space of each node's features.
     public let nodeSpace: NodeSpace
+    /// The space of each edge's features.
     public let edgeSpace: EdgeSpace
+    /// The number of node rows in a sample.
     public let maxNodes: Int
+    /// The number of edge rows in a sample.
     public let maxEdges: Int
+    /// Whether an edge may connect a node to itself.
     public let allowSelfLoops: Bool
+    /// Whether edges have a direction.
     public let directed: Bool
 
     private let nodeShape: [Int]
@@ -96,7 +113,9 @@ public struct Graph<NodeSpace: TensorSpace, EdgeSpace: TensorSpace>: Space, AnyG
 
     public var shape: [Int]? { nil }
     public var dtype: DType? { nil }
+    /// ``nodeSpace``, type-erased.
     public var nodeSpaceAny: any TensorSpace { nodeSpace }
+    /// ``edgeSpace``, type-erased.
     public var edgeSpaceAny: any TensorSpace { edgeSpace }
 
     /// Samples a graph and returns a flattened representation.
@@ -195,6 +214,7 @@ public struct Graph<NodeSpace: TensorSpace, EdgeSpace: TensorSpace>: Space, AnyG
         return x.size == expectedSize
     }
 
+    /// Returns whether `x` has this space's shapes, valid features and valid edge links.
     public func containsGraph(_ x: GraphSample) -> Bool {
         if x.nodeMask.shape != [maxNodes] { return false }
         if x.edgeMask.shape != [maxEdges] { return false }

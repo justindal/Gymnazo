@@ -3,7 +3,9 @@ public typealias ValueResetOptions = [String: SpaceValue]
 
 /// The typed result returned by a value environment reset.
 public struct ValueReset<Observation: Sendable>: Sendable {
+    /// The observation.
     public let observation: Observation
+    /// Typed metadata.
     public let info: ValueInfo
 
     /// Creates a reset result with optional typed metadata.
@@ -15,10 +17,15 @@ public struct ValueReset<Observation: Sendable>: Sendable {
 
 /// The typed result returned by a value environment step.
 public struct ValueStep<Observation: Sendable>: Sendable {
+    /// The observation.
     public let observation: Observation
+    /// The reward.
     public let reward: Double
+    /// Whether the episode reached a terminal state.
     public let terminated: Bool
+    /// Whether the episode was truncated.
     public let truncated: Bool
+    /// Typed metadata.
     public let info: ValueInfo
 
     /// Creates a step result with explicit termination and truncation flags.
@@ -39,12 +46,18 @@ public struct ValueStep<Observation: Sendable>: Sendable {
 
 /// A Swift-value environment whose state can cross concurrency boundaries safely.
 public protocol ValueEnvironment: Sendable {
+    /// The Swift type of an observation.
     associatedtype Observation: Sendable
+    /// The Swift type of an action.
     associatedtype Action: Sendable
+    /// The space observations belong to.
     associatedtype ObservationSpace: ValueSpace where ObservationSpace.Value == Observation
+    /// The space actions belong to.
     associatedtype ActionSpace: ValueSpace where ActionSpace.Value == Action
 
+    /// The space that observations belong to.
     var valueObservationSpace: ObservationSpace { get }
+    /// The space that valid actions belong to.
     var valueActionSpace: ActionSpace { get }
 
     /// Resets state and returns the initial typed observation.
@@ -86,6 +99,7 @@ public struct CheckedValueEnvironment<Base: ValueEnvironment>: ValueEnvironment 
     public typealias ObservationSpace = Base.ObservationSpace
     public typealias ActionSpace = Base.ActionSpace
 
+    /// The wrapped environment.
     public var base: Base
     private var state: State = .initial
 

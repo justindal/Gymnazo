@@ -28,7 +28,9 @@ private actor ValueEnvironmentWorker<Environment: ValueEnvironment> {
 
 /// Runs one typed value environment per actor with structured parallel steps.
 public actor ParallelValueVectorEnvironment<Environment: ValueEnvironment> {
+    /// The number of sub-environments.
     public let numEnvs: Int
+    /// When finished sub-environments are reset.
     public let autoresetMode: AutoresetMode
     /// The most slots that reset or step at the same time, like Gymnasium's
     /// `AsyncVectorEnv(max_concurrency=...)`; `nil` runs them all at once.

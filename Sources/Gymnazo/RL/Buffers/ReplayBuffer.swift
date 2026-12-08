@@ -70,6 +70,7 @@ public struct ReplayBuffer: Buffer {
     public var bufferSize: Int { config.bufferSize }
     public let observationSpace: any Space
     public let actionSpace: any Space
+    /// The number of sub-environments.
     public let numEnvs: Int
     public let allocationInfo: ReplayBufferAllocationInfo
 

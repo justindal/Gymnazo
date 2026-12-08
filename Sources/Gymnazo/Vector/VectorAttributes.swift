@@ -1,7 +1,3 @@
-//
-//  VectorAttributes.swift
-//
-
 /// Typed sub-environment attribute access, the Swift form of Gymnasium's
 /// `VectorEnv.get_attr` and `VectorEnv.set_attr`.
 ///

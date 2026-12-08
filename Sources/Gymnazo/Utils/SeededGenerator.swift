@@ -1,6 +1,8 @@
+/// A small deterministic random number generator (SplitMix64).
 public struct SeededGenerator: RandomNumberGenerator, Sendable {
     private var state: UInt64
 
+    /// Creates a generator whose output is fully determined by `seed`.
     public init(seed: UInt64) {
         self.state = seed
     }
@@ -13,11 +15,16 @@ public struct SeededGenerator: RandomNumberGenerator, Sendable {
         return value ^ (value >> 31)
     }
 
+    /// Returns a uniformly distributed value in `range`.
     public mutating func uniform(in range: ClosedRange<Float>) -> Float {
         let unit = Float(next() >> 40) / Float(1 << 24)
         return range.lowerBound + unit * (range.upperBound - range.lowerBound)
     }
 
+    /// Picks an index with probability proportional to its weight.
+    ///
+    /// - Parameter weights: Non-negative, finite weights.
+    /// - Returns: The chosen index, or `nil` when the weights are empty, negative, non-finite or sum to zero.
     public mutating func weightedIndex(_ weights: [Double]) -> Int? {
         guard !weights.isEmpty, weights.allSatisfy({ $0 >= 0 && $0.isFinite }) else {
             return nil

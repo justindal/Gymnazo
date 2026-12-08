@@ -1,7 +1,3 @@
-//
-// JSONValue.swift
-//
-
 import Foundation
 
 /// A JSON document as a Swift value.

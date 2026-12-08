@@ -8,12 +8,19 @@
     /// Matches the arguments of Gymnasium's `play` callback:
     /// `(obs_t, obs_tp1, action, reward, terminated, truncated, info)`.
     public struct PlayTransition {
+        /// The observation before the action.
         public let observation: MLXArray
+        /// The observation after the action.
         public let nextObservation: MLXArray
+        /// The action taken.
         public let action: MLXArray
+        /// The reward for the action.
         public let reward: Double
+        /// Whether the episode reached a terminal state.
         public let terminated: Bool
+        /// Whether the episode was truncated.
         public let truncated: Bool
+        /// The step's info.
         public let info: Info
     }
 

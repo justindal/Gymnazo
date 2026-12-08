@@ -1,8 +1,3 @@
-//
-//  BernoulliDistribution.swift
-//  Gymnazo
-//
-
 import MLX
 import MLXNN
 

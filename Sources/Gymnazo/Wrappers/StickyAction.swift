@@ -1,7 +1,3 @@
-//
-//  StickyAction.swift
-//
-
 import MLX
 
 /// Repeats the previous action with a fixed probability.

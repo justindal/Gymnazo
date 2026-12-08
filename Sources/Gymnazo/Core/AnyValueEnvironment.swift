@@ -61,8 +61,11 @@ where Base.ObservationSpace: SpaceValueConvertible, Base.ActionSpace: SpaceValue
 /// Only ``SpaceValue`` and typed metadata cross this actor boundary. The
 /// underlying environment storage remains isolated to the actor.
 public actor AnyValueEnvironment {
+    /// The environment identifier.
     public nonisolated let id: String?
+    /// The type-erased observation space.
     public nonisolated let observationSpace: AnyValueSpace
+    /// The type-erased action space.
     public nonisolated let actionSpace: AnyValueSpace
 
     private let storage: any AnyValueEnvironmentStorage

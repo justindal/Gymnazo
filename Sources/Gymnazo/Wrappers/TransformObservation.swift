@@ -1,14 +1,13 @@
-//
-//  TransformObservation.swift
-//
-
 import MLX
 
+/// Applies a function to every observation.
 public struct TransformObservation: Wrapper {
     public var env: any Env
+    /// Maps each observation.
     public let transform: (MLXArray) -> MLXArray
     public let observationSpace: any Space
 
+    /// Wraps `env` to transform its observations.
     public init(
         env: any Env,
         transform: @escaping (MLXArray) -> MLXArray,

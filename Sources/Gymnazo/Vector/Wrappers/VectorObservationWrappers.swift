@@ -1,7 +1,3 @@
-//
-//  VectorObservationWrappers.swift
-//
-
 import MLX
 
 // Single-environment wrappers, aliased so the nested vector types of the same name can refer to
@@ -107,6 +103,7 @@ extension VectorWrappers {
     /// Flattens each sub-environment's observation. Vector form of `FlattenObservation`.
     @MainActor
     public final class FlattenObservation: TransformObservation {
+        /// Wraps `env`, flattening each observation.
         public init(env: any VectorEnv) throws {
             let base = env.singleObservationSpace
             let space = try SingleFlattenObservation.transformedSpace(base)
@@ -119,9 +116,12 @@ extension VectorWrappers {
     /// Resizes each `[H, W, ...]` image observation. Vector form of `ResizeObservation`.
     @MainActor
     public final class ResizeObservation: TransformObservation {
+        /// The height of resized observations.
         public let targetHeight: Int
+        /// The width of resized observations.
         public let targetWidth: Int
 
+        /// Wraps `env`, resizing each observation to `shape` (height, width).
         public init(env: any VectorEnv, shape: (Int, Int)) throws {
             let space = try SingleResizeObservation.transformedSpace(
                 env.singleObservationSpace,
@@ -140,8 +140,10 @@ extension VectorWrappers {
     /// Vector form of `GrayscaleObservation`.
     @MainActor
     public final class GrayscaleObservation: TransformObservation {
+        /// Whether observations keep a trailing channel dimension of size 1.
         public let keepDim: Bool
 
+        /// Wraps `env`, converting each observation to grayscale.
         public init(env: any VectorEnv, keepDim: Bool = false) throws {
             let space = try SingleGrayscaleObservation.transformedSpace(
                 env.singleObservationSpace,
@@ -158,8 +160,10 @@ extension VectorWrappers {
     /// Reshapes each observation. Vector form of `ReshapeObservation`.
     @MainActor
     public final class ReshapeObservation: TransformObservation {
+        /// The shape of each reshaped observation.
         public let shape: [Int]
 
+        /// Wraps `env`, reshaping each observation to `shape`.
         public init(env: any VectorEnv, shape: [Int]) throws {
             let space = try SingleReshapeObservation.transformedSpace(
                 env.singleObservationSpace,
@@ -176,9 +180,12 @@ extension VectorWrappers {
     /// Vector form of `RescaleObservation`.
     @MainActor
     public final class RescaleObservation: TransformObservation {
+        /// The lower bound observations are rescaled to.
         public let minObs: MLXArray
+        /// The upper bound observations are rescaled to.
         public let maxObs: MLXArray
 
+        /// Wraps `env`, rescaling each observation into `[minObs, maxObs]`.
         public init(env: any VectorEnv, minObs: MLXArray, maxObs: MLXArray) throws {
             guard let source = env.singleObservationSpace as? Box else {
                 throw GymnazoError.invalidObservationSpace
@@ -200,6 +207,7 @@ extension VectorWrappers {
             })
         }
 
+        /// Wraps `env`, rescaling each observation into `[minObs, maxObs]`.
         public convenience init(env: any VectorEnv, minObs: Float, maxObs: Float) throws {
             try self.init(env: env, minObs: MLXArray(minObs), maxObs: MLXArray(maxObs))
         }
@@ -208,8 +216,10 @@ extension VectorWrappers {
     /// Casts each observation to `dtype`. Vector form of `DtypeObservation`.
     @MainActor
     public final class DtypeObservation: TransformObservation {
+        /// The data type of converted observations.
         public let dtype: DType
 
+        /// Wraps `env`, casting each observation to `dtype`.
         public init(env: any VectorEnv, dtype: DType) throws {
             let space = try SingleDtypeObservation.transformedSpace(
                 env.singleObservationSpace,
@@ -231,6 +241,7 @@ extension VectorWrappers {
     /// statistics but never update them.
     @MainActor
     public final class NormalizeObservation: VectorObservationWrapper {
+        /// Added to the standard deviation to avoid division by zero.
         public let epsilon: Float
 
         /// Whether new observations update the running statistics. Set to `false` for evaluation.
@@ -239,6 +250,9 @@ extension VectorWrappers {
         /// The running observation statistics.
         public let runningMeanStd: RunningMeanStdMLX
 
+        /// Wraps `env`, normalizing its observations.
+        ///
+        /// - Throws: ``GymnazoError/invalidObservationSpace`` when the observation space has no shape.
         public init(env: any VectorEnv, epsilon: Float = 1e-8) throws {
             guard let shape = env.singleObservationSpace.shape else {
                 throw GymnazoError.invalidObservationSpace

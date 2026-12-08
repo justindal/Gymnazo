@@ -1,10 +1,3 @@
-//
-//  FrameStackObservation.swift
-//  Gymnazo
-//
-//  Stacks the last N observations for temporal information.
-//
-
 import MLX
 
 /// Padding strategy for frame stacking.
@@ -55,8 +48,11 @@ public enum FrameStackPadding {
 /// - ``stackAxis``
 public struct FrameStackObservation: Wrapper {
     public var env: any Env
+    /// The number of stacked observations.
     public let stackSize: Int
+    /// The axis observations are stacked along.
     public let stackAxis: Int
+    /// How the stack is filled before enough observations arrive.
     public let paddingType: FrameStackPadding
     public let observationSpace: any Space
 

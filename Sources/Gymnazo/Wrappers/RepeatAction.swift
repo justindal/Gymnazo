@@ -1,7 +1,3 @@
-//
-//  RepeatAction.swift
-//
-
 import MLX
 
 /// Repeats each action for a fixed number of steps and sums the rewards.

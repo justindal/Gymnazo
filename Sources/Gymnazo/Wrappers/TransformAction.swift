@@ -1,7 +1,3 @@
-//
-//  TransformAction.swift
-//
-
 import MLX
 
 /// Applies a closure to each action before it reaches the inner environment.
@@ -16,6 +12,7 @@ import MLX
 /// ```
 public struct TransformAction: Wrapper {
     public var env: any Env
+    /// Maps an action from the wrapper's ``actionSpace`` to the wrapped environment's.
     public let transform: (MLXArray) throws -> MLXArray
     public let actionSpace: any Space
 
