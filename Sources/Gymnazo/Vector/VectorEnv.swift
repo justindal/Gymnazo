@@ -117,12 +117,49 @@ public protocol VectorEnv: AnyObject {
     /// - Returns: Batched observations and info from all sub-environments.
     func reset(seed: UInt64?, options: EnvOptions?) throws -> VectorResetResult
 
+    /// Renders every sub-environment, like Gymnasium's `VectorEnv.render()`.
+    ///
+    /// - Returns: One entry per sub-environment, in slot order. An entry is `nil` when that
+    ///   sub-environment produced no frame, for example with no render mode or in `human` mode.
+    /// - Throws: If the vector is closed or a sub-environment fails to render.
+    func render() throws -> [RenderOutput?]
+
+    /// Runs `body` on every sub-environment in slot order and collects the results,
+    /// the Swift form of Gymnasium's `VectorEnv.call(name, *args, **kwargs)`.
+    ///
+    /// The closure receives each sub-environment as `inout`, so it can call mutating
+    /// methods or change properties; the change is kept in the vector.
+    ///
+    /// ```swift
+    /// let modes = try envs.call { $0.renderMode }
+    /// try envs.call { env in _ = try env.reset(seed: 7, options: nil) }
+    /// ```
+    ///
+    /// - Parameter body: Work to run on each sub-environment.
+    /// - Returns: The result for each sub-environment, in slot order.
+    /// - Throws: If the vector is closed or `body` throws.
+    func call<Result>(_ body: (inout any Env) throws -> Result) throws -> [Result]
+
     /// Close all parallel environments and release resources.
     func close()
 }
 
 extension VectorEnv {
     public var unwrapped: any VectorEnv { self }
+
+    /// Vector environments that do not expose their sub-environments cannot render them.
+    public func render() throws -> [RenderOutput?] {
+        throw GymnazoError.invalidConfiguration(
+            "\(type(of: self)) does not expose its sub-environments for render()."
+        )
+    }
+
+    /// Vector environments that do not expose their sub-environments cannot run `call`.
+    public func call<Result>(_ body: (inout any Env) throws -> Result) throws -> [Result] {
+        throw GymnazoError.invalidConfiguration(
+            "\(type(of: self)) does not expose its sub-environments for call(_:)."
+        )
+    }
 
     public func reset(seed: UInt64? = nil) throws -> VectorResetResult {
         try reset(seed: seed, options: nil)

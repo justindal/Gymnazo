@@ -59,6 +59,14 @@ public final class AsyncVectorEnv: VectorEnv {
         try reset(seed: seed, options: options)
     }
 
+    public func render() throws -> [RenderOutput?] {
+        try storage.render()
+    }
+
+    public func call<Result>(_ body: (inout any Env) throws -> Result) throws -> [Result] {
+        try storage.call(body)
+    }
+
     public func close() {
         storage.close()
     }

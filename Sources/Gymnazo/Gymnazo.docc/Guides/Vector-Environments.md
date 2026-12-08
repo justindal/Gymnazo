@@ -191,6 +191,8 @@ envs.close()  // Closes every layer and the sub-environments.
 | `TransformReward` | `rewardsTransformed(_:)`, `eachRewardTransformed(_:)` | |
 | `ClipReward` | `rewardsClipped(min:max:)` | |
 | `NormalizeReward` | `rewardsNormalized(gamma:epsilon:)` | Per-slot discounted return, zeroed when the episode ends. |
+| `RecordVideo` | `recordingVideo(to:videoAspectRatio:recordFirstOnly:...)` | Tiles every slot's frame into one video frame. See Rendering and Recording below. |
+| `HumanRendering` | `humanRendered(screenSize:stream:)` | Publishes one tiled frame to a ``FrameStream`` after every reset and step. |
 
 The observation wrappers share their transforms with the single-environment wrappers, through each wrapper's static `transformedSpace` and `transform` functions. Observation wrappers also transform `info["final_observation"]`, so terminal observations match the wrapped observation space. Under ``AutoresetMode/nextStep``, `RecordEpisodeStatistics` and `NormalizeReward` ignore the reset-only step that follows an episode end.
 
@@ -198,9 +200,51 @@ To write your own, subclass ``VectorObservationWrapper``, ``VectorActionWrapper`
 
 Gymnasium's `FilterObservation` and `DictInfoToList` have no vector counterpart: ``VectorEnv`` observations are always one batched `MLXArray`, never a `Dict`, and infos are already a per-slot `[Info]` list.
 
+## Rendering and Recording
+
+When the sub-environments are created with `render_mode: "rgb_array"`, ``VectorEnv/render()`` returns one frame per slot, like Gymnasium's `VectorEnv.render()`. A slot with no render mode, or in `human` mode, returns `nil`.
+
+```swift
+let envs = try await Gymnazo.makeVec(
+    "CartPole-v1", numEnvs: 4, options: ["render_mode": "rgb_array"]
+)
+_ = try envs.reset(seed: 42)
+let frames = try envs.render().compactMap { $0?.image }  // 4 CGImages
+```
+
+`VectorWrappers.RecordVideo` mirrors Gymnasium's vector `RecordVideo`. Each video frame tiles every slot into a grid whose shape is as close as possible to `videoAspectRatio` (only grids that use every cell are considered), or holds only the first slot with `recordFirstOnly: true`. Episodes are counted on the first slot, so `episodeTrigger` sees the first slot's episode index; `stepTrigger` sees the vector step index. Under ``AutoresetMode/sameStep`` the first slot's final frame is never rendered, so it is missing from the video. Call `close()` to finish the last file.
+
+```swift
+let envs = try await Gymnazo.makeVec(
+    "CartPole-v1", numEnvs: 6, options: ["render_mode": "rgb_array"]
+).recordingVideo(to: videosURL, videoAspectRatio: (16, 9), episodeTrigger: { $0 % 5 == 0 })
+```
+
+`VectorWrappers.HumanRendering` mirrors Gymnasium's vector `HumanRendering`. Gymnasium opens a pygame window; Gymnazo scales the slots into one `screenSize` image (the slot frame size by default) and publishes it to a ``FrameStream``, which ``FrameStreamView`` shows in SwiftUI. ``VectorFrameTiling`` exposes both grid rules and the tiling itself.
+
+## Sub-Environment Attributes
+
+Gymnasium's `call`, `get_attr` and `set_attr` reach into each sub-environment by name. Gymnazo uses closures and key paths instead, so the compiler checks every name and type:
+
+```swift
+// call: run any code on every sub-environment, mutating it in place.
+let observations = try envs.call { env in try env.reset(seed: 7, options: nil).obs }
+
+// get_attr: read a value from each slot, or a property of the outermost
+// `CartPole` in each slot's wrapper stack.
+let modes = try envs.getAttr { $0.renderMode }
+let thresholds = try envs.getAttr(\CartPole.x_threshold)
+
+// set_attr: one value for every slot, or one value per slot.
+try envs.setAttr(\CartPole.steps_beyond_terminated, nil)
+try envs.setAttr(\CartPole.state, values: [[0, 0, 0.1, 0], nil, nil, nil])
+```
+
+The key-path forms search each slot from the outermost wrapper inward, like Gymnasium's `get_wrapper_attr`, and throw if a slot has no environment of that type. `setAttr(_:values:)` throws unless there is exactly one value per slot. All of them go through ``VectorEnv/call(_:)``, so they work through any ``VectorWrapper`` and on ``AsyncVectorEnv``.
+
 ## Typed Vector Environment
 
-Use ``Gymnazo/makeValueVec(_:numEnvs:mode:autoresetMode:maxEpisodeSteps:options:)`` when observations, actions, and info should remain typed Swift values:
+Use ``Gymnazo/makeValueVec(_:numEnvs:mode:autoresetMode:maxEpisodeSteps:options:maxConcurrency:)`` when observations, actions, and info should remain typed Swift values:
 
 ```swift
 let env = try await Gymnazo.makeValueVec(
@@ -215,6 +259,14 @@ let result = try await env.step([
     .discrete(0), .discrete(1), .discrete(0), .discrete(1)
 ])
 try await env.close()
+```
+
+In `.parallel` mode, `maxConcurrency` caps how many slots reset or step at the same time, like Gymnasium's `AsyncVectorEnv(max_concurrency=...)`. A slot starts as soon as another finishes; `nil` (the default) runs them all at once. ``ParallelValueVectorEnvironment`` takes the same argument.
+
+```swift
+let env = try await Gymnazo.makeValueVec(
+    "CartPole", numEnvs: 16, mode: .parallel, maxConcurrency: 4
+)
 ```
 
 Use ``ValueCollectionSession`` when one batched policy closure should own collection and overlapping sessions must be rejected. See <doc:Typed-Value-Boundary> for the complete typed workflow.
@@ -357,6 +409,7 @@ func trainWithVectorEnv() async throws {
 - ``VectorActionWrapper``
 - ``VectorRewardWrapper``
 - ``VectorWrappers``
+- ``VectorFrameTiling``
 
 ### Configuration
 

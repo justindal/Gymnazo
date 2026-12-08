@@ -46,6 +46,14 @@ extension VectorWrapper {
         try env.reset(seed: seed, options: options)
     }
 
+    public func render() throws -> [RenderOutput?] {
+        try env.render()
+    }
+
+    public func call<Result>(_ body: (inout any Env) throws -> Result) throws -> [Result] {
+        try env.call(body)
+    }
+
     public func close() {
         env.close()
     }

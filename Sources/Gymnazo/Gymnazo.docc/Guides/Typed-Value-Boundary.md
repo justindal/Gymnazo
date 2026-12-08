@@ -28,7 +28,7 @@ try await environment.close()
 
 ## Collect from typed vectors
 
-Use ``Gymnazo/makeValueVec(_:numEnvs:mode:autoresetMode:maxEpisodeSteps:options:)`` for registered vector environments:
+Use ``Gymnazo/makeValueVec(_:numEnvs:mode:autoresetMode:maxEpisodeSteps:options:maxConcurrency:)`` for registered vector environments:
 
 ```swift
 let vector = try await Gymnazo.makeValueVec(

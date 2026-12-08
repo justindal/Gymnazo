@@ -683,19 +683,25 @@ extension Gymnazo {
     ///   - autoresetMode: How completed slots are reset.
     ///   - maxEpisodeSteps: Optional episode limit applied to each slot.
     ///   - options: Constructor options passed to each entry point.
+    ///   - maxConcurrency: In ``ValueVectorMode/parallel`` mode, the most slots that reset or
+    ///     step at once, like Gymnasium's `AsyncVectorEnv(max_concurrency=...)`. `nil` runs
+    ///     them all at once. Sync mode already runs one slot at a time.
     /// - Returns: An actor-owned typed vector environment.
-    /// - Throws: If `numEnvs` is invalid, the id is unregistered, or construction fails.
+    /// - Throws: If `numEnvs` or `maxConcurrency` is invalid, the id is unregistered,
+    ///   or construction fails.
     public static func makeValueVec(
         _ id: String,
         numEnvs: Int,
         mode: ValueVectorMode = .sync,
         autoresetMode: AutoresetMode = .nextStep,
         maxEpisodeSteps: Int? = nil,
-        options: EnvOptions = [:]
+        options: EnvOptions = [:],
+        maxConcurrency: Int? = nil
     ) async throws -> AnyValueVectorEnvironment {
         guard numEnvs > 0 else {
             throw GymnazoError.invalidNumEnvs(numEnvs)
         }
+        _ = try validatedMaxConcurrency(maxConcurrency)
         var environments: [AnyValueEnvironment] = []
         environments.reserveCapacity(numEnvs)
         do {
@@ -711,7 +717,8 @@ extension Gymnazo {
             return try AnyValueVectorEnvironment(
                 environments: environments,
                 mode: mode,
-                autoresetMode: autoresetMode
+                autoresetMode: autoresetMode,
+                maxConcurrency: maxConcurrency
             )
         } catch {
             for environment in environments {
