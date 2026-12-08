@@ -17,14 +17,6 @@ private func convOut(
 /// Nature 518.7540 (2015)
 /// `NatureCNN` is a convolutional feature extractor intended for image observations.
 /// It maps an input image tensor to a fixed-size latent feature vector.
-///
-/// - Parameters:
-///     - observationSpace: The observation space of the environment. Must be a ``Box`` with 3 dimensions `[H, W, C]`.
-///     - featuresDim: Number of features extracted (output feature dimension). This corresponds to the number of
-///       units in the final linear layer.
-///     - normalizedImage: Whether to assume the image is already normalized.
-///         - If `true`, only the shape is validated (Box with 3 dimensions). Dtype/bounds checks are skipped.
-///         - If `false`, the space is expected to use `uint8` inputs (typically representing pixel values in `[0, 255]`).
 public final class NatureCNN: Module, UnaryLayer, FeaturesExtractor {
     public let featuresDim: Int
     private let normalizedImage: Bool
@@ -34,6 +26,13 @@ public final class NatureCNN: Module, UnaryLayer, FeaturesExtractor {
     @ModuleInfo private var cnn: Sequential
     @ModuleInfo private var head: Sequential
 
+    /// Creates the network.
+    ///
+    /// - Parameters:
+    ///   - observationSpace: The observation space of the environment. Must be a ``Box`` with 3 dimensions `[H, W, C]`.
+    ///   - featuresDim: Number of features extracted, the number of units in the final linear layer.
+    ///   - normalizedImage: Whether to assume the image is already normalized. If `true`, only the
+    ///     shape is validated. If `false`, the space must use `uint8` pixel values in `[0, 255]`.
     public init(
         observationSpace: Box,
         featuresDim: Int = 512,

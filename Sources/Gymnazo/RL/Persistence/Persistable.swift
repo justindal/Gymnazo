@@ -2,11 +2,13 @@ import Foundation
 import MLX
 import MLXNN
 
+/// Errors from saving or loading checkpoints.
 public enum PersistenceError: Error, LocalizedError {
     case missingFile(String)
     case invalidCheckpoint(String)
     case incompatibleVersion(String)
 
+    /// A description of the error.
     public var errorDescription: String? {
         switch self {
         case .missingFile(let name):

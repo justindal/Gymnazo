@@ -59,9 +59,7 @@ extension TD3 {
 }
 
 extension PolicyAction {
-    /// Converts the policy action to the typed space representation.
-    ///
-    /// - Returns: The corresponding type-erased space value.
+    /// The policy action as a type-erased space value.
     public var spaceValue: SpaceValue {
         switch self {
         case .discrete(let value):

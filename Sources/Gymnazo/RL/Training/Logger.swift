@@ -2,38 +2,65 @@ import Foundation
 
 /// Namespaced keys for consistent logging across algorithms.
 public enum LogKey {
+    /// Keys for rollout statistics.
     public enum Rollout {
+        /// Mean episode return.
         public static let epRewMean = "rollout/ep_rew_mean"
+        /// Standard deviation of episode returns.
         public static let epRewStd = "rollout/ep_rew_std"
+        /// Mean episode length.
         public static let epLenMean = "rollout/ep_len_mean"
+        /// Fraction of successful episodes.
         public static let successRate = "rollout/success_rate"
     }
 
+    /// Keys for training statistics.
     public enum Train {
+        /// Total loss.
         public static let loss = "train/loss"
+        /// Policy loss.
         public static let policyLoss = "train/policy_loss"
+        /// Value function loss.
         public static let valueLoss = "train/value_loss"
+        /// Entropy loss.
         public static let entropyLoss = "train/entropy_loss"
+        /// Current learning rate.
         public static let learningRate = "train/learning_rate"
+        /// Number of gradient updates.
         public static let nUpdates = "train/n_updates"
+        /// Approximate KL divergence between old and new policies.
         public static let approxKL = "train/approx_kl"
+        /// Fraction of samples whose policy ratio was clipped.
         public static let clipFraction = "train/clip_fraction"
+        /// Entropy coefficient.
         public static let entCoef = "train/ent_coef"
+        /// Actor loss.
         public static let actorLoss = "train/actor_loss"
+        /// Critic loss.
         public static let criticLoss = "train/critic_loss"
+        /// Exploration rate (epsilon).
         public static let explorationRate = "train/exploration_rate"
     }
 
+    /// Keys for evaluation statistics.
     public enum Eval {
+        /// Mean evaluation return.
         public static let meanReward = "eval/mean_reward"
+        /// Standard deviation of evaluation returns.
         public static let stdReward = "eval/std_reward"
+        /// Mean evaluation episode length.
         public static let meanEpLength = "eval/mean_ep_length"
     }
 
+    /// Keys for timing statistics.
     public enum Time {
+        /// Timesteps per second.
         public static let fps = "time/fps"
+        /// Timesteps taken so far.
         public static let totalTimesteps = "time/total_timesteps"
+        /// Seconds since training started.
         public static let timeElapsed = "time/time_elapsed"
+        /// Training iterations completed.
         public static let iterations = "time/iterations"
     }
 }

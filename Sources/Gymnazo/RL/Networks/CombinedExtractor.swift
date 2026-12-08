@@ -14,6 +14,13 @@ public final class CombinedExtractor: Module, DictFeaturesExtractor {
     @ModuleInfo private var extractors: [String: any UnaryLayer]
     @ModuleInfo private var projection: Linear
 
+    /// Creates an extractor for each key of `observationSpace`.
+    ///
+    /// - Parameters:
+    ///   - observationSpace: The dictionary observation space.
+    ///   - featuresDim: The size of the combined output.
+    ///   - normalizedImage: Whether image observations are already normalized.
+    ///   - cnnOutputDim: The output size of each image extractor.
     public init(
         observationSpace: Dict,
         featuresDim: Int,

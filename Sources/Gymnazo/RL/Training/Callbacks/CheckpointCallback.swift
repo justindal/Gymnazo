@@ -4,9 +4,13 @@ import Foundation
 ///
 /// Pass it to an algorithm's `learn` to save directories the algorithm can load again.
 public final class CheckpointCallback: Callback {
+    /// Timesteps between checkpoints.
     public let saveFreq: Int
+    /// The folder checkpoints are written to.
     public let savePath: URL
+    /// The prefix of each checkpoint name.
     public let namePrefix: String
+    /// Verbosity level: 0 for none, 1 for info.
     public let verbose: Int
 
     private var save: ((URL) throws -> Void)?
@@ -104,7 +108,9 @@ public final class CheckpointCallback: Callback {
 
 /// Callback for saving the model only when it improves.
 public final class BestModelCallback: Callback {
+    /// The folder checkpoints are written to.
     public let savePath: URL
+    /// Verbosity level: 0 for none, 1 for info.
     public let verbose: Int
 
     private var bestValue: Double = -.infinity

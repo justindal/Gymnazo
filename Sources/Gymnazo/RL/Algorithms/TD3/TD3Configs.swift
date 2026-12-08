@@ -9,6 +9,7 @@ public struct TD3ActorConfig: Sendable, Codable, Equatable {
     /// Whether to normalize uint8 observations to `[0, 1]`.
     public var normalizeImages: Bool
 
+    /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
         netArch: NetArch = .shared([400, 300]),
         featuresExtractor: FeaturesExtractorConfig = .auto,
@@ -47,6 +48,7 @@ public struct TD3AlgorithmConfig: Sendable, Codable, Equatable {
     /// Optional exploration noise applied during environment interaction. `nil` disables noise.
     public let actionNoise: TD3ActionNoiseConfig?
 
+    /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
         policyDelay: Int = 2,
         targetPolicyNoise: Float = 0.2,
@@ -107,6 +109,7 @@ public struct TD3PolicyConfig: Sendable, Codable, Equatable {
     /// Optimizer configuration for the critic.
     public var criticOptimizer: OptimizerConfig
 
+    /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
         netArch: NetArch? = nil,
         featuresExtractor: FeaturesExtractorConfig = .auto,

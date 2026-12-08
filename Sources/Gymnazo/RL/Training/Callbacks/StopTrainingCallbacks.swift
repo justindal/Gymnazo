@@ -2,7 +2,9 @@ import Foundation
 
 /// Callback that stops training when mean reward exceeds a threshold.
 public final class StopTrainingOnRewardThreshold: Callback {
+    /// Training stops once the mean reward reaches this value.
     public let rewardThreshold: Double
+    /// Verbosity level: 0 for none, 1 for info.
     public let verbose: Int
 
     private var rewardProvider: (() -> Double?)?
@@ -55,8 +57,11 @@ public final class StopTrainingOnRewardThreshold: Callback {
 
 /// Callback that stops training if no improvement is seen for a number of evaluations.
 public final class StopTrainingOnNoImprovement: Callback {
+    /// Evaluations without improvement before training stops.
     public let maxNoImprovementEvals: Int
+    /// Evaluations to run before stopping is considered.
     public let minEvals: Int
+    /// Verbosity level: 0 for none, 1 for info.
     public let verbose: Int
 
     private let valueProvider: () -> Double?
@@ -123,7 +128,9 @@ public final class StopTrainingOnNoImprovement: Callback {
 
 /// Callback that stops training after a specified number of timesteps.
 public final class StopTrainingOnMaxTimesteps: Callback {
+    /// Training stops after this many timesteps.
     public let maxTimesteps: Int
+    /// Verbosity level: 0 for none, 1 for info.
     public let verbose: Int
 
     private var stopped: Bool = false
@@ -155,7 +162,9 @@ public final class StopTrainingOnMaxTimesteps: Callback {
 
 /// Callback that stops training after a specified duration.
 public final class StopTrainingOnTimeout: Callback {
+    /// Training stops after this many seconds.
     public let timeout: TimeInterval
+    /// Verbosity level: 0 for none, 1 for info.
     public let verbose: Int
 
     private var startTime: Date?

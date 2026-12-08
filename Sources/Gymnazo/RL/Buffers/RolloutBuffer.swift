@@ -1,5 +1,6 @@
 import MLX
 
+/// Stores on-policy rollouts for ``PPO`` and computes returns and advantages with GAE.
 public struct RolloutBuffer: RolloutBuffering {
     public let bufferSize: Int
     public let observationSpace: any Space
@@ -19,6 +20,13 @@ public struct RolloutBuffer: RolloutBuffering {
     private var advantages: [MLXArray]
     private var returns: [MLXArray]
 
+    /// Creates an empty buffer.
+    ///
+    /// - Parameters:
+    ///   - bufferSize: The number of steps per environment.
+    ///   - observationSpace: The observation space.
+    ///   - actionSpace: The action space.
+    ///   - numEnvs: The number of parallel environments.
     public init(
         bufferSize: Int,
         observationSpace: any Space,
@@ -155,6 +163,7 @@ public struct RolloutBuffer: RolloutBuffering {
         return PreparedRollout(batch: batch)
     }
 
+    /// The stored value estimates and returns, flattened.
     public func valuesAndReturns() -> (values: [Float], returns: [Float]) {
         let valueTensor = MLX.stacked(Array(values.prefix(count)), axis: 0).reshaped([-1])
         let returnTensor = MLX.stacked(Array(returns.prefix(count)), axis: 0).reshaped([-1])

@@ -9,11 +9,13 @@ public final class SquashedDiagGaussianDistribution: Distribution {
     private var mean: MLXArray
     private var logStd: MLXArray
 
+    /// Creates a distribution with no parameters. Set them with ``probaDistribution(meanActions:logStd:)``.
     public init() {
         self.mean = MLXArray([])
         self.logStd = MLXArray([])
     }
 
+    /// Sets the mean and log standard deviation, and returns the distribution.
     @discardableResult
     public func probaDistribution(meanActions: MLXArray, logStd: MLXArray) -> Self {
         self.mean = meanActions
@@ -21,6 +23,7 @@ public final class SquashedDiagGaussianDistribution: Distribution {
         return self
     }
 
+    /// Draws squashed actions and returns them with their log probabilities.
     public func sampleAndLogProb(key: MLXArray? = nil) -> (MLXArray, MLXArray) {
         let std = MLX.exp(logStd)
         let noise: MLXArray
@@ -35,6 +38,7 @@ public final class SquashedDiagGaussianDistribution: Distribution {
         return (actions, logProb)
     }
 
+    /// Returns the squashed mode and its log probability.
     public func modeAndLogProb() -> (MLXArray, MLXArray) {
         let preTanh = mean
         let actions = MLX.tanh(preTanh)

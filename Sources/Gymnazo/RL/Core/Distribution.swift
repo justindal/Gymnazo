@@ -43,6 +43,7 @@ extension Distribution {
         sample(key: nil)
     }
 
+    /// Returns the mode when `deterministic` is `true`, otherwise a sample drawn with `key`.
     public func getActions(deterministic: Bool, key: MLXArray? = nil) -> MLXArray {
         if deterministic {
             return mode()

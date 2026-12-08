@@ -9,12 +9,17 @@ public final class SACCritic: Module, ContinuousCritic {
     public let observationSpace: any Space
     private let _actionSpace: any Space
     public var actionSpace: any Space { _actionSpace }
+    /// Whether image observations are divided by 255.
     public let normalizeImages: Bool
+    /// The hidden layer sizes of each network.
     public let netArch: [Int]
     public let featuresDim: Int
+    /// The number of Q-networks.
     public let nCritics: Int
+    /// Whether the actor and critic share one features extractor.
     public let shareFeaturesExtractor: Bool
 
+    /// The network that extracts features from observations.
     public let featuresExtractor: (any FeaturesExtractor)?
 
     /// Features extractor accessor.
@@ -25,8 +30,10 @@ public final class SACCritic: Module, ContinuousCritic {
         return ext
     }
 
+    /// The Q-networks.
     @ModuleInfo public var qNetworks: [Sequential]
 
+    /// Creates the critic networks.
     public init(
         observationSpace: any Space,
         actionSpace: any Space,
