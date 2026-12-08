@@ -188,7 +188,8 @@ Metal shaders:
 ```sh
 xcodebuild -workspace .swiftpm/xcode/package.xcworkspace \
   -scheme Gymnazo-Package -destination 'platform=macOS,arch=arm64' \
-  -parallel-testing-enabled NO -only-testing:GymnazoTests/MetroRunnerTests \
+  -parallel-testing-enabled NO -skipPackagePluginValidation \
+  -only-testing:GymnazoTests/MetroRunnerTests \
   -only-testing:GymnazoTests/MetroRunnerFidelityTests \
   -only-testing:GymnazoTests/MetroRunnerTraceTests test
 ```

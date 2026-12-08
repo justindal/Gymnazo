@@ -1,6 +1,9 @@
 #if canImport(SwiftUI) && canImport(SpriteKit)
     import SwiftUI
     import SpriteKit
+    #if canImport(_SpriteKit_SwiftUI)
+        import _SpriteKit_SwiftUI
+    #endif
 
     public struct MountainCarView: View {
         let snapshot: MountainCarSnapshot

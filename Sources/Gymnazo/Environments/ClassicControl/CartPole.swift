@@ -1,6 +1,9 @@
 import Foundation
 import MLX
 import SpriteKit
+#if canImport(_SpriteKit_SwiftUI)
+    import _SpriteKit_SwiftUI
+#endif
 
 #if canImport(SwiftUI)
     import SwiftUI
