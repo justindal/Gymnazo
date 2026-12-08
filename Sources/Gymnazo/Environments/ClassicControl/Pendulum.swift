@@ -149,14 +149,13 @@ public struct Pendulum: Env {
     }
 
     public mutating func reset(seed: UInt64? = nil, options: EnvOptions? = nil) throws -> Reset {
+        let xInit = try ResetOptionParser.halfWidth(options, "x_init", default: .pi)
+        let yInit = try ResetOptionParser.halfWidth(options, "y_init", default: 1.0)
         if let seed = seed {
             generator = SeededGenerator(seed: seed)
         } else if generator == nil {
             generator = SeededGenerator(seed: UInt64.random(in: 0..<UInt64.max))
         }
-
-        let xInit = (options?["x_init"] as? Float) ?? Float.pi
-        let yInit = (options?["y_init"] as? Float) ?? 1.0
 
         guard var generator else {
             throw GymnazoError.invalidState("Random generator is unavailable")

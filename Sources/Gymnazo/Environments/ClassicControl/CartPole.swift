@@ -227,18 +227,20 @@ public struct CartPole: Env {
     ///
     /// - Parameters:
     ///   - seed: Optional random seed for reproducibility.
-    ///   - options: Optional dictionary (unused in CartPole).
+    ///   - options: Optional `low` and `high` bounds for the initial state,
+    ///     defaulting to `-0.05` and `0.05` as in Gymnasium.
     /// - Returns: A tuple containing:
     ///   - `obs`: The initial observation `[x, x_dot, theta, theta_dot]`
     ///   - `info`: Empty dictionary
     public mutating func reset(seed: UInt64? = nil, options: EnvOptions? = nil) throws -> Reset {
+        let bounds = try ResetOptionParser.bounds(options, low: -0.05, high: 0.05)
         if let seed {
             self.randomGenerator = SeededGenerator(seed: seed)
         } else if self.randomGenerator == nil {
             self.randomGenerator = SeededGenerator(seed: UInt64.random(in: 0...UInt64.max))
         }
 
-        self.state = (0..<4).map { _ in randomGenerator!.uniform(in: -0.05...0.05) }
+        self.state = (0..<4).map { _ in randomGenerator!.uniform(in: bounds) }
         self.steps_beyond_terminated = nil
 
         return Reset(obs: MLXArray(self.state!), info: [:])

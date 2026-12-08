@@ -143,21 +143,17 @@ public struct Acrobot: Env {
     }
 
     public mutating func reset(seed: UInt64? = nil, options: EnvOptions? = nil) throws -> Reset {
+        let bounds = try ResetOptionParser.bounds(options, low: -0.1, high: 0.1)
         if let seed {
             generator = SeededGenerator(seed: seed)
         } else if generator == nil {
             generator = SeededGenerator(seed: UInt64.random(in: 0...UInt64.max))
         }
 
-        let low: Float = (options?["low"] as? Float) ?? -0.1
-        let high: Float = (options?["high"] as? Float) ?? 0.1
-        guard low <= high else {
-            throw GymnazoError.invalidConfiguration("Acrobot reset low must not exceed high")
-        }
         guard var generator else {
             throw GymnazoError.invalidState("Random generator is unavailable")
         }
-        state = (0..<4).map { _ in generator.uniform(in: low...high) }
+        state = (0..<4).map { _ in generator.uniform(in: bounds) }
         self.generator = generator
 
         return Reset(obs: try getObservation(), info: [:])

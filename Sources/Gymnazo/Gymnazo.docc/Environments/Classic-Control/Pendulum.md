@@ -47,8 +47,10 @@ let env = try await Gymnazo.make("Pendulum", options: [
 
 Reset supports optional bounds:
 
-- `options["x_init"]` (Float, default π): initial angle sampled uniformly from `[-x_init, x_init]`
-- `options["y_init"]` (Float, default 1.0): initial angular velocity sampled uniformly from `[-y_init, y_init]`
+- `options["x_init"]` (number, default π): initial angle sampled uniformly from `[-x_init, x_init]`
+- `options["y_init"]` (number, default 1.0): initial angular velocity sampled uniformly from `[-y_init, y_init]`
+
+Numbers may be `Double`, `Float` or `Int`. Non-numeric, non-finite or negative values throw ``GymnazoError/invalidConfiguration(_:)``.
 
 Note: `"rgb_array"` is currently not implemented for this environment and returns `nil`.
 
