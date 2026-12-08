@@ -22,6 +22,7 @@ Gymnazo provides a collection of environments and utilities for developing and t
 - <doc:Wrappers-Gym>
 - <doc:Vector-Environments>
 - <doc:Rendering-and-Video>
+- <doc:Play-and-Benchmarks>
 
 ### Environment Catalog
 
