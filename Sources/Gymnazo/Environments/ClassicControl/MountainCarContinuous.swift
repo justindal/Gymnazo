@@ -71,15 +71,23 @@ import MLX
 ///
 /// - v0: Initial version release
 public struct MountainCarContinuous: Env {
+    /// The leftmost position.
     public let minPosition: Float = -1.2
+    /// The rightmost position.
     public let maxPosition: Float = 0.6
+    /// The largest speed.
     public let maxSpeed: Float = 0.07
+    /// The position the car must reach.
     public let goalPosition: Float = 0.45
+    /// The velocity the car must have at the goal.
     public let goalVelocity: Float
 
+    /// The force scale of an action.
     public let power: Float = 0.0015
+    /// The gravitational acceleration.
     public let gravity: Float = 0.0025
 
+    /// The current physical state, or `nil` before the first reset.
     public private(set) var state: (position: Float, velocity: Float)? = nil
 
     public let actionSpace: any Space
@@ -91,6 +99,7 @@ public struct MountainCarContinuous: Env {
     private var generator: SeededGenerator?
     private var lastForce: Float? = nil
 
+    /// Rendering metadata, keyed like Gymnasium's `metadata` dictionary.
     public static var metadata: [String: Any] {
         [
             "render_modes": ["human", "rgb_array"],
@@ -98,6 +107,11 @@ public struct MountainCarContinuous: Env {
         ]
     }
 
+    /// Creates the environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode, or `nil` for none.
+    ///   - goal_velocity: The velocity the car must have at the goal.
     public init(renderMode: RenderMode? = nil, goal_velocity: Float = 0.0) {
         self.renderMode = renderMode
         self.goalVelocity = goal_velocity
@@ -202,6 +216,7 @@ public struct MountainCarContinuous: Env {
         }
     }
 
+    /// The state needed to draw the current frame.
     public var currentSnapshot: MountainCarSnapshot {
         guard let state else { return MountainCarSnapshot.zero }
         return MountainCarSnapshot(
@@ -218,6 +233,7 @@ public struct MountainCarContinuous: Env {
         return MLXArray([state.position, state.velocity] as [Float32])
     }
 
+    /// The height of the hill at `position`.
     public static func height(at position: Float) -> Float {
         sin(3 * position) * 0.45 + 0.55
     }

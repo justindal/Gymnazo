@@ -1,3 +1,4 @@
+/// The 2048 puzzle as a typed ``ValueEnvironment``.
 public struct TwentyFortyEightValueEnvironment: ValueEnvironment {
     public let valueObservationSpace: BoxValueSpace
     public let valueActionSpace: DiscreteValueSpace
@@ -5,6 +6,7 @@ public struct TwentyFortyEightValueEnvironment: ValueEnvironment {
     private var model = TwentyFortyEightModel()
     private var isClosed = false
 
+    /// Creates the environment.
     public init() throws {
         self.valueObservationSpace = try BoxValueSpace(
             low: 0,

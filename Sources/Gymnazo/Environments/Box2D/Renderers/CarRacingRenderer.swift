@@ -7,6 +7,7 @@
     public struct CarRacingView: View {
         let snapshot: CarRacingSnapshot
 
+        /// Creates a view of `snapshot`.
         public init(snapshot: CarRacingSnapshot) {
             self.snapshot = snapshot
         }

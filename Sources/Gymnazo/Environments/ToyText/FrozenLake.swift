@@ -108,6 +108,7 @@ public struct FrozenLakeRewardSchedule: Sendable, Equatable, Codable {
     /// Reward for landing on frozen ice or the start tile (`F`, `S`).
     public var frozen: Double
 
+    /// Creates a reward schedule.
     public init(goal: Double = 1, hole: Double = 0, frozen: Double = 0) {
         self.goal = goal
         self.hole = hole
@@ -118,6 +119,11 @@ public struct FrozenLakeRewardSchedule: Sendable, Equatable, Codable {
     public static let standard = FrozenLakeRewardSchedule()
 }
 
+/// Crossing a frozen lake from start to goal without falling into holes, like Gymnasium's `FrozenLake`.
+///
+/// The agent moves left, down, right or up on a grid of start (`S`), frozen (`F`), hole (`H`) and
+/// goal (`G`) tiles. On a slippery lake it may move perpendicular to the chosen direction.
+/// See <doc:FrozenLake>.
 public final class FrozenLake: Env {
     private enum Direction: Int, CaseIterable {
         case left = 0
@@ -134,6 +140,7 @@ public final class FrozenLake: Env {
         MLXArray([Int32(state)])
     }
 
+    /// The built-in maps, keyed by name (`"4x4"`, `"8x8"`).
     public static let MAPS: [String: [String]] = [
         "4x4": ["SFFF", "FHFH", "FFFH", "HFFG"],
         "8x8": [
@@ -233,6 +240,7 @@ public final class FrozenLake: Env {
         return board.map { $0.joined() }
     }
 
+    /// Rendering metadata, keyed like Gymnasium's `metadata` dictionary.
     public static var metadata: [String: Any] {
         [
             "render_modes": ["human", "ansi", "rgb_array"],
@@ -253,6 +261,7 @@ public final class FrozenLake: Env {
         private var lastRGBFrame: CGImage?
     #endif
 
+    /// One possible outcome of an action: its probability, next state, reward and whether it ends the episode.
     public typealias Transition = (prob: Double, nextState: Int, reward: Double, terminated: Bool)
     private let P: [[[Transition]]]
 
@@ -270,6 +279,16 @@ public final class FrozenLake: Env {
         }
     }
 
+    /// Creates the environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode, or `nil` for none.
+    ///   - desc: A custom map, one string per row, or `nil` to use `map_name`.
+    ///   - map_name: The built-in map to use when `desc` is `nil`.
+    ///   - isSlippery: Whether moves can slip perpendicular to the chosen direction.
+    ///   - successRate: The probability of moving in the chosen direction on a slippery lake.
+    ///   - rewardSchedule: The reward of each tile type.
+    /// - Throws: ``GymnazoError`` when the map or success rate is invalid.
     public init(
         renderMode: RenderMode? = nil,
         desc: [String]? = nil,
@@ -393,6 +412,7 @@ public final class FrozenLake: Env {
         self.generator = nil
     }
 
+    /// Creates the environment with Gymnasium's default success rate and rewards.
     public convenience init(
         renderMode: RenderMode? = nil,
         desc: [String]? = nil,
@@ -543,6 +563,7 @@ public final class FrozenLake: Env {
             lastRGBFrame
         }
 
+        /// Renders the current state as an image, or `nil` if drawing fails.
         public func renderRGBArray() -> CGImage? {
             let image = ToyTextImageRenderer.image(frozenLake: currentSnapshot)
             lastRGBFrame = image
@@ -572,10 +593,15 @@ public final class FrozenLake: Env {
 #if canImport(SwiftUI)
     /// Snapshot of the lake grid used by SwiftUI renderers.
     public struct FrozenLakeRenderSnapshot: Sendable {
+        /// The number of rows.
         public let rows: Int
+        /// The number of columns.
         public let cols: Int
+        /// The tile letters, row by row.
         public let tiles: [[Character]]
+        /// The player's state index.
         public let playerIndex: Int
+        /// The last action, or `nil` before the first step.
         public let lastAction: Int?
 
         func tile(at index: Int) -> Character {
@@ -589,6 +615,7 @@ public final class FrozenLake: Env {
     public struct FrozenLakeCanvasView: View {
         let snapshot: FrozenLakeRenderSnapshot
 
+        /// Creates a view of `snapshot`.
         public init(snapshot: FrozenLakeRenderSnapshot) {
             self.snapshot = snapshot
         }

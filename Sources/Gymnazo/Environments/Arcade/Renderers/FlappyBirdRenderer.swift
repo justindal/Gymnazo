@@ -3,9 +3,10 @@
 
     /// A scalable SwiftUI renderer for ``FlappyBirdSnapshot``.
     public struct FlappyBirdView: View {
+        /// The scene to draw.
         public let snapshot: FlappyBirdSnapshot
 
-        /// Creates a renderer for an immutable environment snapshot.
+        /// Creates a view of `snapshot`.
         public init(snapshot: FlappyBirdSnapshot) {
             self.snapshot = snapshot
         }

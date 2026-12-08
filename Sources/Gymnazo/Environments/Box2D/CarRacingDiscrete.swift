@@ -14,7 +14,9 @@ public struct CarRacingDiscrete: Env {
     public var spec: EnvSpec? = nil
     public var renderMode: RenderMode? = nil
 
+    /// The fraction of tiles to visit for a lap to count.
     public let lapCompletePercent: Float
+    /// Whether track and background colors are randomized on reset.
     public let domainRandomize: Bool
 
     private var worldId: b2WorldId?
@@ -33,6 +35,7 @@ public struct CarRacingDiscrete: Env {
 
     private var generator: SeededGenerator?
 
+    /// Rendering metadata, keyed like Gymnasium's `metadata` dictionary.
     public static var metadata: [String: Any] {
         [
             "render_modes": ["human", "rgb_array", "state_pixels"],
@@ -40,6 +43,12 @@ public struct CarRacingDiscrete: Env {
         ]
     }
 
+    /// Creates the environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode, or `nil` for none.
+    ///   - lapCompletePercent: The fraction of tiles to visit for a lap to count.
+    ///   - domainRandomize: Whether track and background colors are randomized on reset.
     public init(
         renderMode: RenderMode? = nil,
         lapCompletePercent: Float = 0.95,
@@ -337,6 +346,7 @@ public struct CarRacingDiscrete: Env {
         }
     }
 
+    /// The state needed to draw the current frame.
     public var currentSnapshot: CarRacingSnapshot? {
         guard let car = car else { return nil }
 

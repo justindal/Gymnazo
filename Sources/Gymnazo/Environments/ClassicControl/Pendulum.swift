@@ -7,16 +7,21 @@ import MLX
 
 /// A snapshot of the Pendulum state for serialization/debugging.
 public struct PendulumSnapshot: Equatable, Sendable {
+    /// The pendulum angle, in radians.
     public let theta: Float
+    /// The angular velocity.
     public let thetaDot: Float
+    /// The last applied torque, or `nil` before the first step.
     public let torque: Float?
 
+    /// Creates a snapshot.
     public init(theta: Float, thetaDot: Float, torque: Float? = nil) {
         self.theta = theta
         self.thetaDot = thetaDot
         self.torque = torque
     }
 
+    /// A snapshot with the pendulum upright and still.
     public static var zero: PendulumSnapshot {
         PendulumSnapshot(theta: 0, thetaDot: 0, torque: nil)
     }
@@ -69,13 +74,20 @@ public struct PendulumSnapshot: Equatable, Sendable {
 /// - `render_mode`: The render mode for visualization. Supported: `"human"`, `"rgb_array"`, or `nil`.
 /// - `g`: Gravitational acceleration. Default is `10.0`.
 public struct Pendulum: Env {
+    /// The largest speed.
     public let maxSpeed: Float = 8.0
+    /// The largest torque.
     public let maxTorque: Float = 2.0
+    /// The simulation time step in seconds.
     public let dt: Float = 0.05
+    /// The gravitational acceleration.
     public let g: Float
+    /// The mass of the pendulum.
     public let m: Float = 1.0
+    /// The length of the pendulum.
     public let l: Float = 1.0
 
+    /// The current physical state, or `nil` before the first reset.
     public private(set) var state: (theta: Float, thetaDot: Float)? = nil
 
     public let actionSpace: any Space
@@ -87,6 +99,7 @@ public struct Pendulum: Env {
     private var generator: SeededGenerator?
     private var lastTorque: Float? = nil
 
+    /// Rendering metadata, keyed like Gymnasium's `metadata` dictionary.
     public static var metadata: [String: Any] {
         [
             "render_modes": ["human", "rgb_array"],
@@ -94,6 +107,11 @@ public struct Pendulum: Env {
         ]
     }
 
+    /// Creates the environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode, or `nil` for none.
+    ///   - g: The gravitational acceleration.
     public init(renderMode: RenderMode? = nil, g: Float = 10.0) {
         self.renderMode = renderMode
         self.g = g
@@ -198,6 +216,7 @@ public struct Pendulum: Env {
 
     public var unwrapped: any Env { self }
 
+    /// The state needed to draw the current frame.
     public var currentSnapshot: PendulumSnapshot? {
         guard let state = state else { return nil }
         return PendulumSnapshot(theta: state.theta, thetaDot: state.thetaDot, torque: lastTorque)
@@ -223,6 +242,7 @@ public struct Pendulum: Env {
 }
 
 #if canImport(SwiftUI)
+    /// A SwiftUI view that draws a Pendulum snapshot.
     public struct PendulumView: View {
         let snapshot: PendulumSnapshot?
 
@@ -231,6 +251,7 @@ public struct Pendulum: Env {
         private let bobRadius: CGFloat = 20
         private let pivotRadius: CGFloat = 8
 
+        /// Creates a view of `snapshot`, or of an empty scene when it is `nil`.
         public init(snapshot: PendulumSnapshot?) {
             self.snapshot = snapshot
         }
