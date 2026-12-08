@@ -3,7 +3,8 @@ import MLX
 /// The 2048 sliding tile puzzle.
 ///
 /// Each action slides the tiles of a 4 × 4 board up, right, down or left, merging equal tiles.
-/// The reward is the value of the tiles merged by the move. See <doc:TwentyFortyEight>.
+/// The reward is the sum of the tiles the move creates by merging, minus 1 when no move is left.
+/// See <doc:TwentyFortyEight>.
 public struct TwentyFortyEight: Env {
     public let actionSpace: any Space
     public let observationSpace: any Space
