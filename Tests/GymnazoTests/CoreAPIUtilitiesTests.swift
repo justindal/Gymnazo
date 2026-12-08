@@ -57,7 +57,7 @@ struct CoreAPIUtilitiesTests {
 
     @Test
     func checkEnvChecksRenderOutput() async throws {
-        let env = try await Gymnazo.make("FrozenLake-v1", renderMode: .ansi)
+        let env = try await Gymnazo.make("FrozenLake-v1", options: ["render_mode": "ansi"])
         let warnings = try Gymnazo.checkEnv(env)
         #expect(warnings.contains { $0.contains("wrapped") })
 
