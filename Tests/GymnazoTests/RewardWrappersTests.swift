@@ -17,7 +17,7 @@ struct RewardWrappersTests {
     @Test
     func testNormalizeRewardIsFinite() async throws {
         let baseEnv = try await Gymnazo.make("CartPole")
-        var env = baseEnv.rewardsNormalized()
+        var env = try baseEnv.rewardsNormalized()
         _ = try env.reset(seed: 0, options: nil)
         let result = try env.step(MLXArray(Int32(0)))
         #expect(result.reward.isFinite)

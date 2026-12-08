@@ -115,7 +115,7 @@ struct WrapperExtensionTests {
     @Test("actionsRescaled creates RescaleAction wrapper")
     func testActionsRescaled() async throws {
         let baseEnv = try await makePendulum()
-        let env = baseEnv.actionsRescaled()
+        let env = try baseEnv.actionsRescaled()
 
         #expect(env is RescaleAction)
     }
@@ -123,7 +123,7 @@ struct WrapperExtensionTests {
     @Test("actionsRescaled with custom range")
     func testActionsRescaledCustom() async throws {
         let baseEnv = try await makePendulum()
-        let env = baseEnv.actionsRescaled(from: (low: 0.0, high: 1.0))
+        let env = try baseEnv.actionsRescaled(from: (low: 0.0, high: 1.0))
 
         #expect(env is RescaleAction)
     }

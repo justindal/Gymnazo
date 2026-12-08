@@ -57,7 +57,7 @@ struct ActionWrappersTests {
     @Test
     func testRescaleAction() async throws {
         let env = DummyBoxEnv(low: 0.0, high: 2.0, shape: [2])
-        var wrapper = RescaleAction(env: env, sourceLow: -1.0, sourceHigh: 1.0)
+        var wrapper = try RescaleAction(env: env, sourceLow: -1.0, sourceHigh: 1.0)
         _ = try wrapper.reset(seed: 0, options: nil)
 
         let action = MLXArray([-1.0 as Float, 1.0 as Float])
