@@ -9,9 +9,14 @@ struct RenderNoiseWrapperTests {
     private func differingPixels(_ a: CGImage, _ b: CGImage) -> Int {
         let x = a.rgbBytes()!
         let y = b.rgbBytes()!
-        return (0..<(x.count / 3)).filter { pixel in
-            (0..<3).contains { x[pixel * 3 + $0] != y[pixel * 3 + $0] }
-        }.count
+        var count = 0
+        for pixel in 0..<(x.count / 3) {
+            let base: Int = pixel * 3
+            if x[base] != y[base] || x[base + 1] != y[base + 1] || x[base + 2] != y[base + 2] {
+                count += 1
+            }
+        }
+        return count
     }
 
     @Test
