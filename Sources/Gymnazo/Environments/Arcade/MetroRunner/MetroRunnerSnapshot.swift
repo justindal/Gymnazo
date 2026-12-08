@@ -16,33 +16,57 @@ public enum MetroRunnerEntityKind: String, Sendable, CaseIterable, Codable {
 
 /// Immutable geometry suitable for rendering outside an environment actor.
 public struct MetroRunnerEntitySnapshot: Sendable, Equatable {
+    /// What the entity is.
     public let kind: MetroRunnerEntityKind
+    /// The lateral position.
     public let x: Double
+    /// The height of the entity's base.
     public let y: Double
+    /// The position along the track.
     public let z: Double
+    /// The lateral size.
     public let width: Double
+    /// The size along the track.
     public let depth: Double
+    /// The vertical size.
     public let height: Double
+    /// The speed along the track, for moving trains.
     public let velocity: Double
+    /// The length of a ramp's slope, or 0 when not a ramp.
     public let rampRun: Double
 }
 
 /// A render-safe state snapshot in simulator world units.
 public struct MetroRunnerSnapshot: Sendable, Equatable {
+    /// The runner's lateral position.
     public let x: Double
+    /// The runner's height.
     public let y: Double
+    /// The height of the surface under the runner.
     public let surface: Double
+    /// The distance travelled along the track.
     public let distance: Double
+    /// The forward speed.
     public let speed: Double
+    /// Whether the runner is on a surface.
     public let grounded: Bool
+    /// Whether the runner is rolling.
     public let rolling: Bool
+    /// Whether the runner is diving down from a jump.
     public let diving: Bool
+    /// Whether the pogo stick is active.
     public let pogo: Bool
+    /// Coins collected.
     public let coins: Int
+    /// The score.
     public let score: Int
+    /// Mystery boxes collected.
     public let mysteryBoxes: Int
+    /// Seconds left on each active power-up.
     public let powers: [MetroRunnerEntityKind: Double]
+    /// Whether the runner crashed.
     public let dead: Bool
+    /// The entities near the runner.
     public let entities: [MetroRunnerEntitySnapshot]
 }
 

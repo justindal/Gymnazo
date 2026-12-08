@@ -3,9 +3,12 @@ import Foundation
 #if canImport(SwiftUI)
     import SwiftUI
 
+    /// A SwiftUI view that draws a 2048 board.
     public struct TwentyFortyEightView: View {
+        /// The board to draw.
         public let snapshot: TwentyFortyEightSnapshot
 
+        /// Creates a view of `snapshot`.
         public init(snapshot: TwentyFortyEightSnapshot) {
             self.snapshot = snapshot
         }

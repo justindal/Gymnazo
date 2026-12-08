@@ -67,9 +67,11 @@ public struct EnvSpec: Sendable {
 
     /// A human-readable name.
     public var displayName: String?
+    /// A description of the environment.
     public var description: String?
     /// The group the environment is listed under.
     public var category: EnvCategory?
+    /// Rendering metadata, keyed like Gymnasium's `metadata` dictionary.
     public var metadata: EnvMetadata
 
     /// The episode return at which the environment counts as solved.

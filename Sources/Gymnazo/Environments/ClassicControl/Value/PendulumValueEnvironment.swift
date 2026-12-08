@@ -2,16 +2,23 @@ import Foundation
 
 /// Typed Swift-state Pendulum environment.
 public struct PendulumValueEnvironment: ValueEnvironment {
+    /// The largest speed.
     public let maxSpeed: Float = 8
+    /// The largest torque.
     public let maxTorque: Float = 2
+    /// The simulation time step in seconds.
     public let dt: Float = 0.05
+    /// The gravitational acceleration.
     public let g: Float
+    /// The mass of the pendulum.
     public let m: Float = 1
+    /// The length of the pendulum.
     public let l: Float = 1
 
     public let valueObservationSpace: BoxValueSpace
     public let valueActionSpace: BoxValueSpace
 
+    /// The current physical state, or `nil` before the first reset.
     public private(set) var state: (theta: Float, thetaDot: Float)?
 
     private var generator: SeededGenerator?

@@ -8,6 +8,10 @@ public struct MetroRunnerValueEnvironment: ValueEnvironment {
     public let valueActionSpace: DiscreteValueSpace
     private var model: MetroRunnerModel
 
+    /// Creates the environment.
+    ///
+    /// - Parameter config: Layout, timing and reward settings.
+    /// - Throws: ``GymnazoError`` when the configuration is invalid.
     public init(config: MetroRunnerConfig = MetroRunnerConfig()) throws {
         self.model = try MetroRunnerModel(config: config)
         self.valueObservationSpace = try MetroRunnerObservation.space()
@@ -24,6 +28,7 @@ public struct MetroRunnerValueEnvironment: ValueEnvironment {
 
     public mutating func close() { model.closed = true }
 
+    /// The state needed to draw the current frame.
     public var currentSnapshot: MetroRunnerSnapshot { model.snapshot }
 
     /// Adapts structured observations to the float tensor required by Gymnazo's vector trainers.

@@ -43,24 +43,39 @@ import MLX
 /// - Termination: -cos(theta1) - cos(theta2 + theta1) > 1.0
 /// - Truncation: Episode length > 500
 public struct Acrobot: Env {
+    /// The simulation time step in seconds.
     public let dt: Float = 0.2
+    /// The length of the first link.
     public let linkLength1: Float = 1.0
+    /// The length of the second link.
     public let linkLength2: Float = 1.0
+    /// The mass of the first link.
     public let linkMass1: Float = 1.0
+    /// The mass of the second link.
     public let linkMass2: Float = 1.0
+    /// The position of the first link's center of mass.
     public let linkCOMPos1: Float = 0.5
+    /// The position of the second link's center of mass.
     public let linkCOMPos2: Float = 0.5
+    /// The moment of inertia of each link.
     public let linkMOI: Float = 1.0
+    /// The gravitational acceleration.
     public let gravity: Float = 9.8
 
+    /// The largest angular velocity of the first joint.
     public let maxVel1: Float = 4 * Float.pi
+    /// The largest angular velocity of the second joint.
     public let maxVel2: Float = 9 * Float.pi
 
+    /// The torque each discrete action applies.
     public let availableTorques: [Float] = [-1.0, 0.0, 1.0]
+    /// The bound of uniform noise added to the torque.
     public let torqueNoiseMax: Float
 
+    /// Which dynamics to use: `"book"` or `"nips"`.
     public var bookOrNips: String = "book"
 
+    /// The current physical state, or `nil` before the first reset.
     public var state: [Float]? = nil
 
     public let actionSpace: any Space
@@ -71,6 +86,7 @@ public struct Acrobot: Env {
 
     private var generator: SeededGenerator?
 
+    /// Rendering metadata, keyed like Gymnasium's `metadata` dictionary.
     public static var metadata: [String: Any] {
         [
             "render_modes": ["human", "rgb_array"],
@@ -78,6 +94,11 @@ public struct Acrobot: Env {
         ]
     }
 
+    /// Creates the environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode, or `nil` for none.
+    ///   - torque_noise_max: The bound of uniform noise added to the torque.
     public init(renderMode: RenderMode? = nil, torque_noise_max: Float = 0.0) {
         self.renderMode = renderMode
         self.torqueNoiseMax = torque_noise_max
@@ -281,6 +302,7 @@ public struct Acrobot: Env {
         }
     }
 
+    /// The state needed to draw the current frame.
     public var currentSnapshot: AcrobotSnapshot {
         guard let s = state else { return AcrobotSnapshot.zero }
         return AcrobotSnapshot(
@@ -292,12 +314,18 @@ public struct Acrobot: Env {
     }
 }
 
+/// The state needed to draw an Acrobot frame.
 public struct AcrobotSnapshot: Sendable, Equatable {
+    /// The angle of the first joint.
     public let theta1: Float
+    /// The angle of the second joint, relative to the first link.
     public let theta2: Float
+    /// The length of the first link.
     public let linkLength1: Float
+    /// The length of the second link.
     public let linkLength2: Float
 
+    /// A snapshot with both links hanging down.
     public static let zero = AcrobotSnapshot(
         theta1: 0,
         theta2: 0,
@@ -332,10 +360,12 @@ public struct AcrobotSnapshot: Sendable, Equatable {
         import _SpriteKit_SwiftUI
     #endif
 
+    /// A SwiftUI view that draws an Acrobot snapshot.
     public struct AcrobotView: View {
         let snapshot: AcrobotSnapshot
         @State private var scene = AcrobotScene()
 
+        /// Creates a view of `snapshot`.
         public init(snapshot: AcrobotSnapshot) {
             self.snapshot = snapshot
         }
@@ -361,6 +391,7 @@ public struct AcrobotSnapshot: Sendable, Equatable {
         }
     }
 
+    /// The SpriteKit scene behind ``AcrobotView``.
     public class AcrobotScene: SKScene {
         var snapshot: AcrobotSnapshot = .zero
 
@@ -384,12 +415,14 @@ public struct AcrobotSnapshot: Sendable, Equatable {
             return nil
         }
 
+        /// Resizes the scene and redraws it.
         public func resize(to newSize: CGSize) {
             guard newSize.width > 0 && newSize.height > 0 else { return }
             self.size = newSize
             rebuildScene()
         }
 
+        /// Redraws the scene for a new snapshot.
         public func updateSnapshot(_ newSnapshot: AcrobotSnapshot) {
             self.snapshot = newSnapshot
             updatePositions()

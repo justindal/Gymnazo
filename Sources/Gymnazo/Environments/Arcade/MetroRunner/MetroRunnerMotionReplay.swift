@@ -5,6 +5,7 @@ import Foundation
 /// This fixture requires a centered, grounded, unpowered start at track height zero without contacts.
 /// It retains the capture's initial position and time; it does not establish original-game fidelity.
 public enum MetroRunnerMotionReplay {
+    /// The identifier of the captured scenario this replay targets.
     public static let targetUUID = "4f9aeb54-055f-3708-89f0-6405a08627f9"
 
     /// Writes a simulator JSONL trace without overwriting an existing file.

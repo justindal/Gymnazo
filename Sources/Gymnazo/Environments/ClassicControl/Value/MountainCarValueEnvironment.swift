@@ -2,17 +2,25 @@ import Foundation
 
 /// Typed Swift-state MountainCar environment.
 public struct MountainCarValueEnvironment: ValueEnvironment {
+    /// The leftmost position.
     public let minPosition: Float = -1.2
+    /// The rightmost position.
     public let maxPosition: Float = 0.6
+    /// The largest speed.
     public let maxSpeed: Float = 0.07
+    /// The position the car must reach.
     public let goalPosition: Float = 0.5
+    /// The velocity the car must have at the goal.
     public let goalVelocity: Float
+    /// The force of an accelerate action.
     public let force: Float = 0.001
+    /// The gravitational acceleration.
     public let gravity: Float = 0.0025
 
     public let valueObservationSpace: BoxValueSpace
     public let valueActionSpace: DiscreteValueSpace
 
+    /// The current physical state, or `nil` before the first reset.
     public private(set) var state: [Float]?
 
     private var generator: SeededGenerator?

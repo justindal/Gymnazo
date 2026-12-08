@@ -79,7 +79,9 @@ public final class CliffWalking: Env {
     private static let numStates = numRows * numCols
     private static let numActions = 4
 
+    /// The state the agent starts in.
     public static let startState = 36
+    /// The state that ends the episode.
     public static let goalState = 47
 
     private static let positionDeltas: [(dRow: Int, dCol: Int)] = [
@@ -97,6 +99,7 @@ public final class CliffWalking: Env {
         MLXArray([Int32(state)])
     }
 
+    /// Rendering metadata, keyed like Gymnasium's `metadata` dictionary.
     public static var metadata: [String: Any] {
         [
             "render_modes": ["human", "ansi", "rgb_array"],
@@ -124,6 +127,11 @@ public final class CliffWalking: Env {
         private var lastRGBFrame: CGImage?
     #endif
 
+    /// Creates the environment.
+    ///
+    /// - Parameters:
+    ///   - renderMode: The render mode, or `nil` for none.
+    ///   - isSlippery: Whether moves can slip perpendicular to the chosen direction.
     public init(
         renderMode: RenderMode? = nil,
         isSlippery: Bool = false
@@ -152,10 +160,12 @@ public final class CliffWalking: Env {
         }
     }
 
+    /// Returns the state index of a grid position.
     public static func positionToState(row: Int, col: Int) -> Int {
         row * numCols + col
     }
 
+    /// Returns the grid position of a state index.
     public static func stateToPosition(_ state: Int) -> (row: Int, col: Int) {
         let row = state / numCols
         let col = state % numCols
@@ -245,6 +255,7 @@ public final class CliffWalking: Env {
         )
     }
 
+    /// Renders the grid as text.
     public func renderAnsi() -> String {
         _renderText()
     }
@@ -314,16 +325,19 @@ public final class CliffWalking: Env {
     }
 
     #if canImport(SwiftUI)
+        /// The most recently rendered image.
         public var latestRGBFrame: CGImage? {
             lastRGBFrame
         }
 
+        /// Renders the current state as an image, or `nil` if drawing fails.
         public func renderRGBArray() -> CGImage? {
             let image = ToyTextImageRenderer.image(cliffWalking: currentSnapshot)
             lastRGBFrame = image
             return image
         }
 
+        /// The state needed to draw the current frame.
         public var currentSnapshot: CliffWalkingRenderSnapshot {
             let (row, col) = Self.stateToPosition(s)
             return CliffWalkingRenderSnapshot(
@@ -333,6 +347,7 @@ public final class CliffWalking: Env {
             )
         }
 
+        /// Returns a SwiftUI view of the current state.
         @MainActor
         public func humanView() -> CliffWalkingCanvasView {
             CliffWalkingCanvasView(snapshot: currentSnapshot)
@@ -343,15 +358,20 @@ public final class CliffWalking: Env {
 #if canImport(SwiftUI)
     /// CliffWalking SwiftUI Snapshot
     public struct CliffWalkingRenderSnapshot: Sendable, Equatable {
+        /// The player's row.
         public let playerRow: Int
+        /// The player's column.
         public let playerCol: Int
+        /// The last action, or `nil` before the first step.
         public let lastAction: Int?
     }
 
     /// SwiftUI Canvas view
     public struct CliffWalkingCanvasView: View {
+        /// The state to draw.
         public let snapshot: CliffWalkingRenderSnapshot
 
+        /// Creates a view of `snapshot`.
         public init(snapshot: CliffWalkingRenderSnapshot) {
             self.snapshot = snapshot
         }

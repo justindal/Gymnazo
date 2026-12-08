@@ -5,10 +5,12 @@
         import _SpriteKit_SwiftUI
     #endif
 
+    /// A SwiftUI view that draws a MountainCar snapshot.
     public struct MountainCarView: View {
         let snapshot: MountainCarSnapshot
         @State private var scene = MountainCarScene()
 
+        /// Creates a view of `snapshot`.
         public init(snapshot: MountainCarSnapshot) {
             self.snapshot = snapshot
         }
@@ -34,6 +36,7 @@
         }
     }
 
+    /// The SpriteKit scene behind ``MountainCarView``.
     public class MountainCarScene: SKScene {
         var snapshot: MountainCarSnapshot = .zero
 
@@ -58,12 +61,14 @@
             return nil
         }
 
+        /// Resizes the scene and redraws it.
         public func resize(to newSize: CGSize) {
             guard newSize.width > 0 && newSize.height > 0 else { return }
             self.size = newSize
             rebuildScene()
         }
 
+        /// Redraws the scene for a new snapshot.
         public func updateSnapshot(_ newSnapshot: MountainCarSnapshot) {
             self.snapshot = newSnapshot
             updatePositions()
