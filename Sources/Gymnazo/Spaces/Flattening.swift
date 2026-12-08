@@ -30,7 +30,8 @@ private func makeSampleTypeError(
 
 /// Returns a space equivalent to `space` with its leaf components flattened where possible.
 ///
-/// Spaces like ``Box``, ``Discrete``, ``MultiBinary``, ``MultiDiscrete``, ``Tuple``, ``Dict``, and ``TextSpace`` flatten to a single ``Box``.
+/// Spaces like ``Box``, ``Discrete``, ``MultiBinary``, ``MultiDiscrete``, ``Tuple``, ``Dict``, ``OneOf``, and ``TextSpace`` flatten to a single ``Box``.
+/// - ``OneOf`` flattens to `[index, subSample..., zeroPadding...]` sized for its largest sub-space.
 /// - ``SequenceSpace`` and ``Graph`` preserve their structure and flatten their element/node/edge spaces.
 public func flatten_space(_ space: any Space) throws -> any Space {
     if let box = space as? Box {
@@ -41,7 +42,7 @@ public func flatten_space(_ space: any Space) throws -> any Space {
     }
 
     if space is Discrete || space is MultiDiscrete || space is MultiBinary || space is Tuple
-        || space is Dict || space is TextSpace
+        || space is Dict || space is TextSpace || space is OneOf
     {
         let (low, high, dtype) = try flattenBoxBounds(space)
         let lowArr = MLXArray(low).asType(dtype)
@@ -273,6 +274,33 @@ private func flattenBoxBounds(_ space: any Space) throws -> (
         return (low: low, high: high, dtype: .float32)
     }
 
+    if let oneOf = space as? OneOf {
+        var width = 0
+        var overallLow = Float.infinity
+        var overallHigh = -Float.infinity
+        for s in oneOf.spaces {
+            guard let box = try flattenSpaceToBox(s) else {
+                throw GymnazoError.unsupportedSpaceOperation(
+                    operation: "flattenBoxBounds.one_of_element",
+                    spaceType: spaceTypeName(s)
+                )
+            }
+            let (l, h, _) = flattenBoxBounds(box)
+            width = max(width, l.count)
+            overallLow = min(overallLow, l.min() ?? overallLow)
+            overallHigh = max(overallHigh, h.max() ?? overallHigh)
+        }
+        if overallLow > overallHigh {
+            overallLow = 0
+            overallHigh = 0
+        }
+        return (
+            low: [0] + [Float](repeating: overallLow, count: width),
+            high: [Float(oneOf.spaces.count - 1)] + [Float](repeating: overallHigh, count: width),
+            dtype: .float32
+        )
+    }
+
     throw GymnazoError.unsupportedSpaceOperation(
         operation: "flattenBoxBounds",
         spaceType: spaceTypeName(space)
@@ -426,6 +454,30 @@ private func flattenToBox(space: any Space, sample: Any) throws -> MLXArray {
         return concatenateFlat(parts)
     }
 
+    if let oneOf = space as? OneOf {
+        guard let x = sample as? OneOfSample else {
+            throw makeSampleTypeError(
+                operation: "flattenToBox.oneOf",
+                expected: String(describing: OneOfSample.self),
+                actual: sample
+            )
+        }
+        guard oneOf.spaces.indices.contains(x.index) else {
+            throw GymnazoError.invalidState("The one-of sample index is out of range.")
+        }
+        let part = try flatten(space: oneOf.spaces[x.index], sample: x.value)
+        guard let arr = part as? MLXArray else {
+            throw makeSampleTypeError(
+                operation: "flattenToBox.oneOf_value",
+                expected: String(describing: MLXArray.self),
+                actual: part
+            )
+        }
+        let width = try flatdim(oneOf) - 1
+        let padding = MLXArray([Float](repeating: 0, count: width - arr.size))
+        return concatenateFlat([MLXArray([Float(x.index)]), arr, padding])
+    }
+
     throw GymnazoError.unsupportedSpaceOperation(
         operation: "flattenToBox",
         spaceType: spaceTypeName(space)
@@ -520,6 +572,22 @@ private func unflattenFromBox(space: any Space, flat: MLXArray) throws -> Any {
             offset += d
         }
         return out
+    }
+
+    if let oneOf = space as? OneOf {
+        let vals = flat.asType(.float32).reshaped([-1]).asArray(Float.self)
+        guard let first = vals.first, first.rounded() == first, first >= 0,
+            first < Float(oneOf.spaces.count)
+        else {
+            throw GymnazoError.invalidState("The flattened one-of index is out of range.")
+        }
+        let index = Int(first)
+        let d = try flatdim(oneOf.spaces[index])
+        let part = MLXArray(Array(vals[1..<(1 + d)])).asType(.float32)
+        return OneOfSample(
+            index: index,
+            value: try unflatten(space: oneOf.spaces[index], flattened: part)
+        )
     }
 
     throw GymnazoError.unsupportedSpaceOperation(

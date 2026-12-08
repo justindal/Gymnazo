@@ -14,6 +14,9 @@ func packedElementCount(of space: any Space) -> Int? {
     if let tuple = space as? Tuple {
         return packedElementCount(of: tuple.spaces)
     }
+    if let oneOf = space as? OneOf {
+        return oneOf.packedSize
+    }
     return space.shape?.reduce(1, *)
 }
 
@@ -54,11 +57,17 @@ func packedContains(_ x: MLXArray, spaces: [any Space]) -> Bool {
     return offset == flat.size
 }
 
-private func packedSliceContains(_ slice: MLXArray, space: any Space) -> Bool {
+/// Returns whether one flat slice of a packed sample belongs to a sub-space.
+///
+/// - Parameters:
+///   - slice: The flat slice holding the sub-sample.
+///   - space: The sub-space the slice should belong to.
+/// - Returns: `true` when the reshaped and dtype-restored slice belongs to the space.
+func packedSliceContains(_ slice: MLXArray, space: any Space) -> Bool {
     if let erased = space as? AnySpace {
         return packedSliceContains(slice, space: erased.base)
     }
-    if space is Dict || space is Tuple {
+    if space is Dict || space is Tuple || space is OneOf {
         return space.contains(slice)
     }
     guard let shape = space.shape else { return false }
