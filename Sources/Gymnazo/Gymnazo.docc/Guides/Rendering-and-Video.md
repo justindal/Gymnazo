@@ -98,6 +98,21 @@ if case .collection(let frames) = try env.render() {
 
 `depth_array` and `depth_array_list` work the same way for environments that render depth frames as ``RenderOutput/depthArray(_:)`` (an `MLXArray` of shape `[height, width]`). No bundled environment renders depth; the modes are there for custom environments.
 
+## Noisy Frames
+
+``AddWhiteNoise`` and ``ObstructView`` match Gymnasium's wrappers of the same names. Both need `rgb_array` and change what `render()` returns, so combined with ``AddRenderObservation`` they make pixel observations noisy:
+
+- ``AddWhiteNoise`` replaces the whole frame with random pixels with probability `probabilityOfNoisePerStep`.
+- ``ObstructView`` replaces `obstructedPixelsRatio` of the pixels in every frame.
+
+```swift
+var env = try AddRenderObservation(
+    env: CartPole(renderMode: .rgbArray).viewObstructed(obstructedPixelsRatio: 0.2)
+)
+```
+
+Pass `isNoiseGrayscale: true` for gray noise. The noise is reseeded from the reset seed.
+
 ## Topics
 
 ### Video
@@ -118,4 +133,6 @@ if case .collection(let frames) = try env.render() {
 
 - ``AddRenderObservation``
 - ``RenderCollection``
+- ``AddWhiteNoise``
+- ``ObstructView``
 - ``RenderOutput``
