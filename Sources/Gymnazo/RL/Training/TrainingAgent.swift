@@ -1,0 +1,66 @@
+import Foundation
+import MLX
+
+/// The agent being trained, as seen by a ``Callback``.
+///
+/// Algorithms pass one to ``Callback/onAttach(to:)`` before training starts. It stays
+/// valid only while that training run is active.
+public final class TrainingAgent {
+    /// The logger passed to `learn`, if any.
+    public let logger: (any Logger)?
+
+    /// Rewards and lengths of recently finished training episodes.
+    public let episodes: EpisodeMonitor
+
+    private let predictAction: (MLXArray, Bool) -> MLXArray
+    private let saveCheckpoint: (URL) throws -> Void
+
+    init(
+        logger: (any Logger)?,
+        episodes: EpisodeMonitor,
+        predict: @escaping (MLXArray, Bool) -> MLXArray,
+        save: @escaping (URL) throws -> Void
+    ) {
+        self.logger = logger
+        self.episodes = episodes
+        self.predictAction = predict
+        self.saveCheckpoint = save
+    }
+
+    /// Returns the agent's current action for an observation, ready to pass to `step`.
+    ///
+    /// - Parameters:
+    ///   - observation: An environment observation.
+    ///   - deterministic: Whether to return the best known action instead of exploring.
+    public func predict(observation: MLXArray, deterministic: Bool = true) -> MLXArray {
+        predictAction(observation, deterministic)
+    }
+
+    /// Runs the current policy on a separate environment.
+    ///
+    /// - Parameters:
+    ///   - env: The environment to evaluate on.
+    ///   - episodes: Number of episodes to run.
+    ///   - deterministic: Whether to use deterministic actions.
+    ///   - render: Whether to render the environment during evaluation.
+    /// - Returns: Evaluation statistics.
+    public func evaluate(
+        on env: inout any Env,
+        episodes: Int = 10,
+        deterministic: Bool = true,
+        render: Bool = false
+    ) throws -> EvaluationResult {
+        try runEvaluation(env: &env, episodes: episodes, render: render) {
+            predictAction($0, deterministic)
+        }
+    }
+
+    /// Saves a checkpoint directory that the algorithm's `load(from:)` can read.
+    ///
+    /// The replay buffer is left out to keep periodic checkpoints small.
+    ///
+    /// - Parameter directory: The directory to create or overwrite.
+    public func save(to directory: URL) throws {
+        try saveCheckpoint(directory)
+    }
+}

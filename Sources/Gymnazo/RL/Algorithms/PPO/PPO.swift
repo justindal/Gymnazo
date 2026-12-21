@@ -32,7 +32,8 @@ public actor PPO {
     var progressRemaining: Double = 1.0
 
     var shouldContinue: Bool = true
-    private var isSessionRunning = false
+    private(set) var isSessionRunning = false
+    var callbackRunner: CallbackRunner?
     var key: MLXArray
     private var batchGenerator: SeededGenerator
     private var compiledTrainStep: (([MLXArray]) -> [MLXArray])?
@@ -247,6 +248,7 @@ public actor PPO {
                 let done = step.terminated || step.truncated
                 if done {
                     await callbacks?.onEpisodeEnd?(episodeReward, episodeLength)
+                    callbackRunner?.episodeEnded(reward: episodeReward, length: episodeLength)
                     episodeReward = 0.0
                     episodeLength = 0
                     lastObs = try environment.reset().obs
@@ -265,6 +267,11 @@ public actor PPO {
                         shouldContinue = false
                         break
                     }
+                }
+
+                if callbackRunner?.step(timesteps: timesteps) == false {
+                    shouldContinue = false
+                    break
                 }
 
                 if let onSnapshot = callbacks?.onSnapshot {
@@ -298,23 +305,27 @@ public actor PPO {
     ///   - episodes: Number of episodes to evaluate.
     ///   - deterministic: If `true` (default), uses the mode action instead of sampling.
     ///   - callbacks: Optional callbacks for step and episode events.
+    /// - Returns: Statistics for the completed episodes, including when stopped early.
+    @discardableResult
     public func evaluate(
         episodes: Int,
         deterministic: Bool = true,
         callbacks: EvaluateCallbacks? = nil
-    ) async throws {
+    ) async throws -> EvaluationResult {
         try beginSession()
         defer { endSession() }
         guard var environment = env else {
             throw GymnazoError.invalidState("PPO.evaluate requires an environment.")
         }
 
+        var recorder = EvaluationRecorder()
         for _ in 0..<episodes {
             try Task.checkCancellation()
             var obs = try environment.reset().obs
             var done = false
             var episodeReward: Double = 0.0
             var episodeLength: Int = 0
+            var episodeSuccess: Bool?
 
             while !done {
                 try Task.checkCancellation()
@@ -324,6 +335,7 @@ public actor PPO {
                 episodeLength += 1
                 done = step.terminated || step.truncated
                 obs = step.obs
+                episodeSuccess = step.info["is_success"]?.bool ?? episodeSuccess
 
                 if let onSnapshot = callbacks?.onSnapshot {
                     if let output = try? environment.render() {
@@ -336,15 +348,18 @@ public actor PPO {
                 if let onStep = callbacks?.onStep {
                     if !(await onStep()) {
                         self.env = environment
-                        return
+                        return recorder.result
                     }
                 }
             }
 
+            recorder.append(
+                reward: episodeReward, length: episodeLength, success: episodeSuccess)
             await callbacks?.onEpisodeEnd?(episodeReward, episodeLength)
         }
 
         self.env = environment
+        return recorder.result
     }
 
     /// Returns an action for the given observation.
@@ -459,7 +474,7 @@ public actor PPO {
         }
     }
 
-    private func inferenceAction(observation: MLXArray, deterministic: Bool) -> MLXArray {
+    func inferenceAction(observation: MLXArray, deterministic: Bool) -> MLXArray {
         policy.setTrainingMode(false)
         let action = policy.forward(
             obs: observation,
@@ -515,6 +530,7 @@ public actor PPO {
         guard rolloutBuffer.count > 0 else { return }
 
         await callbacks?.onPhase?(compiledTrainStep == nil ? .compiling : .updating)
+        callbackRunner?.collectionEnded()
         policy.setTrainingMode(true)
         defer { policy.setTrainingMode(false) }
         let lr = Float(learningRate.value(at: progressRemaining))
@@ -553,7 +569,10 @@ public actor PPO {
             if !continueTraining { break }
         }
         await callbacks?.onPhase?(.collecting)
-        guard let onTrain = callbacks?.onTrain else { return }
+        callbackRunner?.collectionStarted()
+        guard callbacks?.onTrain != nil || callbackRunner?.recordsMetrics == true else {
+            return
+        }
         let means = MLX.mean(MLX.stacked(metricRows), axis: 0).asArray(Float.self)
 
         let bufferStats = (
@@ -578,7 +597,8 @@ public actor PPO {
             "train/explained_variance": explainedVariance,
         ]
 
-        await onTrain(metrics)
+        await callbacks?.onTrain?(metrics)
+        callbackRunner?.trained(metrics)
     }
 
     private func buildTrainStep() -> ([MLXArray]) -> [MLXArray] {

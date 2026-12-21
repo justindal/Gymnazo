@@ -41,13 +41,21 @@ public struct EvalCallbackConfig: Sendable {
 ///
 /// Evaluates the current policy on a separate evaluation environment and optionally
 /// saves the best model based on mean reward.
-public final class EvalCallback<P: Policy>: Callback {
+///
+/// Pass it to an algorithm's `learn` to evaluate the agent being trained:
+///
+/// ```swift
+/// let evaluation = EvalCallback(evalEnv: evalEnv, bestModelSavePath: bestURL)
+/// try await model.learn(totalTimesteps: 50_000, callbacks: [evaluation])
+/// ```
+public final class EvalCallback: Callback {
     public let config: EvalCallbackConfig
     public let bestModelSavePath: URL?
     public var logger: (any Logger)?
 
     private var evalEnv: any Env
-    private let policy: P
+    private var evaluate: ((inout any Env, EvalCallbackConfig) throws -> EvaluationResult)?
+    private var save: ((URL) throws -> Void)?
     private var bestMeanReward: Double = -.infinity
     private var bestSavedMeanReward: Double = -.infinity
     private var lastEvalTimestep: Int = 0
@@ -59,15 +67,34 @@ public final class EvalCallback<P: Policy>: Callback {
     /// Number of evaluations performed.
     public var evaluationCount: Int { evalCount }
 
-    /// Creates an evaluation callback.
+    /// Creates a callback that evaluates the agent passed to `learn`.
+    ///
+    /// - Parameters:
+    ///   - evalEnv: Environment for evaluation (separate from training).
+    ///   - config: Evaluation configuration.
+    ///   - bestModelSavePath: Directory for the best agent checkpoint (optional).
+    ///   - logger: Logger for evaluation metrics. Defaults to the logger passed to `learn`.
+    public init(
+        evalEnv: any Env,
+        config: EvalCallbackConfig = EvalCallbackConfig(),
+        bestModelSavePath: URL? = nil,
+        logger: (any Logger)? = nil
+    ) {
+        self.evalEnv = evalEnv
+        self.config = config
+        self.bestModelSavePath = bestModelSavePath
+        self.logger = logger
+    }
+
+    /// Creates a callback that evaluates a given policy, for custom training loops.
     ///
     /// - Parameters:
     ///   - evalEnv: Environment for evaluation (separate from training).
     ///   - policy: The policy to evaluate.
     ///   - config: Evaluation configuration.
-    ///   - bestModelSavePath: Path to save the best model (optional).
+    ///   - bestModelSavePath: File for the best policy weights (optional).
     ///   - logger: Logger for recording evaluation metrics.
-    public init(
+    public init<P: Policy>(
         evalEnv: any Env,
         policy: P,
         config: EvalCallbackConfig = EvalCallbackConfig(),
@@ -75,14 +102,35 @@ public final class EvalCallback<P: Policy>: Callback {
         logger: (any Logger)? = nil
     ) {
         self.evalEnv = evalEnv
-        self.policy = policy
         self.config = config
         self.bestModelSavePath = bestModelSavePath
         self.logger = logger
+        self.evaluate = { env, config in
+            try evaluatePolicy(
+                policy: policy, env: &env, nEvalEpisodes: config.nEvalEpisodes,
+                deterministic: config.deterministic, render: config.render)
+        }
+        self.save = { try policy.save(to: $0) }
+    }
+
+    public func onAttach(to agent: TrainingAgent) {
+        if evaluate == nil {
+            evaluate = { env, config in
+                try agent.evaluate(
+                    on: &env, episodes: config.nEvalEpisodes,
+                    deterministic: config.deterministic, render: config.render)
+            }
+            save = { try agent.save(to: $0) }
+        }
+        if logger == nil { logger = agent.logger }
+    }
+
+    public func onTrainingStart(locals: CallbackLocals) {
+        lastEvalTimestep = locals.numTimesteps
     }
 
     public func onStep(locals: CallbackLocals) -> Bool {
-        if locals.numTimesteps - lastEvalTimestep < config.evalFreq {
+        guard let evaluate, locals.numTimesteps - lastEvalTimestep >= config.evalFreq else {
             return true
         }
 
@@ -90,13 +138,7 @@ public final class EvalCallback<P: Policy>: Callback {
         evalCount += 1
 
         do {
-            let result = try evaluatePolicy(
-                policy: policy,
-                env: &evalEnv,
-                nEvalEpisodes: config.nEvalEpisodes,
-                deterministic: config.deterministic,
-                render: config.render
-            )
+            let result = try evaluate(&evalEnv, config)
 
             logger?.record(LogKey.Eval.meanReward, value: result.meanReward)
             logger?.record(LogKey.Eval.stdReward, value: result.stdReward)
@@ -117,7 +159,7 @@ public final class EvalCallback<P: Policy>: Callback {
                         "Saving model at mean reward \(String(format: "%.2f", result.meanReward))..."
                     )
                 }
-                try policy.save(to: savePath)
+                try save?(savePath)
                 bestSavedMeanReward = result.meanReward
             }
         } catch {

@@ -18,10 +18,11 @@ public actor TabularAgent {
     private var qTable: MLXArray
     private var key: MLXArray
     private var explorationRate: Double
-    private var timesteps: Int = 0
+    private(set) var timesteps: Int = 0
     private var totalTimesteps: Int = 0
     private var shouldContinue: Bool = true
-    private var isSessionRunning = false
+    private(set) var isSessionRunning = false
+    var callbackRunner: CallbackRunner?
 
     public init(
         updateRule: UpdateRule,
@@ -181,6 +182,7 @@ public actor TabularAgent {
                 explorationRate = max(config.minEpsilon, explorationRate * config.epsilonDecay)
 
                 await callbacks?.onEpisodeEnd?(episodeReward, episodeLength)
+                callbackRunner?.episodeEnded(reward: episodeReward, length: episodeLength)
                 episodeReward = 0
                 episodeLength = 0
 
@@ -200,6 +202,8 @@ public actor TabularAgent {
                 if !cont { break }
             }
 
+            if callbackRunner?.step(timesteps: timesteps) == false { break }
+
             if let onSnapshot = callbacks?.onSnapshot {
                 if let output = try? environment.render() {
                     if case .other(let snapshot) = output {
@@ -212,23 +216,33 @@ public actor TabularAgent {
         self.env = environment
     }
 
+    /// Evaluates the current policy for the given number of episodes.
+    ///
+    /// - Parameters:
+    ///   - episodes: Number of episodes to run.
+    ///   - deterministic: If `true` (default), never explores.
+    ///   - callbacks: Optional callbacks for step and episode events.
+    /// - Returns: Statistics for the completed episodes, including when stopped early.
+    @discardableResult
     public func evaluate(
         episodes: Int,
         deterministic: Bool = true,
         callbacks: EvaluateCallbacks? = nil
-    ) async throws {
+    ) async throws -> EvaluationResult {
         try beginSession()
         defer { endSession() }
         guard var environment = env else {
             throw GymnazoError.invalidState("TabularAgent.evaluate requires an environment.")
         }
 
+        var recorder = EvaluationRecorder()
         for _ in 0..<episodes {
             try Task.checkCancellation()
             var obs = try environment.reset().obs
             var done = false
             var episodeReward: Double = 0
             var episodeLength: Int = 0
+            var episodeSuccess: Bool?
 
             while !done {
                 try Task.checkCancellation()
@@ -241,6 +255,7 @@ public actor TabularAgent {
                 episodeLength += 1
                 done = step.terminated || step.truncated
                 obs = step.obs
+                episodeSuccess = step.info["is_success"]?.bool ?? episodeSuccess
 
                 if let onSnapshot = callbacks?.onSnapshot {
                     if let output = try? environment.render() {
@@ -253,15 +268,18 @@ public actor TabularAgent {
                 if let onStep = callbacks?.onStep {
                     if !(await onStep()) {
                         self.env = environment
-                        return
+                        return recorder.result
                     }
                 }
             }
 
+            recorder.append(
+                reward: episodeReward, length: episodeLength, success: episodeSuccess)
             await callbacks?.onEpisodeEnd?(episodeReward, episodeLength)
         }
 
         self.env = environment
+        return recorder.result
     }
 
     public func predict(state: Int32, deterministic: Bool = true) -> Int32 {
@@ -276,6 +294,11 @@ public actor TabularAgent {
         }
         let action = MLX.argMax(qTable[Int(state)], stream: .cpu).asType(.int32, stream: .cpu)
         return action.scalarValue(Int32.self)
+    }
+
+    func inferenceAction(observation: MLXArray, deterministic: Bool) -> MLXArray {
+        let state = flatIndex(for: observation).scalarValue(Int32.self)
+        return MLXArray(predict(state: state, deterministic: deterministic))
     }
 
     public func act(

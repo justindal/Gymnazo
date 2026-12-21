@@ -10,6 +10,10 @@ import MLXOptimizers
 
 extension SAC {
     public func save(to directory: URL) async throws {
+        try writeCheckpoint(to: directory, includeBuffer: true)
+    }
+
+    func writeCheckpoint(to directory: URL, includeBuffer: Bool) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
         try policy.saveWeights(to: directory.appendingPathComponent(CheckpointFiles.policy))
@@ -19,7 +23,7 @@ extension SAC {
         try logEntCoefModule.saveWeights(
             to: directory.appendingPathComponent(CheckpointFiles.entropy))
 
-        if let buffer {
+        if includeBuffer, let buffer {
             let bufferDir = directory.appendingPathComponent(CheckpointFiles.bufferDirectory)
             try buffer.save(to: bufferDir)
         }
@@ -68,8 +72,10 @@ extension SAC {
             guard proposed.bufferSize == saved.bufferSize,
                 proposed.optimizeMemoryUsage == saved.optimizeMemoryUsage,
                 proposed.handleTimeoutTermination == saved.handleTimeoutTermination,
-                proposed.replayFrameStack == saved.replayFrameStack else {
-                throw PersistenceError.invalidCheckpoint("Replay layout changes require loading without replay data.")
+                proposed.replayFrameStack == saved.replayFrameStack
+            else {
+                throw PersistenceError.invalidCheckpoint(
+                    "Replay layout changes require loading without replay data.")
             }
         }
         guard let offPolicyConfig = overrideConfig ?? checkpoint.offPolicyConfig else {
