@@ -134,7 +134,8 @@ public struct Box: Space {
     ///
     /// Fully bounded dimensions use a uniform distribution. Lower-bounded and
     /// upper-bounded dimensions use shifted exponential distributions, while
-    /// fully unbounded dimensions use a standard normal distribution.
+    /// fully unbounded dimensions use a standard normal distribution. Integer spaces
+    /// draw whole numbers and include both bounds.
     ///
     public func sample(key: MLXArray, mask: MLXArray?, probability: MLXArray?) -> MLXArray {
         precondition(mask == nil && probability == nil, "Box does not support mask or probability")
@@ -167,6 +168,24 @@ extension Box {
         let bounded = MLX.logicalAnd(below, above)
         let lowerOnly = MLX.logicalAnd(below, MLX.logicalNot(above))
         let upperOnly = MLX.logicalAnd(MLX.logicalNot(below), above)
+        if let dtype, dtype.isInteger {
+            // Unsigned 64-bit arithmetic wraps, so offsets are exact for every integer type.
+            let start = low.asType(.uint64)
+            let span = high.asType(.uint64) - start
+            let offset = MLX.floor(uniform * (span.asType(.float32) + 1)).asType(.uint64)
+            let within = (start + MLX.minimum(offset, span)).asType(dtype)
+            let distance = MLX.floor(exponential).asType(dtype)
+            let unbounded = MLX.floor(normal).asType(dtype)
+            return MLX.which(
+                bounded,
+                within,
+                MLX.which(
+                    lowerOnly,
+                    low + distance,
+                    MLX.which(upperOnly, high - distance, unbounded)
+                )
+            )
+        }
         let uniformSample = effectiveLow + uniform * (effectiveHigh - effectiveLow)
         let sample = MLX.which(
             bounded,
