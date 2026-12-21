@@ -398,4 +398,32 @@ struct CarRacingTests {
         #expect(snapshot.steeringAngle * direction > 0.1)
         #expect(snapshot.gyro * direction > 0)
     }
+
+    @Test
+    func steeringReachesFullLockGradually() throws {
+        var env = CarRacing()
+        defer { env.close() }
+        _ = try env.resetValues(seed: 42)
+        var angles: [Float] = []
+        for _ in 0..<12 {
+            _ = try env.stepValues([-1, 0, 0])
+            angles.append(try #require(env.currentSnapshot).steeringAngle)
+        }
+
+        // Gymnasium caps the motor at 3 rad/s, which is 0.06 rad per frame.
+        #expect(angles[0] > 0.03 && angles[0] < 0.07)
+        #expect(angles[3] < 0.3)
+        #expect(angles[11] > 0.35)
+    }
+
+    @Test
+    func smallSteeringTargetIsReached() throws {
+        var env = CarRacing()
+        defer { env.close() }
+        _ = try env.resetValues(seed: 42)
+        for _ in 0..<10 { _ = try env.stepValues([-0.08, 0, 0]) }
+
+        let angle = try #require(env.currentSnapshot).steeringAngle
+        #expect(abs(angle - 0.08) < 0.01)
+    }
 }
