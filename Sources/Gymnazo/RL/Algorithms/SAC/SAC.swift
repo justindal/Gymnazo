@@ -19,11 +19,11 @@ public actor SAC {
     public nonisolated let networksConfig: SACNetworksConfig
     public nonisolated let optimizerConfig: SACOptimizerConfig
 
-    private var env: (any Env)?
+    var env: (any Env)?
     private let networks: SACNetworks
-    private var actorOptimizer: Adam
-    private var criticOptimizer: Adam
-    private var entropyOptimizer: Adam?
+    var actorOptimizer: Adam
+    var criticOptimizer: Adam
+    var entropyOptimizer: Adam?
     let entCoefConfig: EntropyCoef
     var logEntCoefModule: LogEntropyCoefModule
     var targetEntropy: Float

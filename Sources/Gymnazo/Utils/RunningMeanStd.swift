@@ -8,6 +8,38 @@
 import Foundation
 import MLX
 
+/// A snapshot of the running statistics behind a normalization wrapper.
+///
+/// Read it from one wrapper and pass it to another wrapper's `setStatistics(_:)` to normalize both
+/// the same way, or encode it to keep the statistics between launches.
+public struct NormalizationStatistics: Codable, Equatable, Sendable {
+    /// The running mean of each element.
+    public var mean: [Double]
+    /// The sum of squared deviations from the mean, for each element.
+    public var varSum: [Double]
+    /// The number of values the statistics cover.
+    public var count: Double
+
+    public init(mean: [Double], varSum: [Double], count: Double) {
+        self.mean = mean
+        self.varSum = varSum
+        self.count = count
+    }
+
+    func validate(elementCount: Int) throws {
+        guard mean.count == elementCount, varSum.count == elementCount else {
+            throw GymnazoError.invalidConfiguration(
+                "Normalization statistics hold \(mean.count) elements, expected \(elementCount)."
+            )
+        }
+        guard count >= 0 else {
+            throw GymnazoError.invalidConfiguration(
+                "Normalization statistics need a non-negative count, got \(count)."
+            )
+        }
+    }
+}
+
 /// Computes running mean and variance using Welford's online algorithm.
 ///
 /// This is useful for normalizing observations or rewards during training.
@@ -43,6 +75,28 @@ public final class RunningMeanStd<T: FloatingPoint> {
         mean = T.zero
         varSum = T.zero
         count = T.zero
+    }
+
+    func restore(mean: T, varSum: T, count: T) {
+        self.mean = mean
+        self.varSum = varSum
+        self.count = count
+    }
+}
+
+extension RunningMeanStd where T == Double {
+    /// A snapshot of the running statistics.
+    public var statistics: NormalizationStatistics {
+        NormalizationStatistics(mean: [mean], varSum: [varSum], count: count)
+    }
+
+    /// Replaces the running statistics.
+    ///
+    /// - Throws: ``GymnazoError/invalidConfiguration(_:)`` if the snapshot does not hold one element.
+    public func setStatistics(_ statistics: NormalizationStatistics) throws {
+        try statistics.validate(elementCount: 1)
+        restore(
+            mean: statistics.mean[0], varSum: statistics.varSum[0], count: statistics.count)
     }
 }
 
@@ -105,5 +159,25 @@ public final class RunningMeanStdMLX {
         mean = MLX.zeros(mean.shape)
         varSum = MLX.zeros(mean.shape)
         count = 0
+    }
+
+    /// A snapshot of the running statistics, with elements in row-major order.
+    public var statistics: NormalizationStatistics {
+        NormalizationStatistics(
+            mean: mean.asType(.float32).asArray(Float.self).map(Double.init),
+            varSum: varSum.asType(.float32).asArray(Float.self).map(Double.init),
+            count: Double(count)
+        )
+    }
+
+    /// Replaces the running statistics.
+    ///
+    /// - Throws: ``GymnazoError/invalidConfiguration(_:)`` if the element count differs.
+    public func setStatistics(_ statistics: NormalizationStatistics) throws {
+        try statistics.validate(elementCount: mean.size)
+        let shape = mean.shape
+        mean = MLXArray(statistics.mean.map(Float.init), shape)
+        varSum = MLXArray(statistics.varSum.map(Float.init), shape)
+        count = Float(statistics.count)
     }
 }

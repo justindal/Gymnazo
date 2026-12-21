@@ -11,7 +11,7 @@ public actor TabularAgent {
     public let numStates: Int
     public let numActions: Int
 
-    private var env: (any Env)?
+    var env: (any Env)?
     private let actionSpace: Discrete
     private let stateStrides: [Int]
     private let randomSeed: UInt64?

@@ -302,7 +302,7 @@ try await env.close()  // Closes every wrapped layer and the base vector.
 | ``FilterObservationValueVectorEnvironment`` | `filteringObservation(keys:)` / `filteringObservation(indices:)` | Dictionary or tuple observations |
 | ``TransformAnyValueVectorEnvironment`` | `transformed(...)` | Custom batch transforms |
 
-Observation wrappers also transform `finalObservations`. Normalization uses ``RunningMeanStd``, which reports the unbiased sample variance. Wrappers that need a particular space throw ``GymnazoError/unsupportedSpaceOperation(operation:spaceType:)`` for any other space.
+Both normalization wrappers have `statistics` and `setStatistics(_:)`, which copy their running statistics to another vector. Observation wrappers also transform `finalObservations`. Normalization uses ``RunningMeanStd``, which reports the unbiased sample variance. Wrappers that need a particular space throw ``GymnazoError/unsupportedSpaceOperation(operation:spaceType:)`` for any other space.
 
 ## Async Vector Environment
 

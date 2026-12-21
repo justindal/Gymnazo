@@ -228,6 +228,8 @@ var env: any Env = try NormalizeObservation(env: CartPole())
 // Observations are automatically normalized to approximately N(0, 1)
 ```
 
+Set `updateRunningMean` to `false` to freeze the statistics for evaluation. Read `statistics` and pass them to `setStatistics(_:)` to normalize another environment the same way. ``NormalizeReward`` has the same members.
+
 ### ClipAction
 
 Clips continuous actions to the action space bounds:

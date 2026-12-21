@@ -20,7 +20,7 @@ public actor TD3 {
     public nonisolated let policyConfig: TD3PolicyConfig
     public nonisolated let algorithmConfig: TD3AlgorithmConfig
 
-    private var env: (any Env)?
+    var env: (any Env)?
 
     let policy: TD3Policy
     let learningRate: any LearningRateSchedule

@@ -12,6 +12,9 @@ public struct NormalizeObservation: Wrapper {
     public var env: any Env
     public let epsilon: Float
 
+    /// Whether new observations update the running statistics. Set to `false` for evaluation.
+    public var updateRunningMean = true
+
     private let rms: RunningMeanStdMLX
 
     /// Creates the wrapper.
@@ -35,9 +38,21 @@ public struct NormalizeObservation: Wrapper {
         self.rms = RunningMeanStdMLX(shape: shape)
     }
 
+    /// A snapshot of the running statistics.
+    public var statistics: NormalizationStatistics { rms.statistics }
+
+    /// Replaces the running statistics.
+    ///
+    /// Copies of this wrapper share their statistics, so they change too.
+    ///
+    /// - Throws: ``GymnazoError/invalidConfiguration(_:)`` if the element count differs.
+    public func setStatistics(_ statistics: NormalizationStatistics) throws {
+        try rms.setStatistics(statistics)
+    }
+
     public mutating func step(_ action: MLXArray) throws -> Step {
         let result = try env.step(action)
-        rms.update(result.obs)
+        if updateRunningMean { rms.update(result.obs) }
         let normalized_obs = (result.obs - rms.mean) / (rms.std + epsilon)
 
         return Step(
@@ -51,7 +66,7 @@ public struct NormalizeObservation: Wrapper {
 
     public mutating func reset(seed: UInt64?, options: EnvOptions?) throws -> Reset {
         let result = try env.reset(seed: seed, options: options)
-        rms.update(result.obs)
+        if updateRunningMean { rms.update(result.obs) }
         let normalized_obs = (result.obs - rms.mean) / (rms.std + epsilon)
 
         return Reset(obs: normalized_obs, info: result.info)

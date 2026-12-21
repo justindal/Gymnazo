@@ -16,7 +16,7 @@ public actor NormalizeObservationValueVectorEnvironment: ValueVectorEnvironment 
 
     private let base: any ValueVectorEnvironment
     private let source: BoxValueSpace
-    private let statistics: [RunningMeanStd<Double>]
+    private let runningStatistics: [RunningMeanStd<Double>]
     private var gate = ValueVectorWrapperGate()
 
     /// Wraps a vector whose observations are a box.
@@ -47,15 +47,39 @@ public actor NormalizeObservationValueVectorEnvironment: ValueVectorEnvironment 
         self.autoresetMode = base.autoresetMode
         self.epsilon = epsilon
         self.updateRunningMean = updateRunningMean
-        self.statistics = (0..<source.low.count).map { _ in RunningMeanStd<Double>() }
+        self.runningStatistics = (0..<source.low.count).map { _ in RunningMeanStd<Double>() }
     }
 
     /// Per-element running means.
-    public var mean: [Double] { statistics.map(\.mean) }
+    public var mean: [Double] { runningStatistics.map(\.mean) }
     /// Per-element unbiased running variances.
-    public var variance: [Double] { statistics.map(\.variance) }
+    public var variance: [Double] { runningStatistics.map(\.variance) }
     /// Number of observations folded into the statistics.
-    public var count: Double { statistics.first?.count ?? 0 }
+    public var count: Double { runningStatistics.first?.count ?? 0 }
+
+    /// A snapshot of the running statistics, with elements in row-major order.
+    public var statistics: NormalizationStatistics {
+        NormalizationStatistics(
+            mean: runningStatistics.map(\.mean),
+            varSum: runningStatistics.map(\.varSum),
+            count: count
+        )
+    }
+
+    /// Replaces the running statistics.
+    ///
+    /// - Parameter statistics: A snapshot with one element for each observation element.
+    /// - Throws: ``GymnazoError/invalidConfiguration(_:)`` if the element count differs.
+    public func setStatistics(_ statistics: NormalizationStatistics) throws {
+        try statistics.validate(elementCount: runningStatistics.count)
+        for (index, element) in runningStatistics.enumerated() {
+            element.restore(
+                mean: statistics.mean[index],
+                varSum: statistics.varSum[index],
+                count: statistics.count
+            )
+        }
+    }
 
     /// Enables or freezes running-statistics updates.
     ///
@@ -115,14 +139,14 @@ public actor NormalizeObservationValueVectorEnvironment: ValueVectorEnvironment 
     private func update(_ tensors: [TensorValue<Float>]) {
         guard updateRunningMean else { return }
         for tensor in tensors {
-            for (statistic, element) in zip(statistics, tensor.elements) {
+            for (statistic, element) in zip(runningStatistics, tensor.elements) {
                 statistic.update(Double(element))
             }
         }
     }
 
     private func normalize(_ tensor: TensorValue<Float>) throws -> SpaceValue {
-        let elements = zip(statistics, tensor.elements).map { statistic, element in
+        let elements = zip(runningStatistics, tensor.elements).map { statistic, element in
             Float((Double(element) - statistic.mean) / (statistic.variance + epsilon).squareRoot())
         }
         return .floatTensor(try TensorValue(elements, shape: tensor.shape))
@@ -149,7 +173,7 @@ public actor NormalizeRewardValueVectorEnvironment: ValueVectorEnvironment {
     public private(set) var discountedReturns: [Double]
 
     private let base: any ValueVectorEnvironment
-    private let statistics = RunningMeanStd<Double>()
+    private let runningStatistics = RunningMeanStd<Double>()
     private var gate = ValueVectorWrapperGate()
 
     /// Wraps a vector with reward normalization.
@@ -184,9 +208,20 @@ public actor NormalizeRewardValueVectorEnvironment: ValueVectorEnvironment {
     }
 
     /// Running mean of the discounted return.
-    public var mean: Double { statistics.mean }
+    public var mean: Double { runningStatistics.mean }
     /// Unbiased running variance of the discounted return.
-    public var variance: Double { statistics.variance }
+    public var variance: Double { runningStatistics.variance }
+
+    /// A snapshot of the running statistics.
+    public var statistics: NormalizationStatistics { runningStatistics.statistics }
+
+    /// Replaces the running statistics.
+    ///
+    /// - Parameter statistics: A snapshot with one element.
+    /// - Throws: ``GymnazoError/invalidConfiguration(_:)`` if the element count differs.
+    public func setStatistics(_ statistics: NormalizationStatistics) throws {
+        try runningStatistics.setStatistics(statistics)
+    }
 
     /// Enables or freezes running-statistics updates.
     ///
@@ -225,9 +260,9 @@ public actor NormalizeRewardValueVectorEnvironment: ValueVectorEnvironment {
         for index in 0..<numEnvs
         where !ValueVectorWrapperSupport.isAutoresetEntry(result, at: index) {
             discountedReturns[index] = discountedReturns[index] * gamma + result.rewards[index]
-            if updateRunningMean { statistics.update(discountedReturns[index]) }
+            if updateRunningMean { runningStatistics.update(discountedReturns[index]) }
         }
-        let scale = (statistics.variance + epsilon).squareRoot()
+        let scale = (runningStatistics.variance + epsilon).squareRoot()
         for index in 0..<numEnvs where ValueVectorWrapperSupport.isDone(result, at: index) {
             discountedReturns[index] = 0
         }

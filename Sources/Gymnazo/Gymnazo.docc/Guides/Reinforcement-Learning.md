@@ -241,7 +241,7 @@ try await model.evaluate(episodes: 10, deterministic: true, callbacks: evalCallb
 
 ## Persistence
 
-All algorithms support saving and loading checkpoints, including model weights, configuration, and optionally the replay buffer.
+All algorithms support saving and loading checkpoints, including model weights, optimizer state, configuration, and optionally the replay buffer.
 
 ### Saving
 
@@ -271,6 +271,25 @@ try await model.learn(totalTimesteps: 50_000, callbacks: nil, resetProgress: fal
 ```
 
 Training with a `seed` stays reproducible across a pause. A resumed run resets the environment with a seed derived from the training seed and the current timestep, so it does not replay the start of training.
+
+The optimizer continues from its saved moments. Checkpoints from earlier versions have none, so their optimizer starts fresh.
+
+### Normalized Environments
+
+A checkpoint includes the running statistics of the ``NormalizeObservation`` and ``NormalizeReward`` wrappers around the agent's environment. Pass an environment with the same wrappers to `load` and they continue with those statistics:
+
+```swift
+let env = try await Gymnazo.make("Pendulum").observationsNormalized()
+let model = try await SAC.load(from: saveURL, env: env)
+```
+
+An environment set later with `setEnv(_:)` keeps its own statistics. Vectors passed to `learn(environments:)` are not part of the checkpoint, so copy their statistics yourself. ``NormalizationStatistics`` is `Codable`, so you can also store them:
+
+```swift
+let statistics = await trainingEnvs.statistics
+try await evaluationEnvs.setStatistics(statistics)
+await evaluationEnvs.setUpdateRunningMean(false)
+```
 
 ## Topics
 
@@ -329,6 +348,7 @@ Training with a `seed` stays reproducible across a pause. A resumed run resets t
 ### Persistence
 
 - ``AlgorithmCheckpoint``
+- ``NormalizationStatistics``
 - ``AlgorithmKind``
 
 ### Callbacks and Schedules

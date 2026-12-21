@@ -262,7 +262,8 @@ let loaded = try await DQN.load(from: url, env: env)
 Checkpoint loaders accept replacement learning settings while preserving learned
 weights, policy architecture, and step counters. Continue toward a new total step
 target with `learn(totalTimesteps:callbacks:resetProgress:)`, passing
-`resetProgress: false`. Loading creates fresh optimizer state; restoring replay
+`resetProgress: false`. Loading also restores optimizer state and the statistics of
+`NormalizeObservation` and `NormalizeReward` wrappers around `env`; restoring replay
 data for DQN, SAC, or TD3 requires an unchanged replay layout.
 
 `LearnCallbacks(onPhase:)` reports compilation, updating, and collection phases
