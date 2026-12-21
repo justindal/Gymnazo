@@ -87,6 +87,8 @@ public struct EnvMetadata: Sendable, Codable, Equatable {
             return EnvMetadata(renderModes: [.human, .rgbArray], renderFPS: 50)
         case "MountainCar", "MountainCarContinuous", "Pendulum":
             return EnvMetadata(renderModes: [.human, .rgbArray], renderFPS: 30)
+        case "Drone":
+            return EnvMetadata(renderModes: [.human, .rgbArray], renderFPS: 25)
         case "Acrobot":
             return EnvMetadata(renderModes: [.human, .rgbArray], renderFPS: 15)
         case "FlappyBird", "BrickBreaker":

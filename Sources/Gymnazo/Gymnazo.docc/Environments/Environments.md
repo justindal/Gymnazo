@@ -9,6 +9,7 @@ Gymnazo includes a growing set of Gymnasium-style environments.
 - <doc:MountainCarContinuous>
 - <doc:Acrobot>
 - <doc:Pendulum>
+- <doc:Drone>
 
 ## Box2D
 
@@ -38,6 +39,8 @@ Gymnazo includes a growing set of Gymnasium-style environments.
 - ``MountainCarContinuous``
 - ``Acrobot``
 - ``Pendulum``
+- ``Drone``
+- ``DroneValueEnvironment``
 - ``FrozenLake``
 - ``LunarLander``
 - ``LunarLanderContinuous``

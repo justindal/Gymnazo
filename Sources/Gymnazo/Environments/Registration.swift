@@ -390,6 +390,27 @@ extension GymnazoRegistry {
             },
             maxEpisodeSteps: 200
         )
+
+        registerIfNeeded(
+            id: "Drone",
+            displayName: "Drone",
+            description: "Fly a drone with two rotors to a target and hold it there.",
+            category: .classicControl,
+            entryPoint: { options in
+                try EnvOptionParser.validate(
+                    options,
+                    supported: ["render_mode", "enable_wind", "wind_power", "moving_target"],
+                    environment: "Drone"
+                )
+                return try Drone(
+                    renderMode: try EnvOptionParser.renderMode(options),
+                    enableWind: try EnvOptionParser.bool(options, "enable_wind", default: false),
+                    windPower: try EnvOptionParser.double(options, "wind_power", default: 1),
+                    movingTarget: try EnvOptionParser.bool(options, "moving_target", default: false)
+                )
+            },
+            maxEpisodeSteps: 250
+        )
     }
 
     private func registerArcade() {
