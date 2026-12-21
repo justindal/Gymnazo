@@ -270,6 +270,8 @@ var model = try DQN.load(from: saveURL, env: env)
 try await model.learn(totalTimesteps: 50_000, callbacks: nil, resetProgress: false)
 ```
 
+Training with a `seed` stays reproducible across a pause. A resumed run resets the environment with a seed derived from the training seed and the current timestep, so it does not replay the start of training.
+
 ## Topics
 
 ### Algorithms

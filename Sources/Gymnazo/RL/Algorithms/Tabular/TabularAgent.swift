@@ -137,7 +137,10 @@ public actor TabularAgent {
             )
         }
 
-        var state = flatIndex(for: try environment.reset(seed: randomSeed, options: nil).obs)
+        var state = flatIndex(
+            for: try environment.reset(
+                seed: environmentSeed(randomSeed, timesteps: timesteps), options: nil
+            ).obs)
         var action = selectAction(state: state)
         var episodeReward: Double = 0
         var episodeLength: Int = 0

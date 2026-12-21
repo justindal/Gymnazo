@@ -59,6 +59,51 @@ private final class RecordingLogger: Logger {
     func getLatest(_ key: String) -> Double? { nil }
 }
 
+private final class SeedStore: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: [UInt64] = []
+
+    var seeds: [UInt64] { lock.withLock { value } }
+    func record(_ seed: UInt64?) { lock.withLock { if let seed { value.append(seed) } } }
+}
+
+private struct SeedRecordingEnvironment: Wrapper {
+    var env: any Env
+    let store: SeedStore
+
+    mutating func reset(seed: UInt64?, options: EnvOptions?) throws -> Reset {
+        store.record(seed)
+        return try env.reset(seed: seed, options: options)
+    }
+
+    mutating func step(_ action: MLXArray) throws -> Step { try env.step(action) }
+}
+
+private struct SeedRecordingValueEnvironment: ValueEnvironment {
+    var base: CartPoleValueEnvironment
+    let store: SeedStore
+
+    var valueObservationSpace: BoxValueSpace {
+        base.valueObservationSpace
+    }
+    var valueActionSpace: DiscreteValueSpace { base.valueActionSpace }
+
+    mutating func resetValue(
+        seed: UInt64?, options: ValueResetOptions?
+    ) throws -> ValueReset<TensorValue<Float>> {
+        store.record(seed)
+        return try base.resetValue(seed: seed, options: options)
+    }
+
+    mutating func stepValue(
+        _ action: Int
+    ) throws -> ValueStep<TensorValue<Float>> {
+        try base.stepValue(action)
+    }
+
+    mutating func close() { base.close() }
+}
+
 @Suite("Callbacks during learn", .serialized)
 struct LearnCallbackTests {
     private func makeDQN() throws -> DQN {
@@ -162,6 +207,98 @@ struct LearnCallbackTests {
         #expect(result.meanReward == 3)
         #expect(result.stdReward == 0)
         #expect(result.successRate == nil)
+    }
+
+    @Test
+    @MainActor
+    func resumedTrainingDoesNotReplayTheFirstSeed() async throws {
+        do {
+            let store = SeedStore()
+            let model = try TabularAgent(
+                env: SeedRecordingEnvironment(env: try FrozenLake(), store: store),
+                updateRule: .qLearning, seed: 43)
+            try await model.learn(totalTimesteps: 4, callbacks: nil)
+            try await model.learn(totalTimesteps: 8, callbacks: nil, resetProgress: false)
+            try await model.learn(totalTimesteps: 4, callbacks: nil)
+            #expect(store.seeds == [43, 47, 43], "TabularAgent")
+        }
+        do {
+            let store = SeedStore()
+            let model = try DQN(
+                env: SeedRecordingEnvironment(
+                    env: SeededDiscreteTrainingEnvironment(), store: store),
+                config: DQNConfig(bufferSize: 64, learningStarts: 100, batchSize: 2), seed: 43)
+            try await model.learn(totalTimesteps: 4, callbacks: nil)
+            try await model.learn(totalTimesteps: 8, callbacks: nil, resetProgress: false)
+            try await model.learn(totalTimesteps: 4, callbacks: nil)
+            #expect(store.seeds == [43, 47, 43], "DQN")
+        }
+        do {
+            let store = SeedStore()
+            let model = try PPO(
+                env: SeedRecordingEnvironment(
+                    env: SeededDiscreteTrainingEnvironment(), store: store),
+                config: PPOConfig(nSteps: 4, batchSize: 2, nEpochs: 1), seed: 43)
+            try await model.learn(totalTimesteps: 4, callbacks: nil)
+            try await model.learn(totalTimesteps: 8, callbacks: nil, resetProgress: false)
+            try await model.learn(totalTimesteps: 4, callbacks: nil)
+            #expect(store.seeds == [43, 47, 43], "PPO")
+        }
+        do {
+            let store = SeedStore()
+            let model = try SAC(
+                env: SeedRecordingEnvironment(
+                    env: SeededContinuousTrainingEnvironment(), store: store),
+                config: OffPolicyConfig(bufferSize: 64, learningStarts: 100, batchSize: 2), seed: 43
+            )
+            try await model.learn(totalTimesteps: 4, callbacks: nil)
+            try await model.learn(totalTimesteps: 8, callbacks: nil, resetProgress: false)
+            try await model.learn(totalTimesteps: 4, callbacks: nil)
+            #expect(store.seeds == [43, 47, 43], "SAC")
+        }
+        do {
+            let store = SeedStore()
+            let model = try TD3(
+                env: SeedRecordingEnvironment(
+                    env: SeededContinuousTrainingEnvironment(), store: store),
+                config: OffPolicyConfig(bufferSize: 64, learningStarts: 100, batchSize: 2), seed: 43
+            )
+            try await model.learn(totalTimesteps: 4, callbacks: nil)
+            try await model.learn(totalTimesteps: 8, callbacks: nil, resetProgress: false)
+            try await model.learn(totalTimesteps: 4, callbacks: nil)
+            #expect(store.seeds == [43, 47, 43], "TD3")
+        }
+    }
+
+    @Test
+    @MainActor
+    func resumedTypedTrainingDoesNotReplayTheFirstSeed() async throws {
+        let observationSpace = Box(low: -100, high: 100, shape: [4])
+        let store = SeedStore()
+        let ppo = try PPO(
+            observationSpace: observationSpace, actionSpace: Discrete(n: 2),
+            config: PPOConfig(nSteps: 4, batchSize: 2, nEpochs: 1), seed: 43)
+        for (timesteps, resetProgress) in [(4, true), (8, false)] {
+            try await ppo.learn(
+                environments: [
+                    SeedRecordingValueEnvironment(
+                        base: try CartPoleValueEnvironment(), store: store)
+                ],
+                totalTimesteps: timesteps, callbacks: nil, resetProgress: resetProgress)
+        }
+        #expect(store.seeds == [43, 47])
+
+        let offPolicyStore = SeedStore()
+        let dqn = try makeDQN()
+        for (timesteps, resetProgress) in [(4, true), (8, false)] {
+            try await dqn.learn(
+                environments: [
+                    SeedRecordingValueEnvironment(
+                        base: try CartPoleValueEnvironment(), store: offPolicyStore)
+                ],
+                totalTimesteps: timesteps, callbacks: nil, resetProgress: resetProgress)
+        }
+        #expect(offPolicyStore.seeds == [43, 47])
     }
 
     @Test
