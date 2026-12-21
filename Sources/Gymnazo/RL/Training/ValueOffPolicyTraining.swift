@@ -62,7 +62,8 @@ extension ValueOffPolicyTraining {
         if let info = buffer?.allocationInfo, info.wasCapped {
             await callbacks?.onBufferAllocated?(info)
         }
-        var observations = try vector.reset(seed: randomSeed).observations
+        var observations = try vector.reset(seed: environmentSeed(randomSeed, timesteps: timesteps))
+            .observations
         var episodeRewards = [Double](repeating: 0, count: vector.numEnvs)
         var episodeLengths = [Int](repeating: 0, count: vector.numEnvs)
         var frames = 0

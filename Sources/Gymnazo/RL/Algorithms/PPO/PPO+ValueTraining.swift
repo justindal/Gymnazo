@@ -35,7 +35,8 @@ extension PPO {
         }
         progressRemaining = max(0, 1 - Double(timesteps) / Double(totalTimesteps))
         shouldContinue = true
-        var observations = try vector.reset(seed: randomSeed).observations
+        var observations = try vector.reset(seed: environmentSeed(randomSeed, timesteps: timesteps))
+            .observations
         var episodeStarts = [Float](repeating: 1, count: vector.numEnvs)
         var episodeRewards = [Double](repeating: 0, count: vector.numEnvs)
         var episodeLengths = [Int](repeating: 0, count: vector.numEnvs)
