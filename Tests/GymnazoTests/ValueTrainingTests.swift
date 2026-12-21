@@ -126,4 +126,27 @@ struct ValueTrainingTests {
         #expect(await model.policyParameterValues() == before)
     }
 
+    @Test
+    @MainActor
+    func dqnTargetUpdateIntervalCountsVectorTransitions() async throws {
+        let model = try DQN(
+            observationSpace: Box(low: -100, high: 100, shape: [4]), actionSpace: Discrete(n: 2),
+            policyConfig: DQNPolicyConfig(netArch: [16], featuresExtractor: .flatten),
+            config: DQNConfig(
+                bufferSize: 32, learningStarts: 0, batchSize: 2,
+                trainFrequency: .init(frequency: 1), targetUpdateInterval: 8
+            ), seed: 43
+        )
+        let recorder = TargetUpdateRecorder(weights: await model.targetParameterValues())
+        try await model.learn(
+            environments: [try CartPoleValueEnvironment(), try CartPoleValueEnvironment()],
+            totalTimesteps: 20,
+            callbacks: LearnCallbacks(onStep: { timestep, _, _ in
+                await recorder.record(await model.targetParameterValues(), at: timestep)
+                return true
+            })
+        )
+        let updates = await recorder.timesteps
+        #expect(updates == [8, 16])
+    }
 }

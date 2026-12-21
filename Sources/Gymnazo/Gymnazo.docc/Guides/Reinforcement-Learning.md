@@ -45,6 +45,8 @@ let model = try DQN(
 )
 ```
 
+`targetUpdateInterval` counts environment steps between target network updates, not gradient steps.
+
 ## SAC (Soft Actor-Critic)
 
 ``SAC`` is an off-policy algorithm for continuous action spaces. It maximizes both reward and entropy for robust exploration.

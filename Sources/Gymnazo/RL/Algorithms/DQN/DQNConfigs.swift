@@ -36,6 +36,7 @@ public struct DQNConfig: Sendable, Codable {
     public let gamma: Double
     public let trainFrequency: TrainFrequency
     public let gradientSteps: GradientSteps
+    /// The number of environment steps between target network updates.
     public let targetUpdateInterval: Int
     public let explorationFraction: Double
     public let explorationInitialEps: Double

@@ -19,6 +19,7 @@ public actor DQN {
     var timesteps: Int = 0
     var totalTimesteps: Int = 0
     var gradientSteps: Int = 0
+    private var stepsSinceTargetUpdate = 0
     var progressRemaining: Double = 1.0
 
     var shouldContinue: Bool = true
@@ -127,6 +128,7 @@ public actor DQN {
         self.progressRemaining = progressRemaining
         self.explorationRate = explorationRate
         self.gradientSteps = gradientSteps
+        self.stepsSinceTargetUpdate = timesteps % config.targetUpdateInterval
         self.buffer = buffer
         self.key = MLX.key(seed ?? UInt64.random(in: 0..<UInt64.max))
     }
@@ -211,6 +213,7 @@ public actor DQN {
 
             timesteps += 1
             collectedSteps += 1
+            try collectedTransitions(1)
             if timesteps >= config.learningStarts { stepsSinceTrain += 1 }
             progressRemaining = 1.0 - Double(timesteps) / Double(self.totalTimesteps)
 
@@ -410,6 +413,7 @@ public actor DQN {
         self.progressRemaining = progressRemaining
         self.explorationRate = explorationRate
         self.gradientSteps = gradientSteps
+        self.stepsSinceTargetUpdate = timesteps % config.targetUpdateInterval
     }
 
     func setupBuffer(numEnvs: Int = 1) throws {
@@ -510,9 +514,6 @@ public actor DQN {
             qArrays.append(values[2])
 
             self.gradientSteps += 1
-            if self.gradientSteps % config.targetUpdateInterval == 0 {
-                try updateTarget()
-            }
         }
         buffer = buf
 
@@ -633,6 +634,14 @@ public actor DQN {
             clipped[key] = grad * clipCoef
         }
         return ModuleParameters.unflattened(clipped)
+    }
+
+    /// Updates the target network once `targetUpdateInterval` transitions have been collected.
+    func collectedTransitions(_ count: Int) throws {
+        stepsSinceTargetUpdate += count
+        guard stepsSinceTargetUpdate >= config.targetUpdateInterval else { return }
+        stepsSinceTargetUpdate %= config.targetUpdateInterval
+        try updateTarget()
     }
 
     private func updateTarget() throws {
