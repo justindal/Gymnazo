@@ -192,6 +192,16 @@ public actor ValueGymnazoRegistry {
     private func installBundledEnvironmentSpecs() {
         install(
             ValueEnvSpec(
+                id: "Drone",
+                entryPoint: Self.droneEntryPoint(id: "Drone"),
+                displayName: "Drone",
+                description: "Fly a drone with two rotors to a target and hold it there.",
+                category: .classicControl,
+                maxEpisodeSteps: 250
+            )
+        )
+        install(
+            ValueEnvSpec(
                 id: "MetroRunner-v0",
                 entryPoint: { options in
                     AnyValueEnvironment(id: "MetroRunner-v0", try MetroRunnerValueEnvironment(
@@ -428,6 +438,24 @@ public actor ValueGymnazoRegistry {
             return AnyValueEnvironment(
                 id: id,
                 try PendulumValueEnvironment(g: try EnvOptionParser.float(options, "g", default: 10))
+            )
+        }
+    }
+
+    private static func droneEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
+        { options in
+            try EnvOptionParser.validate(
+                options,
+                supported: ["enable_wind", "wind_power", "moving_target"],
+                environment: "Drone"
+            )
+            return AnyValueEnvironment(
+                id: id,
+                try DroneValueEnvironment(
+                    enableWind: try EnvOptionParser.bool(options, "enable_wind", default: false),
+                    windPower: try EnvOptionParser.double(options, "wind_power", default: 1),
+                    movingTarget: try EnvOptionParser.bool(options, "moving_target", default: false)
+                )
             )
         }
     }

@@ -17,6 +17,7 @@ struct RGBArrayRenderTests {
         Case(id: "MountainCar", size: (600, 400)),
         Case(id: "MountainCarContinuous", size: (600, 400)),
         Case(id: "Acrobot", size: (500, 500)),
+        Case(id: "Drone", size: (500, 500)),
         Case(id: "Pendulum", size: (500, 500)),
         Case(id: "FrozenLake", size: (256, 256)),
         Case(id: "FrozenLake8x8", size: (512, 512)),
