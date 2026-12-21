@@ -201,4 +201,19 @@ struct P1WrapperTests {
         #expect(typed["FrozenLake8x8"]?.maxEpisodeSteps == 200)
         #expect(EnvMetadata.bundled(id: "CartPole-v1") == EnvMetadata.bundled(id: "CartPole"))
     }
+
+    @Test
+    func stickyActionsKeepTheirRandomStreamAcrossUnseededResets() throws {
+        var sticky = try TensorP1Environment().stickyActions(probability: 0.5, seed: 5)
+        func episode(seed: UInt64?) throws -> [SpaceValue?] {
+            _ = try sticky.resetValue(seed: seed)
+            return try (0..<40).map { try sticky.stepValue($0 % 2).info["action"] }
+        }
+        let first = try episode(seed: nil)
+        let second = try episode(seed: nil)
+        #expect(first != second)
+
+        let seeded = try episode(seed: 9)
+        #expect(try episode(seed: 9) == seeded)
+    }
 }

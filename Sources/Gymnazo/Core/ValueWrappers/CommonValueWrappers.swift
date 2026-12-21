@@ -294,7 +294,6 @@ where Base.Action: Equatable {
 
     public var base: Base
     public let repeatProbability: Float
-    private let initialSeed: UInt64
     private var generator: SeededGenerator
     private var previousAction: Action?
 
@@ -320,7 +319,6 @@ where Base.Action: Equatable {
         }
         self.base = base
         self.repeatProbability = repeatProbability
-        self.initialSeed = seed
         self.generator = SeededGenerator(seed: seed)
     }
 
@@ -328,7 +326,7 @@ where Base.Action: Equatable {
         seed: UInt64?,
         options: ValueResetOptions?
     ) throws -> ValueReset<Observation> {
-        generator = SeededGenerator(seed: seed ?? initialSeed)
+        if let seed { generator = SeededGenerator(seed: seed) }
         previousAction = nil
         return try base.resetValue(seed: seed, options: options)
     }
