@@ -27,6 +27,7 @@ Gymnazo includes a growing set of Gymnasium-style environments.
 
 ### Arcade
 
+- <doc:BrickBreaker>
 - <doc:MetroRunner>
 
 ### Environment Types
@@ -44,5 +45,7 @@ Gymnazo includes a growing set of Gymnasium-style environments.
 - ``Taxi``
 - ``CliffWalking``
 - ``Blackjack``
+- ``BrickBreaker``
+- ``BrickBreakerValueEnvironment``
 - ``MetroRunner``
 - ``MetroRunnerValueEnvironment``

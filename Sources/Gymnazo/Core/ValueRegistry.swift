@@ -259,6 +259,16 @@ public actor ValueGymnazoRegistry {
         )
         install(
             ValueEnvSpec(
+                id: "BrickBreaker",
+                entryPoint: Self.brickBreakerEntryPoint(id: "BrickBreaker"),
+                displayName: "Brick Breaker",
+                description: "Bounce a ball off the paddle to clear a wall of bricks.",
+                category: .arcade,
+                maxEpisodeSteps: 2_000
+            )
+        )
+        install(
+            ValueEnvSpec(
                 id: "FlappyBird",
                 entryPoint: Self.flappyBirdEntryPoint(id: "FlappyBird"),
                 displayName: "Flappy Bird",
@@ -359,6 +369,13 @@ public actor ValueGymnazoRegistry {
                         options, "sutton_barto_reward", default: false)
                 )
             )
+        }
+    }
+
+    private static func brickBreakerEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
+        { options in
+            try EnvOptionParser.validate(options, supported: [], environment: "BrickBreaker")
+            return AnyValueEnvironment(id: id, try BrickBreakerValueEnvironment())
         }
     }
 

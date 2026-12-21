@@ -26,6 +26,7 @@ struct RGBArrayRenderTests {
         Case(id: "LunarLander", size: (600, 400)),
         Case(id: "LunarLanderContinuous", size: (600, 400)),
         Case(id: "MetroRunner-v0", size: (600, 400)),
+        Case(id: "BrickBreaker", size: (600, 400)),
         Case(id: "FlappyBird", size: nil),
         Case(id: "Snake", size: nil),
         Case(id: "2048", size: nil),
