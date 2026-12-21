@@ -1,6 +1,7 @@
 import Foundation
 import MLX
 import MLXNN
+import MLXOptimizers
 import Testing
 
 @testable import Gymnazo
@@ -158,5 +159,35 @@ struct AlgorithmFormulaTests {
         #expect(PPO.explainedVariance(values: [1, 2, 3], returns: [1, 2, 3]) == 1)
         #expect(PPO.explainedVariance(values: [3, 2, 1], returns: [1, 2, 3]) == -3)
         #expect(PPO.explainedVariance(values: [1, 1, 1], returns: [1, 1, 1]) == 0)
+    }
+
+    @Test(arguments: [false, true])
+    func adamCorrectsMomentBias(scheduled: Bool) {
+        func weight(_ value: Double) -> ModuleParameters {
+            ModuleParameters.unflattened(["weight": MLXArray([Float(value)], [1, 1])])
+        }
+        let model = Linear(1, 1, bias: false)
+        model.update(parameters: weight(1))
+        let schedule: any LearningRateSchedule =
+            scheduled
+            ? LinearSchedule(initialValue: 0.1, finalValue: 0.1) : ConstantLearningRate(0.1)
+        let optimizer = OptimizerConfig.adam().makeScheduled(learningRate: 0.1, schedule: schedule)
+
+        // The reference is PyTorch's Adam, which Stable-Baselines3 uses.
+        var expected = 1.0
+        var mean = 0.0
+        var variance = 0.0
+        for (index, gradient) in [0.5, -0.2, 0.3].enumerated() {
+            optimizer.update(model: model, gradients: weight(gradient))
+            eval(model, optimizer)
+
+            let step = Double(index + 1)
+            mean = 0.9 * mean + 0.1 * gradient
+            variance = 0.999 * variance + 0.001 * gradient * gradient
+            let correctedMean = mean / (1 - pow(0.9, step))
+            let correctedVariance = variance / (1 - pow(0.999, step))
+            expected -= 0.1 * correctedMean / (correctedVariance.squareRoot() + 1e-8)
+            #expect(abs(Double(model.weight.item(Float.self)) - expected) < 1e-4)
+        }
     }
 }

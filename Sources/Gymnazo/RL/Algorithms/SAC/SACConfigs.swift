@@ -92,7 +92,8 @@ public enum OptimizerConfig: Sendable, Codable, Equatable {
     public func make(learningRate: Float) -> Adam {
         switch self {
         case .adam(let beta1, let beta2, let eps):
-            return Adam(learningRate: learningRate, betas: (beta1, beta2), eps: eps)
+            return Adam(
+                learningRate: learningRate, betas: (beta1, beta2), eps: eps, biasCorrection: true)
         }
     }
 }

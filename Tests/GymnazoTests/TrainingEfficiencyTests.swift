@@ -50,7 +50,7 @@ struct TrainingEfficiencyTests {
         let eager = Linear(2, 1)
         let compiled = Linear(2, 1)
         compiled.update(parameters: eager.parameters())
-        let reference = Adam(learningRate: 0.01)
+        let reference = Adam(learningRate: 0.01, biasCorrection: true)
         let optimizer = OptimizerConfig.adam().makeScheduled(learningRate: 0.01)
         let lossAndGrad = valueAndGrad(model: eager) { (model: Linear, x: MLXArray, y: MLXArray) in
             MLX.mean((model(x) - y) ** 2)
