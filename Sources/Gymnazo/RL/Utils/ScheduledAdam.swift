@@ -8,7 +8,7 @@ final class ScheduledAdam: Adam {
     init(learningRate: Float, betas: (Float, Float) = (0.9, 0.999), eps: Float = 1e-8) {
         self.rate = MLXArray(learningRate)
         self.capturedRate = learningRate
-        super.init(learningRate: learningRate, betas: betas, eps: eps)
+        super.init(learningRate: learningRate, betas: betas, eps: eps, biasCorrection: true)
     }
 
     override func innerState() -> [MLXArray] {
