@@ -60,6 +60,9 @@ open class RewardWrapper: Wrapper {
 open class ActionWrapper: Wrapper {
     public var env: any Env
 
+    /// The space of actions the wrapper accepts. Override it when ``action(_:)`` changes it.
+    open var actionSpace: any Space { env.actionSpace }
+
     public required init(env: any Env) {
         self.env = env
     }

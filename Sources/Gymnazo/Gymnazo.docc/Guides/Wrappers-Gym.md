@@ -243,7 +243,7 @@ let clippedStep = try env.step(MLXArray([2.0]))  // Clipped to 1.0
 
 ### RescaleAction
 
-Rescales actions from a source range (default `[-1, 1]`) to the environment's action space bounds:
+Rescales actions from a source range (default `[-1, 1]`) to the environment's action space bounds. The wrapper's `actionSpace` is a `Box` with the source range:
 
 ```swift
 var env: any Env = try RescaleAction(
