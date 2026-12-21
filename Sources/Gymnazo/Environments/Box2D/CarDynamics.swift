@@ -203,14 +203,7 @@ public struct Car {
         for i in 0..<wheels.count {
             let jointAngle = b2RevoluteJoint_GetAngle(wheels[i].jointId)
             let diff = wheels[i].steer - jointAngle
-            let motorSpeed: Float
-            if diff > 0.1 {
-                motorSpeed = 35.0
-            } else if diff < -0.1 {
-                motorSpeed = -35.0
-            } else {
-                motorSpeed = 0.0
-            }
+            let motorSpeed = max(-3, min(50 * diff, 3))
             b2RevoluteJoint_SetMotorSpeed(wheels[i].jointId, motorSpeed)
 
             var grass = true
