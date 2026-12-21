@@ -426,4 +426,40 @@ struct CarRacingTests {
         let angle = try #require(env.currentSnapshot).steeringAngle
         #expect(abs(angle - 0.08) < 0.01)
     }
+
+    private static func framePixels(discrete: Bool) throws -> [UInt8] {
+        if discrete {
+            var env = CarRacingDiscrete()
+            defer { env.close() }
+            _ = try env.reset(seed: 42)
+            return try env.step(MLXArray(Int32(3))).obs.asArray(UInt8.self)
+        }
+        var env = CarRacing()
+        defer { env.close() }
+        _ = try env.reset(seed: 42)
+        return try env.step(MLXArray([0, 1, 0] as [Float])).obs.asArray(UInt8.self)
+    }
+
+    @Test(arguments: [false, true])
+    func observationsRenderOffTheMainActor(discrete: Bool) async throws {
+        let background = try await Task.detached {
+            try Self.framePixels(discrete: discrete)
+        }.value
+        let main = try await MainActor.run { try Self.framePixels(discrete: discrete) }
+
+        #expect(background.count == 96 * 96 * 3)
+        #expect(Set(background).count > 2)
+        #expect(background == main)
+    }
+
+    @Test(arguments: [RenderMode.rgbArray, .statePixels])
+    func framesRenderOffTheMainActor(mode: RenderMode) async throws {
+        let width = try await Task.detached { () -> Int? in
+            var env = CarRacing(renderMode: mode)
+            defer { env.close() }
+            _ = try env.reset(seed: 42)
+            return try env.render()?.image?.width
+        }.value
+        #expect(width == (mode == .rgbArray ? 600 : 96))
+    }
 }

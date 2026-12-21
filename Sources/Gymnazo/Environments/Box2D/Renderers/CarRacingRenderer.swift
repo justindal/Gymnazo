@@ -13,304 +13,39 @@
 
         public var body: some View {
             Canvas { context, size in
-                drawBackground(context: context, size: size)
-                drawGrass(context: context, size: size)
-                drawRoad(context: context, size: size)
-                drawCar(context: context, size: size)
-                drawIndicators(context: context, size: size)
+                context.withCGContext { cgContext in
+                    CarRacingRenderer.draw(
+                        snapshot,
+                        on: FrameCanvas(context: cgContext, size: size, origin: .topLeft)
+                    )
+                }
             }
             .frame(width: 600, height: 400)
-        }
-
-        private func drawBackground(context: GraphicsContext, size: CGSize) {
-            let bgColor = Color(
-                red: Double(snapshot.bgColor.0) / 255.0,
-                green: Double(snapshot.bgColor.1) / 255.0,
-                blue: Double(snapshot.bgColor.2) / 255.0
-            )
-            context.fill(
-                Path(CGRect(origin: .zero, size: size)),
-                with: .color(bgColor)
-            )
-        }
-
-        private func drawGrass(context: GraphicsContext, size: CGSize) {
-            let grassColor = Color(
-                red: Double(snapshot.grassColor.0) / 255.0,
-                green: Double(snapshot.grassColor.1) / 255.0,
-                blue: Double(snapshot.grassColor.2) / 255.0
-            )
-
-            let grassDim: CGFloat = CGFloat(TrackConstants.grassDim)
-            let angle = CGFloat(-snapshot.carAngle)
-            let zoom = CGFloat(snapshot.zoom)
-            let transX = CGFloat(snapshot.scrollX)
-            let transY = CGFloat(snapshot.scrollY)
-
-            for x in stride(from: -20, through: 20, by: 2) {
-                for y in stride(from: -20, through: 20, by: 2) {
-                    let poly = [
-                        CGPoint(x: grassDim * CGFloat(x) + grassDim, y: grassDim * CGFloat(y)),
-                        CGPoint(x: grassDim * CGFloat(x), y: grassDim * CGFloat(y)),
-                        CGPoint(x: grassDim * CGFloat(x), y: grassDim * CGFloat(y) + grassDim),
-                        CGPoint(
-                            x: grassDim * CGFloat(x) + grassDim, y: grassDim * CGFloat(y) + grassDim
-                        ),
-                    ]
-
-                    let transformed = poly.map { point -> CGPoint in
-                        let rotated = rotatePoint(point, by: angle)
-                        return CGPoint(
-                            x: rotated.x * zoom + transX + size.width / 2,
-                            y: size.height - (rotated.y * zoom + transY + size.height / 4)
-                        )
-                    }
-
-                    var path = Path()
-                    path.move(to: transformed[0])
-                    for i in 1..<transformed.count {
-                        path.addLine(to: transformed[i])
-                    }
-                    path.closeSubpath()
-                    context.fill(path, with: .color(grassColor))
-                }
-            }
-        }
-
-        private func drawRoad(context: GraphicsContext, size: CGSize) {
-            let angle = CGFloat(-snapshot.carAngle)
-            let zoom = CGFloat(snapshot.zoom)
-            let transX = CGFloat(snapshot.scrollX)
-            let transY = CGFloat(snapshot.scrollY)
-
-            for (i, (polyX, polyY)) in snapshot.roadPoly.enumerated() {
-                guard i < snapshot.roadColors.count else { continue }
-                let color = snapshot.roadColors[i]
-                let drawColor = Color(
-                    red: Double(min(color.0, 255)) / 255.0,
-                    green: Double(min(color.1, 255)) / 255.0,
-                    blue: Double(min(color.2, 255)) / 255.0
-                )
-
-                guard polyX.count >= 3 && polyY.count >= 3 else { continue }
-
-                var points: [CGPoint] = []
-                for j in 0..<min(polyX.count, polyY.count) {
-                    let point = CGPoint(x: CGFloat(polyX[j]), y: CGFloat(polyY[j]))
-                    let rotated = rotatePoint(point, by: angle)
-                    let transformed = CGPoint(
-                        x: rotated.x * zoom + transX + size.width / 2,
-                        y: size.height - (rotated.y * zoom + transY + size.height / 4)
-                    )
-                    points.append(transformed)
-                }
-
-                var path = Path()
-                path.move(to: points[0])
-                for j in 1..<points.count {
-                    path.addLine(to: points[j])
-                }
-                path.closeSubpath()
-                context.fill(path, with: .color(drawColor))
-            }
-        }
-
-        private func drawCar(context: GraphicsContext, size: CGSize) {
-            let angle = CGFloat(-snapshot.carAngle)
-            let zoom = CGFloat(snapshot.zoom)
-            let transX = CGFloat(snapshot.scrollX)
-            let transY = CGFloat(snapshot.scrollY)
-
-            let hullPolys: [[(Float, Float)]] = [
-                CarConstants.hullPoly1,
-                CarConstants.hullPoly2,
-                CarConstants.hullPoly3,
-                CarConstants.hullPoly4,
-            ]
-
-            let carWorldX = CGFloat(snapshot.carX)
-            let carWorldY = CGFloat(snapshot.carY)
-            let carAngle = CGFloat(snapshot.carAngle)
-
-            for poly in hullPolys {
-                var points: [CGPoint] = []
-                for (px, py) in poly {
-                    let localX = CGFloat(px) * CGFloat(CarConstants.size)
-                    let localY = CGFloat(py) * CGFloat(CarConstants.size)
-
-                    let cos_a = cos(carAngle)
-                    let sin_a = sin(carAngle)
-                    let worldX = carWorldX + localX * cos_a - localY * sin_a
-                    let worldY = carWorldY + localX * sin_a + localY * cos_a
-
-                    let viewPoint = CGPoint(x: worldX, y: worldY)
-                    let rotated = rotatePoint(viewPoint, by: angle)
-                    let transformed = CGPoint(
-                        x: rotated.x * zoom + transX + size.width / 2,
-                        y: size.height - (rotated.y * zoom + transY + size.height / 4)
-                    )
-                    points.append(transformed)
-                }
-
-                guard points.count >= 3 else { continue }
-
-                var path = Path()
-                path.move(to: points[0])
-                for j in 1..<points.count {
-                    path.addLine(to: points[j])
-                }
-                path.closeSubpath()
-                context.fill(path, with: .color(.red))
-            }
-
-            for wheel in snapshot.wheelPositions {
-                drawWheel(
-                    context: context, size: size, wheel: wheel, viewAngle: angle, zoom: zoom,
-                    transX: transX, transY: transY)
-            }
-        }
-
-        private func drawWheel(
-            context: GraphicsContext,
-            size: CGSize,
-            wheel: (x: Float, y: Float, angle: Float, phase: Float, omega: Float),
-            viewAngle: CGFloat,
-            zoom: CGFloat,
-            transX: CGFloat,
-            transY: CGFloat
-        ) {
-            let wheelPoly: [(Float, Float)] = [
-                (-CarConstants.wheelW, +CarConstants.wheelR),
-                (+CarConstants.wheelW, +CarConstants.wheelR),
-                (+CarConstants.wheelW, -CarConstants.wheelR),
-                (-CarConstants.wheelW, -CarConstants.wheelR),
-            ]
-
-            let wheelAngle = CGFloat(wheel.angle)
-            let wheelX = CGFloat(wheel.x)
-            let wheelY = CGFloat(wheel.y)
-
-            var points: [CGPoint] = []
-            for (px, py) in wheelPoly {
-                let localX = CGFloat(px) * CGFloat(CarConstants.size)
-                let localY = CGFloat(py) * CGFloat(CarConstants.size)
-
-                let cos_a = cos(wheelAngle)
-                let sin_a = sin(wheelAngle)
-                let worldX = wheelX + localX * cos_a - localY * sin_a
-                let worldY = wheelY + localX * sin_a + localY * cos_a
-
-                let viewPoint = CGPoint(x: worldX, y: worldY)
-                let rotated = rotatePoint(viewPoint, by: viewAngle)
-                let transformed = CGPoint(
-                    x: rotated.x * zoom + transX + size.width / 2,
-                    y: size.height - (rotated.y * zoom + transY + size.height / 4)
-                )
-                points.append(transformed)
-            }
-
-            guard points.count >= 3 else { return }
-
-            var path = Path()
-            path.move(to: points[0])
-            for j in 1..<points.count {
-                path.addLine(to: points[j])
-            }
-            path.closeSubpath()
-            context.fill(path, with: .color(.black))
-        }
-
-        private func drawIndicators(context: GraphicsContext, size: CGSize) {
-            let barHeight = size.height * 0.125
-            let barRect = CGRect(
-                x: 0, y: size.height - barHeight, width: size.width, height: barHeight)
-            context.fill(Path(barRect), with: .color(.black))
-
-            let s = size.width / 40.0
-            let h = size.height / 40.0
-
-            let speedHeight = min(CGFloat(snapshot.trueSpeed) * 0.02 * h, 4 * h)
-            let speedRect = CGRect(
-                x: 5 * s,
-                y: size.height - h - speedHeight,
-                width: s,
-                height: speedHeight
-            )
-            context.fill(Path(speedRect), with: .color(.white))
-
-            for (i, wheel) in snapshot.wheelPositions.enumerated() {
-                let omegaHeight = min(abs(CGFloat(wheel.omega)) * 0.01 * h, 4 * h)
-                let omegaRect = CGRect(
-                    x: CGFloat(7 + i) * s,
-                    y: size.height - h - omegaHeight,
-                    width: s,
-                    height: omegaHeight
-                )
-                let omegaColor: Color = i < 2 ? .blue : Color(red: 0.2, green: 0, blue: 1)
-                context.fill(Path(omegaRect), with: .color(omegaColor))
-            }
-
-            let steerWidth = CGFloat(snapshot.steeringAngle) * -10.0 * s
-            let steerRect = CGRect(
-                x: 20 * s,
-                y: size.height - 4 * h,
-                width: steerWidth,
-                height: 2 * h
-            )
-            context.fill(Path(steerRect), with: .color(.green))
-
-            let gyroWidth = CGFloat(snapshot.gyro) * -0.8 * s
-            let gyroRect = CGRect(
-                x: 30 * s,
-                y: size.height - 4 * h,
-                width: gyroWidth,
-                height: 2 * h
-            )
-            context.fill(Path(gyroRect), with: .color(.red))
-        }
-
-        private func rotatePoint(_ point: CGPoint, by angle: CGFloat) -> CGPoint {
-            let cos_a = cos(angle)
-            let sin_a = sin(angle)
-            return CGPoint(
-                x: point.x * cos_a - point.y * sin_a,
-                y: point.x * sin_a + point.y * cos_a
-            )
         }
     }
 
     /// Renderer for producing CGImage outputs from CarRacing snapshots.
+    ///
+    /// Drawing uses CoreGraphics directly, so every method works on any thread.
     public struct CarRacingRenderer {
 
         /// Render the snapshot to a CGImage at the specified size.
-        @MainActor
         public static func render(snapshot: CarRacingSnapshot, size: CGSize) -> CGImage? {
-            guard #available(macOS 13.0, iOS 16.0, *) else {
-                return nil
+            FrameCanvas.image(
+                width: Int(size.width),
+                height: Int(size.height),
+                origin: .topLeft
+            ) { canvas in
+                draw(snapshot, on: canvas)
             }
-
-            let view = CarRacingView(snapshot: snapshot)
-                .frame(width: size.width, height: size.height)
-
-            let renderer = ImageRenderer(content: view)
-
-            #if os(macOS)
-                renderer.scale = 1.0
-            #else
-                renderer.scale = 1.0
-            #endif
-
-            return renderer.cgImage
         }
 
         /// Render the snapshot to rgb_array format (600x400).
-        @MainActor
         public static func renderRGBArray(snapshot: CarRacingSnapshot) -> CGImage? {
             return render(snapshot: snapshot, size: CGSize(width: 600, height: 400))
         }
 
         /// Render the snapshot to state_pixels format (96x96).
-        @MainActor
         public static func renderStatePixels(snapshot: CarRacingSnapshot) -> CGImage? {
             guard let fullImage = render(snapshot: snapshot, size: CGSize(width: 600, height: 400))
             else {
@@ -320,7 +55,6 @@
         }
 
         /// Render the snapshot to an MLXArray observation in HWC format `[96, 96, 3]` uint8.
-        @MainActor
         public static func renderObservation(snapshot: CarRacingSnapshot) -> MLXArray? {
             guard let stateImage = renderStatePixels(snapshot: snapshot) else {
                 return nil
@@ -328,12 +62,169 @@
             return stateImage.toMLXArray()
         }
 
-        @MainActor
+        /// Render the snapshot to the RGB bytes of a 96x96 observation in HWC order.
         public static func renderObservationBytes(snapshot: CarRacingSnapshot) -> [UInt8]? {
             guard let stateImage = renderStatePixels(snapshot: snapshot) else {
                 return nil
             }
             return stateImage.rgbBytes()
+        }
+
+        /// Draws one frame on a canvas with a top-left origin.
+        static func draw(_ snapshot: CarRacingSnapshot, on canvas: FrameCanvas) {
+            canvas.fill(CGRect(origin: .zero, size: canvas.size), color(snapshot.bgColor))
+            drawGrass(snapshot, on: canvas)
+            drawRoad(snapshot, on: canvas)
+            drawCar(snapshot, on: canvas)
+            drawIndicators(snapshot, on: canvas)
+        }
+
+        private static func drawGrass(_ snapshot: CarRacingSnapshot, on canvas: FrameCanvas) {
+            let grassColor = color(snapshot.grassColor)
+            let grassDim = CGFloat(TrackConstants.grassDim)
+
+            for column in stride(from: -20, through: 20, by: 2) {
+                for row in stride(from: -20, through: 20, by: 2) {
+                    let x = grassDim * CGFloat(column)
+                    let y = grassDim * CGFloat(row)
+                    let patch = [
+                        CGPoint(x: x + grassDim, y: y),
+                        CGPoint(x: x, y: y),
+                        CGPoint(x: x, y: y + grassDim),
+                        CGPoint(x: x + grassDim, y: y + grassDim),
+                    ]
+                    canvas.fill(
+                        polygon: patch.map { project($0, snapshot, canvas.size) },
+                        grassColor
+                    )
+                }
+            }
+        }
+
+        private static func drawRoad(_ snapshot: CarRacingSnapshot, on canvas: FrameCanvas) {
+            for (polygon, roadColor) in zip(snapshot.roadPoly, snapshot.roadColors) {
+                let points = zip(polygon.0, polygon.1).map { x, y in
+                    project(CGPoint(x: CGFloat(x), y: CGFloat(y)), snapshot, canvas.size)
+                }
+                canvas.fill(polygon: points, color(roadColor))
+            }
+        }
+
+        private static func drawCar(_ snapshot: CarRacingSnapshot, on canvas: FrameCanvas) {
+            let hull = [
+                CarConstants.hullPoly1,
+                CarConstants.hullPoly2,
+                CarConstants.hullPoly3,
+                CarConstants.hullPoly4,
+            ]
+            for polygon in hull {
+                let points = place(
+                    polygon,
+                    x: snapshot.carX,
+                    y: snapshot.carY,
+                    angle: snapshot.carAngle
+                )
+                canvas.fill(polygon: points.map { project($0, snapshot, canvas.size) }, .red)
+            }
+
+            let tire: [(Float, Float)] = [
+                (-CarConstants.wheelW, +CarConstants.wheelR),
+                (+CarConstants.wheelW, +CarConstants.wheelR),
+                (+CarConstants.wheelW, -CarConstants.wheelR),
+                (-CarConstants.wheelW, -CarConstants.wheelR),
+            ]
+            for wheel in snapshot.wheelPositions {
+                let points = place(tire, x: wheel.x, y: wheel.y, angle: wheel.angle)
+                canvas.fill(polygon: points.map { project($0, snapshot, canvas.size) }, .black)
+            }
+        }
+
+        private static func drawIndicators(
+            _ snapshot: CarRacingSnapshot,
+            on canvas: FrameCanvas
+        ) {
+            let size = canvas.size
+            let barHeight = size.height * 0.125
+            canvas.fill(
+                CGRect(x: 0, y: size.height - barHeight, width: size.width, height: barHeight),
+                .black
+            )
+
+            let s = size.width / 40
+            let h = size.height / 40
+
+            func fillVertical(place: Int, height: CGFloat, _ color: FrameColor) {
+                let height = min(height, 4 * h)
+                canvas.fill(
+                    CGRect(
+                        x: CGFloat(place) * s,
+                        y: size.height - h - height,
+                        width: s,
+                        height: height
+                    ),
+                    color
+                )
+            }
+
+            /// A negative width extends the bar to the left of `place`.
+            func fillHorizontal(place: Int, width: CGFloat, _ color: FrameColor) {
+                let bar = CGRect(
+                    x: CGFloat(place) * s,
+                    y: size.height - 4 * h,
+                    width: width,
+                    height: 2 * h
+                )
+                canvas.fill(bar.standardized, color)
+            }
+
+            fillVertical(place: 5, height: CGFloat(snapshot.trueSpeed) * 0.02 * h, .white)
+            for (index, wheel) in snapshot.wheelPositions.enumerated() {
+                fillVertical(
+                    place: 7 + index,
+                    height: abs(CGFloat(wheel.omega)) * 0.01 * h,
+                    index < 2 ? .blue : FrameColor(51, 0, 255)
+                )
+            }
+            fillHorizontal(place: 20, width: CGFloat(snapshot.steeringAngle) * -10 * s, .green)
+            fillHorizontal(place: 30, width: CGFloat(snapshot.gyro) * -0.8 * s, .red)
+        }
+
+        /// Moves a car polygon from body units to world coordinates.
+        private static func place(
+            _ polygon: [(Float, Float)],
+            x: Float,
+            y: Float,
+            angle: Float
+        ) -> [CGPoint] {
+            let scale = CGFloat(CarConstants.size)
+            return polygon.map { point in
+                CGPoint(x: CGFloat(point.0) * scale, y: CGFloat(point.1) * scale)
+                    .rotated(by: CGFloat(angle))
+                    .offset(CGFloat(x), CGFloat(y))
+            }
+        }
+
+        /// Projects a world point into the camera that follows the car.
+        private static func project(
+            _ point: CGPoint,
+            _ snapshot: CarRacingSnapshot,
+            _ size: CGSize
+        ) -> CGPoint {
+            let zoom = CGFloat(snapshot.zoom)
+            let rotated = point.rotated(by: CGFloat(-snapshot.carAngle))
+            return CGPoint(
+                x: rotated.x * zoom + CGFloat(snapshot.scrollX) + size.width / 2,
+                y: size.height
+                    - (rotated.y * zoom + CGFloat(snapshot.scrollY) + size.height / 4)
+            )
+        }
+
+        private static func color(_ rgb: (Float, Float, Float)) -> FrameColor {
+            FrameColor(
+                red: CGFloat(min(rgb.0, 255)) / 255,
+                green: CGFloat(min(rgb.1, 255)) / 255,
+                blue: CGFloat(min(rgb.2, 255)) / 255
+            )
         }
     }
 #endif
