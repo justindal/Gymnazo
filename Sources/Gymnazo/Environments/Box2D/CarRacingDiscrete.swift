@@ -31,10 +31,6 @@ public struct CarRacingDiscrete: Env {
     private var t: Float = 0
     private var newLap: Bool = false
 
-    private var currentSteer: Float = 0
-    private var currentGas: Float = 0
-    private var currentBrake: Float = 0
-
     private var generator: SeededGenerator?
 
     private func fallbackObservationBytes() -> [UInt8] {
@@ -126,28 +122,10 @@ public struct CarRacingDiscrete: Env {
             throw GymnazoError.invalidAction("Invalid action: \(a)")
         }
 
-        switch a {
-        case 0:
-            currentSteer = 0
-            currentGas = 0
-            currentBrake = 0
-        case 1:
-            currentSteer = 1
-        case 2:
-            currentSteer = -1
-        case 3:
-            currentGas = 1
-            currentBrake = 0
-        case 4:
-            currentBrake = 0.8
-            currentGas = 0
-        default:
-            break
-        }
-
-        car.steer(currentSteer)
-        car.gas(currentGas)
-        car.brake(currentBrake)
+        // Every action sets all three controls, so none carries over to the next step.
+        car.steer(a == 1 ? -0.6 : a == 2 ? 0.6 : 0)
+        car.gas(a == 3 ? 0.2 : 0)
+        car.brake(a == 4 ? 0.8 : 0)
 
         var tileFrictions: [Int: Float] = [:]
         for tile in trackData.tiles {
@@ -298,9 +276,6 @@ public struct CarRacingDiscrete: Env {
         tileVisitedCount = 0
         t = 0
         newLap = false
-        currentSteer = 0
-        currentGas = 0
-        currentBrake = 0
 
         var attempts = 0
         while true {

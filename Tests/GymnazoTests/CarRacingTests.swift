@@ -353,4 +353,49 @@ struct CarRacingTests {
             angleDiff > 0.1,
             "Car should turn when steering is applied. Angle only changed by \(angleDiff)")
     }
+
+    /// Gymnasium's control for each discrete action, as steering, gas and brake.
+    private static let discreteControls: [[Float]] = [
+        [0, 0, 0], [0.6, 0, 0], [-0.6, 0, 0], [0, 0.2, 0], [0, 0, 0.8],
+    ]
+
+    @Test
+    func discreteActionsApplyGymnasiumControls() throws {
+        var discrete = CarRacingDiscrete()
+        var continuous = CarRacing()
+        defer {
+            discrete.close()
+            continuous.close()
+        }
+        _ = try discrete.resetValues(seed: 42)
+        _ = try continuous.resetValues(seed: 42)
+
+        let actions = [Int](repeating: 3, count: 20) + [1, 1, 0, 2, 2, 3, 4, 4, 1, 3, 0]
+        for action in actions {
+            _ = try discrete.stepValues(action)
+            _ = try continuous.stepValues(Self.discreteControls[action])
+        }
+
+        let actual = try #require(discrete.currentSnapshot)
+        let expected = try #require(continuous.currentSnapshot)
+        #expect(actual.carX == expected.carX)
+        #expect(actual.carY == expected.carY)
+        #expect(actual.carAngle == expected.carAngle)
+        #expect(actual.steeringAngle == expected.steeringAngle)
+        #expect(actual.wheelPositions.map { $0.omega } == expected.wheelPositions.map { $0.omega })
+    }
+
+    @Test(arguments: [(1, Float(-1)), (2, Float(1))])
+    func discreteSteeringTurnsTheNamedWay(action: Int, direction: Float) throws {
+        var env = CarRacingDiscrete()
+        defer { env.close() }
+        _ = try env.resetValues(seed: 42)
+        for _ in 0..<50 { _ = try env.stepValues(3) }
+        for _ in 0..<10 { _ = try env.stepValues(action) }
+
+        // Angles grow counterclockwise, so a right turn is negative.
+        let snapshot = try #require(env.currentSnapshot)
+        #expect(snapshot.steeringAngle * direction > 0.1)
+        #expect(snapshot.gyro * direction > 0)
+    }
 }
