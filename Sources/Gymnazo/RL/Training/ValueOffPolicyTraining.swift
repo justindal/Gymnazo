@@ -21,11 +21,15 @@ protocol ValueOffPolicyTraining: Actor {
     func prepareValueCollection(numEnvs: Int) throws
     func valueActions(observations: [TensorValue<Float>], frame: Int) throws -> ValueActionBatch
     func resetValueNoise(dones: [Bool])
+    /// Called after each frame, before any training, with the number of new transitions.
+    func collectedTransitions(_ count: Int) throws
     func trainValues(gradientSteps: Int, batchSize: Int, callbacks: LearnCallbacks?) async throws
         -> Bool
 }
 
 extension ValueOffPolicyTraining {
+    func collectedTransitions(_ count: Int) throws {}
+
     func learnValues<Environment: ValueEnvironment>(
         environments: [Environment],
         totalTimesteps: Int,
@@ -96,6 +100,7 @@ extension ValueOffPolicyTraining {
             observations = result.observations
             let previousTimesteps = timesteps
             timesteps += vector.numEnvs
+            try collectedTransitions(vector.numEnvs)
             stepsSinceTrain += max(0, timesteps - max(previousTimesteps, config.learningStarts))
             frames += 1
             progressRemaining = max(0, 1 - Double(timesteps) / Double(totalTimesteps))

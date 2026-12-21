@@ -38,6 +38,29 @@ private actor LearningGate {
     }
 }
 
+extension DQN {
+    func targetParameterValues() -> [Float] {
+        let arrays = qNetTarget.parameters().flattened().sorted { $0.0 < $1.0 }.map(\.1)
+        eval(arrays)
+        return arrays.flatMap { $0.asArray(Float.self) }
+    }
+}
+
+/// Records the timesteps at which the target network's weights changed.
+actor TargetUpdateRecorder {
+    private var weights: [Float]
+    private(set) var timesteps: [Int] = []
+
+    init(weights: [Float]) {
+        self.weights = weights
+    }
+
+    func record(_ newWeights: [Float], at timestep: Int) {
+        if newWeights != weights { timesteps.append(timestep) }
+        weights = newWeights
+    }
+}
+
 @Suite("DQN", .serialized)
 struct DQNTests {
     @Test
@@ -235,5 +258,32 @@ struct DQNTests {
 
         #expect(finalEpsilon < initialEpsilon)
         #expect(abs(finalEpsilon - config.explorationFinalEps) < 1e-6)
+    }
+
+    @Test
+    @MainActor
+    func targetUpdateIntervalCountsEnvironmentSteps() async throws {
+        let model = try DQN(
+            env: SeededDiscreteTrainingEnvironment(),
+            policyConfig: DQNPolicyConfig(netArch: [16], featuresExtractor: .flatten),
+            config: DQNConfig(
+                bufferSize: 32, learningStarts: 0, batchSize: 2,
+                trainFrequency: .init(frequency: 4), targetUpdateInterval: 8
+            ), seed: 43
+        )
+        let recorder = TargetUpdateRecorder(weights: await model.targetParameterValues())
+        let callbacks = LearnCallbacks(onStep: { timestep, _, _ in
+            await recorder.record(await model.targetParameterValues(), at: timestep)
+            return true
+        })
+
+        try await model.learn(totalTimesteps: 20, callbacks: callbacks)
+        let first = await recorder.timesteps
+        #expect(first == [8, 16])
+
+        // The four steps since the last update carry over into the next call.
+        try await model.learn(totalTimesteps: 20, callbacks: callbacks)
+        let both = await recorder.timesteps
+        #expect(both == [8, 16, 4, 12, 20])
     }
 }
