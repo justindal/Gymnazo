@@ -110,4 +110,22 @@ struct ActionWrappersTests {
             Issue.record("Expected GymnazoError, got \(error)")
         }
     }
+
+    @Test
+    func rescaleActionAdvertisesItsSourceRange() throws {
+        let base = DummyBoxEnv(low: -2.0, high: 2.0, shape: [2])
+        let standard: any Env = try base.actionsRescaled()
+        let standardSpace = try #require(standard.actionSpace as? Box)
+        #expect(standardSpace.shape == [2])
+        #expect(standardSpace.low.asArray(Float.self) == [-1, -1])
+        #expect(standardSpace.high.asArray(Float.self) == [1, 1])
+
+        let custom: any Env = try base.actionsRescaled(from: (low: 0, high: 10))
+        let customSpace = try #require(custom.actionSpace as? Box)
+        #expect(customSpace.low.asArray(Float.self) == [0, 0])
+        #expect(customSpace.high.asArray(Float.self) == [10, 10])
+
+        let discrete: any Env = RescaleAction(env: DummyDiscreteEnv())
+        #expect(discrete.actionSpace is Discrete)
+    }
 }

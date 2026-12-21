@@ -20,9 +20,14 @@ public final class ClipAction: ActionWrapper {
 }
 
 /// Rescales actions from a source range (default [-1, 1]) into the Box action space bounds.
+///
+/// The wrapper's ``actionSpace`` is a Box with the source range.
 public final class RescaleAction: ActionWrapper {
     private let srcLow: Float
     private let srcHigh: Float
+    private let sourceSpace: any Space
+
+    public override var actionSpace: any Space { sourceSpace }
 
     /// Creates the wrapper.
     ///
@@ -40,13 +45,25 @@ public final class RescaleAction: ActionWrapper {
         }
         self.srcLow = sourceLow
         self.srcHigh = sourceHigh
+        self.sourceSpace = Self.sourceSpace(of: env, low: sourceLow, high: sourceHigh)
         super.init(env: env)
     }
 
     public required init(env: any Env) {
         self.srcLow = -1.0
         self.srcHigh = 1.0
+        self.sourceSpace = Self.sourceSpace(of: env, low: -1.0, high: 1.0)
         super.init(env: env)
+    }
+
+    private static func sourceSpace(of env: any Env, low: Float, high: Float) -> any Space {
+        guard let space = env.actionSpace as? Box else { return env.actionSpace }
+        return Box(
+            low: low,
+            high: high,
+            shape: space.shape ?? space.low.shape,
+            dtype: space.dtype ?? .float32
+        )
     }
 
     public override func action(_ action: MLXArray) throws -> MLXArray {
