@@ -14,6 +14,7 @@ public actor TabularAgent {
     private var env: (any Env)?
     private let actionSpace: Discrete
     private let stateStrides: [Int]
+    private let randomSeed: UInt64?
     private var qTable: MLXArray
     private var key: MLXArray
     private var explorationRate: Double
@@ -39,6 +40,7 @@ public actor TabularAgent {
         self.stateStrides = stateStrides
         self.qTable = MLX.zeros([numStates, numActions])
         self.explorationRate = config.epsilon
+        self.randomSeed = seed
         self.key = MLX.key(seed ?? UInt64.random(in: 0..<UInt64.max))
     }
 
@@ -64,6 +66,7 @@ public actor TabularAgent {
         self.qTable = qTable
         self.timesteps = timesteps
         self.explorationRate = explorationRate
+        self.randomSeed = seed
         self.key = MLX.key(seed ?? UInt64.random(in: 0..<UInt64.max))
     }
 
@@ -88,6 +91,7 @@ public actor TabularAgent {
         self.stateStrides = info.strides
         self.qTable = MLX.zeros([info.numStates, act.n])
         self.explorationRate = config.epsilon
+        self.randomSeed = seed
         self.key = MLX.key(seed ?? UInt64.random(in: 0..<UInt64.max))
     }
 
@@ -132,7 +136,7 @@ public actor TabularAgent {
             )
         }
 
-        var state = flatIndex(for: try environment.reset().obs)
+        var state = flatIndex(for: try environment.reset(seed: randomSeed, options: nil).obs)
         var action = selectAction(state: state)
         var episodeReward: Double = 0
         var episodeLength: Int = 0

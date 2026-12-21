@@ -153,7 +153,7 @@ public actor DQN {
             throw GymnazoError.invalidState("DQN.learn requires an environment.")
         }
 
-        var lastObs = try environment.reset().obs
+        var lastObs = try environment.reset(seed: randomSeed, options: nil).obs
         var collectedSteps = 0
         var collectedEpisodes = 0
         var stepsSinceTrain = 0

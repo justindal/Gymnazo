@@ -173,7 +173,7 @@ public actor PPO {
             numEnvs: 1
         )
 
-        var lastObs = try environment.reset().obs
+        var lastObs = try environment.reset(seed: randomSeed, options: nil).obs
         var lastEpisodeStart: Float = 1.0
         var episodeReward: Double = 0.0
         var episodeLength: Int = 0
