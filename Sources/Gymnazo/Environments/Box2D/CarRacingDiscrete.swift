@@ -33,10 +33,6 @@ public struct CarRacingDiscrete: Env {
 
     private var generator: SeededGenerator?
 
-    private func fallbackObservationBytes() -> [UInt8] {
-        [UInt8](repeating: 128, count: 96 * 96 * 3)
-    }
-
     public static var metadata: [String: Any] {
         [
             "render_modes": ["human", "rgb_array", "state_pixels"],
@@ -110,10 +106,7 @@ public struct CarRacingDiscrete: Env {
         )
     }
 
-    mutating func stepValues(
-        _ a: Int,
-        includeObservation: Bool = true
-    ) throws -> ValueStep<CarRacingObservation> {
+    mutating func stepValues(_ a: Int) throws -> ValueStep<CarRacingObservation> {
         guard var car = car, let worldId = worldId, let trackData = trackData else {
             throw GymnazoError.stepBeforeReset
         }
@@ -143,9 +136,7 @@ public struct CarRacingDiscrete: Env {
         let trueSpeed = sqrt(vel.x * vel.x + vel.y * vel.y)
         updateWheelTileContacts(awardReward: trueSpeed > 0.1)
 
-        let state = CarRacingObservation(
-            pixels: includeObservation ? renderStateBytes() : []
-        )
+        let state = try renderObservation()
 
         var stepReward: Float = 0
         var terminated = false
@@ -251,8 +242,7 @@ public struct CarRacingDiscrete: Env {
 
     mutating func resetValues(
         seed: UInt64? = nil,
-        randomize: Bool? = nil,
-        includeObservation: Bool = true
+        randomize: Bool? = nil
     ) throws -> ValueReset<CarRacingObservation> {
         if let seed = seed {
             generator = SeededGenerator(seed: seed)
@@ -306,9 +296,7 @@ public struct CarRacingDiscrete: Env {
             initY: startTrack.y
         )
 
-        let state = CarRacingObservation(
-            pixels: includeObservation ? renderStateBytes() : []
-        )
+        let state = try renderObservation()
 
         if renderMode == .human {
             _ = try render()
@@ -317,23 +305,13 @@ public struct CarRacingDiscrete: Env {
         return ValueReset(observation: state)
     }
 
-    private func renderStatePixels() -> MLXArray {
-        let observation = MLXArray(renderStateBytes()).reshaped([96, 96, 3]).asType(.uint8)
-        eval(observation)
-        return observation
-    }
-
-    private func renderStateBytes() -> [UInt8] {
-        #if canImport(SwiftUI)
-            guard Thread.isMainThread else { return fallbackObservationBytes() }
-            if let snapshot = currentSnapshot {
-                let pixels = MainActor.assumeIsolated {
-                    CarRacingRenderer.renderObservationBytes(snapshot: snapshot)
-                }
-                if let pixels { return pixels }
-            }
-        #endif
-        return fallbackObservationBytes()
+    private func renderObservation() throws -> CarRacingObservation {
+        guard let snapshot = currentSnapshot,
+            let pixels = CarRacingRenderer.renderObservationBytes(snapshot: snapshot)
+        else {
+            throw GymnazoError.operationFailed("CarRacing could not render its observation.")
+        }
+        return CarRacingObservation(pixels: pixels)
     }
 
     @discardableResult
@@ -347,27 +325,13 @@ public struct CarRacingDiscrete: Env {
             }
             return nil
         case .rgbArray:
-            #if canImport(SwiftUI)
-                guard Thread.isMainThread else { return nil }
-                if let snapshot = currentSnapshot {
-                    let image = MainActor.assumeIsolated {
-                        CarRacingRenderer.renderRGBArray(snapshot: snapshot)
-                    }
-                    if let image { return .rgbArray(image) }
-                }
-            #endif
-            return nil
+            return currentSnapshot.flatMap {
+                .frame(CarRacingRenderer.renderRGBArray(snapshot: $0))
+            }
         case .statePixels:
-            #if canImport(SwiftUI)
-                guard Thread.isMainThread else { return nil }
-                if let snapshot = currentSnapshot {
-                    let image = MainActor.assumeIsolated {
-                        CarRacingRenderer.renderStatePixels(snapshot: snapshot)
-                    }
-                    if let image { return .statePixels(image) }
-                }
-            #endif
-            return nil
+            return currentSnapshot
+                .flatMap { CarRacingRenderer.renderStatePixels(snapshot: $0) }
+                .map { .statePixels($0) }
         case .ansi, .rgbArrayList, .depthArray, .depthArrayList:
             return nil
         }

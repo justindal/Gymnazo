@@ -99,13 +99,9 @@ final class CarRacingValueStorage: AnyValueEnvironmentStorage {
         isolation: isolated (any Actor)?
     ) async throws -> ValueReset<SpaceValue> {
         let randomize = try resetRandomize(options)
-        let result = try base.resetValues(
-            seed: seed,
-            randomize: randomize,
-            includeObservation: false
-        )
+        let result = try base.resetValues(seed: seed, randomize: randomize)
         return ValueReset(
-            observation: .floatTensor(try await pixelTensor(for: base.currentSnapshot)),
+            observation: .floatTensor(try pixelTensor(result.observation)),
             info: result.info
         )
     }
@@ -126,9 +122,9 @@ final class CarRacingValueStorage: AnyValueEnvironmentStorage {
                 actual: String(describing: action)
             )
         }
-        let result = try base.stepValues(values, includeObservation: false)
+        let result = try base.stepValues(values)
         return ValueStep(
-            observation: .floatTensor(try await pixelTensor(for: base.currentSnapshot)),
+            observation: .floatTensor(try pixelTensor(result.observation)),
             reward: result.reward,
             terminated: result.terminated,
             truncated: result.truncated,
@@ -154,13 +150,9 @@ final class CarRacingDiscreteValueStorage: AnyValueEnvironmentStorage {
         isolation: isolated (any Actor)?
     ) async throws -> ValueReset<SpaceValue> {
         let randomize = try resetRandomize(options)
-        let result = try base.resetValues(
-            seed: seed,
-            randomize: randomize,
-            includeObservation: false
-        )
+        let result = try base.resetValues(seed: seed, randomize: randomize)
         return ValueReset(
-            observation: .floatTensor(try await pixelTensor(for: base.currentSnapshot)),
+            observation: .floatTensor(try pixelTensor(result.observation)),
             info: result.info
         )
     }
@@ -175,9 +167,9 @@ final class CarRacingDiscreteValueStorage: AnyValueEnvironmentStorage {
                 actual: String(describing: action)
             )
         }
-        let result = try base.stepValues(action, includeObservation: false)
+        let result = try base.stepValues(action)
         return ValueStep(
-            observation: .floatTensor(try await pixelTensor(for: base.currentSnapshot)),
+            observation: .floatTensor(try pixelTensor(result.observation)),
             reward: result.reward,
             terminated: result.terminated,
             truncated: result.truncated,
@@ -190,20 +182,8 @@ final class CarRacingDiscreteValueStorage: AnyValueEnvironmentStorage {
     }
 }
 
-private func pixelTensor(for snapshot: CarRacingSnapshot?) async throws -> TensorValue<Float> {
-    let pixels: [UInt8]
-    #if canImport(SwiftUI)
-        if let snapshot,
-            let rendered = await CarRacingRenderer.renderObservationBytes(snapshot: snapshot)
-        {
-            pixels = rendered
-        } else {
-            pixels = [UInt8](repeating: 128, count: 96 * 96 * 3)
-        }
-    #else
-        pixels = [UInt8](repeating: 128, count: 96 * 96 * 3)
-    #endif
-    return try TensorValue(pixels.map(Float.init), shape: [96, 96, 3])
+private func pixelTensor(_ observation: CarRacingObservation) throws -> TensorValue<Float> {
+    try TensorValue(observation.pixels.map(Float.init), shape: [96, 96, 3])
 }
 
 private func resetRandomize(_ options: ValueResetOptions?) throws -> Bool? {

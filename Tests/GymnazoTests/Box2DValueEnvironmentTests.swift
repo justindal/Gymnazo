@@ -73,6 +73,22 @@ struct Box2DValueEnvironmentTests {
         #expect(discrete.observationSpace.containsValue(discreteStep.observation))
     }
 
+    @Test
+    func carRacingMatchesCompatibilityPixels() async throws {
+        var compatibility = CarRacing()
+        defer { compatibility.close() }
+        let typed = try await Gymnazo.makeValue("CarRacing")
+
+        let compatibilityReset = try compatibility.reset(seed: 29)
+        let typedReset = try await typed.reset(seed: 29)
+        expectPixelsOrFloats(compatibilityReset.obs, typedReset.observation)
+
+        let action: [Float] = [0.3, 1, 0]
+        let compatibilityStep = try compatibility.step(MLXArray(action))
+        let typedStep = try await typed.step(.floatTensor(try TensorValue(action, shape: [3])))
+        expectPixelsOrFloats(compatibilityStep.obs, typedStep.observation)
+    }
+
     private func expectPixelsOrFloats(_ compatibility: MLXArray, _ typed: SpaceValue) {
         guard case .floatTensor(let value) = typed else {
             Issue.record("Expected a typed float tensor.")
