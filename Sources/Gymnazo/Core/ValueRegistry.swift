@@ -259,6 +259,16 @@ public actor ValueGymnazoRegistry {
         )
         install(
             ValueEnvSpec(
+                id: "KeyDoor",
+                entryPoint: Self.keyDoorEntryPoint(id: "KeyDoor"),
+                displayName: "Key and Door",
+                description: "Fetch the key to unlock the door, then reach the goal.",
+                category: .toyText,
+                maxEpisodeSteps: 200
+            )
+        )
+        install(
+            ValueEnvSpec(
                 id: "FlappyBird",
                 entryPoint: Self.flappyBirdEntryPoint(id: "FlappyBird"),
                 displayName: "Flappy Bird",
@@ -503,6 +513,20 @@ public actor ValueGymnazoRegistry {
                 id: id,
                 try CliffWalkingValueEnvironment(
                     isSlippery: try EnvOptionParser.bool(options, "is_slippery", default: false)
+                )
+            )
+        }
+    }
+
+    private static func keyDoorEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
+        { options in
+            try EnvOptionParser.validate(
+                options, supported: ["size", "key_reward"], environment: "KeyDoor")
+            return AnyValueEnvironment(
+                id: id,
+                try KeyDoorValueEnvironment(
+                    size: try EnvOptionParser.int(options, "size", default: 8),
+                    keyReward: try EnvOptionParser.double(options, "key_reward", default: 0)
                 )
             )
         }

@@ -21,6 +21,7 @@ Gymnazo includes a growing set of Gymnasium-style environments.
 - <doc:FrozenLake>
 - <doc:Taxi>
 - <doc:CliffWalking>
+- <doc:KeyDoor>
 - <doc:Blackjack>
 
 ## Topics
@@ -43,6 +44,8 @@ Gymnazo includes a growing set of Gymnasium-style environments.
 - ``CarRacingDiscrete``
 - ``Taxi``
 - ``CliffWalking``
+- ``KeyDoor``
+- ``KeyDoorValueEnvironment``
 - ``Blackjack``
 - ``MetroRunner``
 - ``MetroRunnerValueEnvironment``

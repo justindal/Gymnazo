@@ -26,6 +26,14 @@ enum EnvOptionParser {
         return result
     }
 
+    static func int(_ options: EnvOptions, _ key: String, default defaultValue: Int) throws -> Int {
+        guard let value = options[key] else { return defaultValue }
+        guard let result = value as? Int else {
+            throw GymnazoError.invalidConfiguration("\(key) must be an integer.")
+        }
+        return result
+    }
+
     static func double(
         _ options: EnvOptions,
         _ key: String,
