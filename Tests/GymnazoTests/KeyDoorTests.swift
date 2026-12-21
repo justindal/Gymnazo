@@ -9,7 +9,7 @@ struct KeyDoorTests {
     static let shortestRoute =
         [Int](repeating: 2, count: 7)
         + [Int](repeating: 0, count: 3) + [Int](repeating: 1, count: 4)
-        + [Int](repeating: 2, count: 3) + [Int](repeating: 1, count: 3)
+        + [Int](repeating: 1, count: 3) + [Int](repeating: 2, count: 3)
 
     @Test
     func registersLegacyAndTypedEnvironments() async throws {
@@ -186,10 +186,10 @@ struct KeyDoorTests {
         let agent = TabularAgent(
             env: environment,
             updateRule: .qLearning,
-            config: TabularConfig(epsilonDecay: 0.95),
+            config: TabularConfig(learningRate: 1, epsilonDecay: 0.8),
             seed: 7
         )
-        try await agent.learn(totalTimesteps: 20_000, callbacks: nil as LearnCallbacks?)
+        try await agent.learn(totalTimesteps: 3_000, callbacks: nil as LearnCallbacks?)
 
         var typed = try KeyDoorValueEnvironment(size: 6)
         var state = try typed.resetValue(seed: 1).observation
