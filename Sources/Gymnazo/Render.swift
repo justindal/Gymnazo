@@ -79,7 +79,7 @@ public struct EnvMetadata: Sendable, Codable, Equatable {
         switch id {
         case "MetroRunner-v0":
             return EnvMetadata(renderModes: [.human, .ansi, .rgbArray], renderFPS: 15)
-        case "FrozenLake", "FrozenLake8x8", "Taxi", "CliffWalking":
+        case "FrozenLake", "FrozenLake8x8", "Taxi", "CliffWalking", "KeyDoor":
             return EnvMetadata(renderModes: [.human, .ansi, .rgbArray], renderFPS: 4)
         case "Blackjack":
             return EnvMetadata(renderModes: [.human, .rgbArray], renderFPS: 4)

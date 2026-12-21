@@ -273,6 +273,23 @@ extension GymnazoRegistry {
             },
             maxEpisodeSteps: 200
         )
+
+        registerIfNeeded(
+            id: "KeyDoor",
+            displayName: "Key and Door",
+            description: "Fetch the key to unlock the door, then reach the goal.",
+            category: .toyText,
+            entryPoint: { options in
+                try EnvOptionParser.validate(
+                    options, supported: ["render_mode", "size", "key_reward"], environment: "KeyDoor")
+                return try KeyDoor(
+                    renderMode: try EnvOptionParser.renderMode(options),
+                    size: try EnvOptionParser.int(options, "size", default: 8),
+                    keyReward: try EnvOptionParser.double(options, "key_reward", default: 0)
+                )
+            },
+            maxEpisodeSteps: 200
+        )
     }
 
     private func registerClassicControl() {
