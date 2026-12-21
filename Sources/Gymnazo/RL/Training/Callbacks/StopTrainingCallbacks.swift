@@ -10,7 +10,7 @@ public final class StopTrainingOnRewardThreshold: Callback {
     public let rewardThreshold: Double
     public let verbose: Int
 
-    private let rewardProvider: () -> Double?
+    private var rewardProvider: (() -> Double?)?
     private var stopped: Bool = false
 
     /// Whether training was stopped by this callback.
@@ -20,11 +20,12 @@ public final class StopTrainingOnRewardThreshold: Callback {
     ///
     /// - Parameters:
     ///   - rewardThreshold: Stop when mean reward exceeds this value.
-    ///   - rewardProvider: Closure that returns the current mean reward.
+    ///   - rewardProvider: Closure that returns the current mean reward. Defaults to the mean
+    ///     over the recent training episodes of the agent passed to `learn`.
     ///   - verbose: Verbosity level.
     public init(
         rewardThreshold: Double,
-        rewardProvider: @escaping () -> Double?,
+        rewardProvider: (() -> Double?)? = nil,
         verbose: Int = 1
     ) {
         self.rewardThreshold = rewardThreshold
@@ -32,8 +33,16 @@ public final class StopTrainingOnRewardThreshold: Callback {
         self.verbose = verbose
     }
 
+    public func onAttach(to agent: TrainingAgent) {
+        if rewardProvider == nil {
+            rewardProvider = {
+                agent.episodes.windowCount > 0 ? agent.episodes.meanReward : nil
+            }
+        }
+    }
+
     public func onStep(locals: CallbackLocals) -> Bool {
-        guard let meanReward = rewardProvider() else { return true }
+        guard let meanReward = rewardProvider?() else { return true }
 
         if meanReward >= rewardThreshold {
             stopped = true

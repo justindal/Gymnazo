@@ -39,6 +39,11 @@ public struct CallbackLocals: Sendable {
 /// Callbacks provide hooks at various points during training to monitor progress,
 /// save checkpoints, implement early stopping, or log metrics.
 public protocol Callback: AnyObject {
+    /// Called once by `learn`, before ``onTrainingStart(locals:)``.
+    ///
+    /// - Parameter agent: The agent being trained. Keep it to evaluate or save during training.
+    func onAttach(to agent: TrainingAgent)
+
     /// Called before the first rollout starts.
     ///
     /// - Parameters:
@@ -72,6 +77,7 @@ public protocol Callback: AnyObject {
 }
 
 extension Callback {
+    public func onAttach(to agent: TrainingAgent) {}
     public func onTrainingStart(locals: CallbackLocals) {}
     public func onStep(locals: CallbackLocals) -> Bool { true }
     public func onRolloutStart(locals: CallbackLocals) {}
@@ -97,6 +103,12 @@ public final class CallbackList: Callback {
     /// - Parameter callbacks: The callbacks to combine.
     public convenience init(_ callbacks: any Callback...) {
         self.init(callbacks)
+    }
+
+    public func onAttach(to agent: TrainingAgent) {
+        for callback in callbacks {
+            callback.onAttach(to: agent)
+        }
     }
 
     public func onTrainingStart(locals: CallbackLocals) {

@@ -98,6 +98,8 @@ extension PPO {
                     episodeStarts[index] = done ? 1 : 0
                     if done {
                         await callbacks?.onEpisodeEnd?(episodeRewards[index], episodeLengths[index])
+                        callbackRunner?.episodeEnded(
+                            reward: episodeRewards[index], length: episodeLengths[index])
                         episodeRewards[index] = 0
                         episodeLengths[index] = 0
                     }
@@ -108,6 +110,9 @@ extension PPO {
                 if let onStep = callbacks?.onStep,
                     !(await onStep(timesteps, totalTimesteps, 0))
                 {
+                    shouldContinue = false
+                }
+                if shouldContinue && callbackRunner?.step(timesteps: timesteps) == false {
                     shouldContinue = false
                 }
             }

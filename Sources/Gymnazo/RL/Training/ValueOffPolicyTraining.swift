@@ -12,6 +12,7 @@ protocol ValueOffPolicyTraining: Actor {
     var shouldContinue: Bool { get set }
     var buffer: ReplayBuffer? { get set }
     var randomSeed: UInt64? { get }
+    var callbackRunner: CallbackRunner? { get }
     var valueConfig: OffPolicyConfig { get }
     var valueExplorationRate: Double { get }
     var valueObservationShape: [Int]? { get }
@@ -91,6 +92,8 @@ extension ValueOffPolicyTraining {
                 episodeLengths[index] += 1
                 if dones[index] {
                     await callbacks?.onEpisodeEnd?(episodeRewards[index], episodeLengths[index])
+                    callbackRunner?.episodeEnded(
+                        reward: episodeRewards[index], length: episodeLengths[index])
                     episodeRewards[index] = 0
                     episodeLengths[index] = 0
                     episodesSinceTrain += 1
@@ -109,6 +112,7 @@ extension ValueOffPolicyTraining {
             {
                 break
             }
+            if callbackRunner?.step(timesteps: timesteps) == false { break }
             guard shouldContinue else { break }
             let shouldTrain =
                 config.trainFrequency.unit == .step

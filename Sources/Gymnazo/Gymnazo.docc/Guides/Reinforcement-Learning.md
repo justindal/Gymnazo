@@ -189,7 +189,41 @@ let callbacks = LearnCallbacks(
 try await model.learn(totalTimesteps: 50_000, callbacks: callbacks)
 ```
 
-Similarly, ``EvaluateCallbacks`` can be used with the `evaluate()` method. Note that its `onStep` closure takes no arguments:
+### Callback objects and logging
+
+`learn` also accepts ``Callback`` objects and a ``Logger``. Callbacks run on the agent between steps, so they can evaluate or save it while it trains:
+
+```swift
+let evaluation = EvalCallback(
+    evalEnv: try await Gymnazo.make("CartPole"),
+    config: EvalCallbackConfig(evalFreq: 5_000, nEvalEpisodes: 10),
+    bestModelSavePath: folder.appending(path: "best")
+)
+let checkpoints = CheckpointCallback(saveFreq: 10_000, savePath: folder)
+
+try await model.learn(
+    totalTimesteps: 50_000,
+    callbacks: [evaluation, checkpoints],
+    logger: StandardLogger(outputs: [.csv(folder.appending(path: "progress.csv"))])
+)
+```
+
+The best agent and each checkpoint are directories that the algorithm's `load` can read. They leave out the replay buffer. The logger receives episode, timing, training and evaluation metrics; `logInterval` sets how often it writes. Pass ``LearnCallbacks`` as `events` to use both kinds.
+
+`learn` takes ownership of the callbacks and logger, so read results from the log or saved files.
+
+To write your own, implement ``Callback`` and keep the ``TrainingAgent`` from `onAttach(to:)`. Return `false` from `onStep(locals:)` to stop training.
+
+### Evaluation
+
+`evaluate()` returns an ``EvaluationResult`` with the mean reward, spread and episode lengths:
+
+```swift
+let result = try await model.evaluate(episodes: 10)
+print(result.meanReward)
+```
+
+``EvaluateCallbacks`` can be used with the `evaluate()` method. Note that its `onStep` closure takes no arguments:
 
 ```swift
 let evalCallbacks = EvaluateCallbacks(
@@ -299,5 +333,10 @@ try await model.learn(totalTimesteps: 50_000, callbacks: nil, resetProgress: fal
 
 - ``LearnCallbacks``
 - ``EvaluateCallbacks``
+- ``Callback``
+- ``TrainingAgent``
+- ``EvalCallback``
+- ``CheckpointCallback``
+- ``EvaluationResult``
 - ``LearningRateSchedule``
 - ``ConstantLearningRate``

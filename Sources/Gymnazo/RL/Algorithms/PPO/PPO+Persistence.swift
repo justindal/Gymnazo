@@ -5,6 +5,10 @@ import MLXOptimizers
 
 extension PPO {
     public func save(to directory: URL) async throws {
+        try writeCheckpoint(to: directory, includeBuffer: true)
+    }
+
+    func writeCheckpoint(to directory: URL, includeBuffer: Bool) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try policy.saveWeights(to: directory.appendingPathComponent(CheckpointFiles.policy))
 

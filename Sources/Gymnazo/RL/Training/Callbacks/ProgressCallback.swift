@@ -38,10 +38,14 @@ public final class ProgressCallback: Callback {
         self.episodeMonitor = monitor
     }
 
+    public func onAttach(to agent: TrainingAgent) {
+        if episodeMonitor == nil { episodeMonitor = agent.episodes }
+    }
+
     public func onTrainingStart(locals: CallbackLocals) {
         startTime = Date()
         lastLogTime = startTime
-        lastLogTimestep = 0
+        lastLogTimestep = locals.numTimesteps
     }
 
     public func onStep(locals: CallbackLocals) -> Bool {

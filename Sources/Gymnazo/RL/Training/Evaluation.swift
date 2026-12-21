@@ -51,63 +51,70 @@ public func evaluatePolicy(
     deterministic: Bool = true,
     render: Bool = false
 ) throws -> EvaluationResult {
-    var episodeRewards: [Double] = []
-    var episodeLengths: [Int] = []
-    var successes: [Bool] = []
+    try runEvaluation(env: &env, episodes: nEvalEpisodes, render: render) {
+        policy.predict(observation: $0, deterministic: deterministic)
+    }
+}
 
-    episodeRewards.reserveCapacity(nEvalEpisodes)
-    episodeLengths.reserveCapacity(nEvalEpisodes)
-
-    for _ in 0..<nEvalEpisodes {
+func runEvaluation(
+    env: inout any Env,
+    episodes: Int,
+    render: Bool,
+    action selectAction: (MLXArray) -> MLXArray
+) throws -> EvaluationResult {
+    var recorder = EvaluationRecorder()
+    for _ in 0..<episodes {
         var obs = try env.reset().obs
         var done = false
-        var episodeReward: Double = 0
-        var episodeLength: Int = 0
-        var episodeSuccess: Bool?
+        var reward: Double = 0
+        var length = 0
+        var success: Bool?
 
         while !done {
-            let action = policy.predict(observation: obs, deterministic: deterministic)
+            let action = selectAction(obs)
             eval(action)
-
             let step = try env.step(action)
-
-            episodeReward += step.reward
-            episodeLength += 1
+            reward += step.reward
+            length += 1
             done = step.terminated || step.truncated
             obs = step.obs
-
-            if let success = step.info["is_success"]?.bool {
-                episodeSuccess = success
-            }
+            success = step.info["is_success"]?.bool ?? success
 
             if render {
                 try env.render()
             }
         }
+        recorder.append(reward: reward, length: length, success: success)
+    }
+    return recorder.result
+}
 
-        if let success = episodeSuccess {
-            successes.append(success)
-        }
+/// Collects per-episode results and summarizes them.
+struct EvaluationRecorder {
+    private var rewards: [Double] = []
+    private var lengths: [Int] = []
+    private var successes: [Bool] = []
 
-        episodeRewards.append(episodeReward)
-        episodeLengths.append(episodeLength)
+    mutating func append(reward: Double, length: Int, success: Bool?) {
+        rewards.append(reward)
+        lengths.append(length)
+        if let success { successes.append(success) }
     }
 
-    let rewardStats = computeStats(episodeRewards)
-    let lengthStats = computeStats(episodeLengths.map(Double.init))
-
-    let successRate: Double? =
-        successes.isEmpty ? nil : Double(successes.filter { $0 }.count) / Double(successes.count)
-
-    return EvaluationResult(
-        meanReward: rewardStats.mean,
-        stdReward: rewardStats.std,
-        meanEpisodeLength: lengthStats.mean,
-        stdEpisodeLength: lengthStats.std,
-        episodeRewards: episodeRewards,
-        episodeLengths: episodeLengths,
-        successRate: successRate
-    )
+    var result: EvaluationResult {
+        let rewardStats = computeStats(rewards)
+        let lengthStats = computeStats(lengths.map(Double.init))
+        return EvaluationResult(
+            meanReward: rewardStats.mean,
+            stdReward: rewardStats.std,
+            meanEpisodeLength: lengthStats.mean,
+            stdEpisodeLength: lengthStats.std,
+            episodeRewards: rewards,
+            episodeLengths: lengths,
+            successRate: successes.isEmpty
+                ? nil : Double(successes.filter { $0 }.count) / Double(successes.count)
+        )
+    }
 }
 
 /// Tracks episode statistics during training.
@@ -146,6 +153,17 @@ public final class EpisodeMonitor {
         currentReward = 0
         currentLength = 0
         return result
+    }
+
+    /// Records a finished episode.
+    ///
+    /// - Parameters:
+    ///   - reward: Total episode reward.
+    ///   - length: Number of steps in the episode.
+    public func record(reward: Double, length: Int) {
+        recentRewards.append(reward)
+        recentLengths.append(length)
+        totalEpisodes += 1
     }
 
     /// Resets the monitor state.

@@ -6,20 +6,44 @@
 import Foundation
 
 /// Callback for saving model checkpoints at regular intervals.
-public final class CheckpointCallback<P: Policy>: Callback {
+///
+/// Pass it to an algorithm's `learn` to save directories the algorithm can load again.
+public final class CheckpointCallback: Callback {
     public let saveFreq: Int
     public let savePath: URL
     public let namePrefix: String
     public let verbose: Int
 
-    private let policy: P
+    private var save: ((URL) throws -> Void)?
+    private var fileExtension = ""
     private var lastSaveTimestep: Int = 0
     private var checkpointCount: Int = 0
 
     /// Number of checkpoints saved.
     public var savedCount: Int { checkpointCount }
 
-    /// Creates a checkpoint callback.
+    /// Creates a callback that saves the agent passed to `learn`.
+    ///
+    /// Each checkpoint is a directory without the replay buffer.
+    ///
+    /// - Parameters:
+    ///   - saveFreq: Save every N timesteps.
+    ///   - savePath: Directory to save checkpoints.
+    ///   - namePrefix: Prefix for checkpoint names.
+    ///   - verbose: Verbosity level (0=silent, 1=info).
+    public init(
+        saveFreq: Int,
+        savePath: URL,
+        namePrefix: String = "model",
+        verbose: Int = 1
+    ) {
+        self.saveFreq = saveFreq
+        self.savePath = savePath
+        self.namePrefix = namePrefix
+        self.verbose = verbose
+    }
+
+    /// Creates a callback that saves a given policy's weights, for custom training loops.
     ///
     /// - Parameters:
     ///   - policy: The policy to save.
@@ -27,21 +51,27 @@ public final class CheckpointCallback<P: Policy>: Callback {
     ///   - savePath: Directory to save checkpoints.
     ///   - namePrefix: Prefix for checkpoint filenames.
     ///   - verbose: Verbosity level (0=silent, 1=info).
-    public init(
+    public init<P: Policy>(
         policy: P,
         saveFreq: Int,
         savePath: URL,
         namePrefix: String = "model",
         verbose: Int = 1
     ) {
-        self.policy = policy
         self.saveFreq = saveFreq
         self.savePath = savePath
         self.namePrefix = namePrefix
         self.verbose = verbose
+        self.save = { try policy.save(to: $0) }
+        self.fileExtension = ".safetensors"
+    }
+
+    public func onAttach(to agent: TrainingAgent) {
+        if save == nil { save = { try agent.save(to: $0) } }
     }
 
     public func onTrainingStart(locals: CallbackLocals) {
+        lastSaveTimestep = locals.numTimesteps
         do {
             try FileManager.default.createDirectory(at: savePath, withIntermediateDirectories: true)
         } catch {
@@ -52,18 +82,18 @@ public final class CheckpointCallback<P: Policy>: Callback {
     }
 
     public func onStep(locals: CallbackLocals) -> Bool {
-        if locals.numTimesteps - lastSaveTimestep < saveFreq {
+        guard let save, locals.numTimesteps - lastSaveTimestep >= saveFreq else {
             return true
         }
 
         lastSaveTimestep = locals.numTimesteps
         checkpointCount += 1
 
-        let filename = "\(namePrefix)_\(locals.numTimesteps)_steps.safetensors"
+        let filename = "\(namePrefix)_\(locals.numTimesteps)_steps\(fileExtension)"
         let fileURL = savePath.appendingPathComponent(filename)
 
         do {
-            try policy.save(to: fileURL)
+            try save(fileURL)
             if verbose >= 1 {
                 print("Saved checkpoint: \(filename)")
             }
