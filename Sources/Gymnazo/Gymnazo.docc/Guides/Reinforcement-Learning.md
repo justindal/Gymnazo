@@ -47,6 +47,8 @@ let model = try DQN(
 
 `targetUpdateInterval` counts environment steps between target network updates, not gradient steps.
 
+`Discrete` and `MultiDiscrete` observations, such as FrozenLake's, are one-hot encoded before they reach the network. This applies to every deep RL algorithm.
+
 ## SAC (Soft Actor-Critic)
 
 ``SAC`` is an off-policy algorithm for continuous action spaces. It maximizes both reward and entropy for robust exploration.

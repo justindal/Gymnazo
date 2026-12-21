@@ -22,6 +22,15 @@ struct PersistenceTests {
         return MLX.max(diff).item(Float.self)
     }
 
+    @Test
+    func loadingWeightsOfAnotherShapeThrows() throws {
+        let url = tempDir().appendingPathExtension("safetensors")
+        defer { cleanup(url) }
+        try Linear(1, 4).saveWeights(to: url)
+
+        #expect(throws: (any Error).self) { try Linear(16, 4).loadWeights(from: url) }
+    }
+
     @Test @MainActor
     func tabularAgentQLearningSaveLoad() async throws {
         let dir = tempDir()

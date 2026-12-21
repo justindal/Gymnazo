@@ -44,7 +44,10 @@ extension Module {
 
     func loadWeights(from url: URL) throws {
         let loaded = try MLX.loadArrays(url: url)
-        try self.update(parameters: ModuleParameters.unflattened(loaded), verify: .noUnusedKeys)
+        try self.update(
+            parameters: ModuleParameters.unflattened(loaded),
+            verify: [.noUnusedKeys, .shapeMismatch]
+        )
         eval(self.parameters())
     }
 }

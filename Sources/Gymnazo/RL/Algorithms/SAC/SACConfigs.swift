@@ -3,9 +3,11 @@ import MLXOptimizers
 /// Specifies which feature extractor to build for a policy network.
 ///
 /// - `auto`: Selects `NatureCNN` for 3-D image observations, `FlattenExtractor` otherwise, and `CombinedExtractor` for `Dict` spaces.
-/// - `flatten`: Always uses a `FlattenExtractor`.
+/// - `flatten`: Uses a `FlattenExtractor` for `Box` observations.
 /// - `natureCNN`: Uses a `NatureCNN` with the specified output dimension (image observations only).
 /// - `combined`: Uses a `CombinedExtractor` for `Dict` observation spaces.
+///
+/// `Discrete` and `MultiDiscrete` observations are always one-hot encoded.
 public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
     case auto
     case flatten
@@ -79,6 +81,16 @@ public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
                     observationSpace: String(describing: type(of: observationSpace))
                 )
             }
+        }
+
+        if let discrete = observationSpace as? Discrete {
+            return OneHotExtractor(counts: [discrete.n], starts: [discrete.start])
+        }
+        if let multiDiscrete = observationSpace as? MultiDiscrete {
+            return OneHotExtractor(
+                counts: multiDiscrete.nvec.asArray(Int32.self).map(Int.init),
+                starts: multiDiscrete.start.asArray(Int32.self).map(Int.init)
+            )
         }
 
         return FlattenExtractor(featuresDim: observationSpace.shape?.reduce(1, *) ?? 1)
