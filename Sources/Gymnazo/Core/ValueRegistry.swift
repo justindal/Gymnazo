@@ -259,16 +259,6 @@ public actor ValueGymnazoRegistry {
         )
         install(
             ValueEnvSpec(
-                id: "BrickBreaker",
-                entryPoint: Self.brickBreakerEntryPoint(id: "BrickBreaker"),
-                displayName: "Brick Breaker",
-                description: "Bounce a ball off the paddle to clear a wall of bricks.",
-                category: .arcade,
-                maxEpisodeSteps: 2_000
-            )
-        )
-        install(
-            ValueEnvSpec(
                 id: "FlappyBird",
                 entryPoint: Self.flappyBirdEntryPoint(id: "FlappyBird"),
                 displayName: "Flappy Bird",
@@ -285,6 +275,16 @@ public actor ValueGymnazoRegistry {
                 description: "Grow a snake by collecting food without hitting walls or its body.",
                 category: .arcade,
                 maxEpisodeSteps: 1_000
+            )
+        )
+        install(
+            ValueEnvSpec(
+                id: "BrickBreaker",
+                entryPoint: Self.brickBreakerEntryPoint(id: "BrickBreaker"),
+                displayName: "Brick Breaker",
+                description: "Bounce a ball off the paddle to clear a wall of bricks.",
+                category: .arcade,
+                maxEpisodeSteps: 2_000
             )
         )
         install(
