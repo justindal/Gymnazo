@@ -22,6 +22,8 @@ extension TabularAgent {
             url: directory.appendingPathComponent(CheckpointFiles.qTable)
         )
 
+        try NormalizationCheckpoint.save(env, to: directory)
+
         let kind: AlgorithmKind = updateRule == .sarsa ? .sarsa : .qLearning
 
         let checkpoint = AlgorithmCheckpoint(
@@ -40,6 +42,7 @@ extension TabularAgent {
     }
 
     /// Loads learned weights and counters, optionally replacing learning settings.
+    /// Statistics saved from normalization wrappers replace those of the matching wrappers in `env`.
     public static func load(
         from directory: URL,
         env: sending (any Env)? = nil,
@@ -81,6 +84,8 @@ extension TabularAgent {
         } else {
             savedStrides = []
         }
+
+        if let env { try NormalizationCheckpoint.restore(env, from: directory) }
 
         let agent = TabularAgent(
             updateRule: updateRule,

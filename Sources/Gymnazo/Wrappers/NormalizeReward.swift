@@ -7,6 +7,9 @@ public struct NormalizeReward: Wrapper {
     public let gamma: Double
     public let epsilon: Double
 
+    /// Whether new returns update the running statistics. Set to `false` for evaluation.
+    public var updateRunningMean = true
+
     private let rms = RunningMeanStd<Double>()
     private var returns: Double = 0
 
@@ -40,6 +43,18 @@ public struct NormalizeReward: Wrapper {
         self.epsilon = 1e-8
     }
 
+    /// A snapshot of the running statistics.
+    public var statistics: NormalizationStatistics { rms.statistics }
+
+    /// Replaces the running statistics.
+    ///
+    /// Copies of this wrapper share their statistics, so they change too.
+    ///
+    /// - Throws: ``GymnazoError/invalidConfiguration(_:)`` if the element count differs.
+    public func setStatistics(_ statistics: NormalizationStatistics) throws {
+        try rms.setStatistics(statistics)
+    }
+
     public mutating func reset(seed: UInt64?, options: EnvOptions?) throws -> Reset {
         returns = 0
         return try env.reset(seed: seed, options: options)
@@ -49,7 +64,7 @@ public struct NormalizeReward: Wrapper {
         let result = try env.step(action)
 
         returns = gamma * returns + result.reward
-        rms.update(returns)
+        if updateRunningMean { rms.update(returns) }
 
         let denom = Foundation.sqrt(rms.variance + epsilon)
         let normalized = result.reward / denom

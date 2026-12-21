@@ -12,6 +12,9 @@ extension PPO {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try policy.saveWeights(to: directory.appendingPathComponent(CheckpointFiles.policy))
 
+        try OptimizerCheckpoint.save(optimizerSlots, to: directory)
+        try NormalizationCheckpoint.save(env, to: directory)
+
         let observationSpace = try SpaceDescriptor.from(space: policy.observationSpace)
         let actionSpace = try SpaceDescriptor.from(space: policy.actionSpace)
 
@@ -31,8 +34,18 @@ extension PPO {
         try checkpoint.write(to: directory)
     }
 
+    private var optimizerSlots: [OptimizerSlot] {
+        [OptimizerSlot("policy", optimizer, policy)]
+    }
+
+    private func restoreTrainingState(from directory: URL) throws {
+        try OptimizerCheckpoint.restore(optimizerSlots, from: directory)
+        if let env { try NormalizationCheckpoint.restore(env, from: directory) }
+    }
+
     /// Loads learned weights and counters, optionally replacing learning settings.
-    /// Optimizer state is initialized anew. Policy architecture is retained from the checkpoint.
+    /// Optimizer state is restored when the checkpoint has it. Policy architecture is retained.
+    /// Statistics saved from normalization wrappers replace those of the matching wrappers in `env`.
     public static func load(
         from directory: URL,
         env: sending (any Env)? = nil,
@@ -110,6 +123,8 @@ extension PPO {
         if let env {
             try await agent.setEnv(env)
         }
+
+        try await agent.restoreTrainingState(from: directory)
 
         return agent
     }

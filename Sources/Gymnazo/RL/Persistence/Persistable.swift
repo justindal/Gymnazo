@@ -30,6 +30,8 @@ enum CheckpointFiles {
     static let critic = "critic.safetensors"
     static let criticTarget = "critic_target.safetensors"
     static let entropy = "entropy.safetensors"
+    static let optimizer = "optimizer.safetensors"
+    static let normalization = "normalization.json"
     static let qTable = "q_table.safetensors"
     static let bufferDirectory = "replay_buffer"
 }

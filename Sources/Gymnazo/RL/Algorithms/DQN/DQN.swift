@@ -7,10 +7,10 @@ public actor DQN {
     public nonisolated let policyConfig: DQNPolicyConfig
     public nonisolated let optimizerConfig: DQNOptimizerConfig
 
-    private var env: (any Env)?
+    var env: (any Env)?
     private let policy: DQNPolicy
     private let targetPolicy: DQNPolicy
-    private var optimizer: Adam
+    var optimizer: Adam
     var buffer: ReplayBuffer?
     let learningRate: any LearningRateSchedule
     let randomSeed: UInt64?

@@ -24,6 +24,9 @@ extension DQN {
             try buffer.save(to: bufferDir)
         }
 
+        try OptimizerCheckpoint.save(optimizerSlots, to: directory)
+        try NormalizationCheckpoint.save(env, to: directory)
+
         let checkpoint = AlgorithmCheckpoint(
             algorithmKind: .dqn,
             numTimesteps: numTimesteps,
@@ -40,8 +43,18 @@ extension DQN {
         try checkpoint.write(to: directory)
     }
 
+    private var optimizerSlots: [OptimizerSlot] {
+        [OptimizerSlot("policy", optimizer, qNet)]
+    }
+
+    private func restoreTrainingState(from directory: URL) throws {
+        try OptimizerCheckpoint.restore(optimizerSlots, from: directory)
+        if let env { try NormalizationCheckpoint.restore(env, from: directory) }
+    }
+
     /// Loads learned weights and counters, optionally replacing learning settings.
-    /// Optimizer state is initialized anew. Policy architecture is retained from the checkpoint.
+    /// Optimizer state is restored when the checkpoint has it. Policy architecture is retained.
+    /// Statistics saved from normalization wrappers replace those of the matching wrappers in `env`.
     /// Restoring replay data requires unchanged capacity, storage mode and frame stacking.
     public static func load(
         from directory: URL,
@@ -157,6 +170,8 @@ extension DQN {
         )
 
         try await agent.setEnv(environment)
+
+        try await agent.restoreTrainingState(from: directory)
 
         return agent
     }

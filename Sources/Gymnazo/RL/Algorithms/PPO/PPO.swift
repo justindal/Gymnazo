@@ -20,9 +20,9 @@ public actor PPO {
     public nonisolated let config: PPOConfig
     public nonisolated let policyConfig: PPOPolicyConfig
 
-    private var env: (any Env)?
+    var env: (any Env)?
     let policy: PPOPolicy
-    private var optimizer: Adam
+    var optimizer: Adam
     let learningRate: any LearningRateSchedule
     let randomSeed: UInt64?
 
