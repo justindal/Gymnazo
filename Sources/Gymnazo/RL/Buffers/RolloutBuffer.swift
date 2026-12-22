@@ -72,30 +72,51 @@ public struct RolloutBuffer: RolloutBuffering {
     }
 
     public mutating func append(_ step: RolloutStep) {
-        precondition(count < bufferSize, "RolloutBuffer is full")
         // Costs nothing when the caller has evaluated the step already.
         eval(
             step.observation, step.action, step.reward,
             step.episodeStart, step.value, step.logProb
         )
+        append(
+            observation: step.observation,
+            output: ActorCriticOutput(
+                actions: step.action, values: step.value, logProb: step.logProb),
+            rewards: Self.floats(step.reward, numEnvs: numEnvs),
+            episodeStarts: Self.floats(step.episodeStart, numEnvs: numEnvs)
+        )
+    }
+
+    /// Adds one step with rewards and episode flags that are Swift values already.
+    ///
+    /// The caller has evaluated `observation` and `output`.
+    mutating func append(
+        observation: MLXArray,
+        output: ActorCriticOutput,
+        rewards: [Float],
+        episodeStarts: [Float]
+    ) {
+        precondition(count < bufferSize, "RolloutBuffer is full")
+        precondition(
+            rewards.count == numEnvs && episodeStarts.count == numEnvs,
+            "RolloutBuffer expected \(numEnvs) rewards and episode starts")
 
         observations.append(
             Self.prepareObservation(
-                step.observation,
+                observation,
                 observationSpace: observationSpace,
                 numEnvs: numEnvs
             ))
         actions.append(
             Self.prepareAction(
-                step.action,
+                output.actions,
                 actionSpace: actionSpace,
                 actionDim: actionDim,
                 numEnvs: numEnvs
             ))
-        rewards.append(contentsOf: Self.floats(step.reward, numEnvs: numEnvs))
-        episodeStarts.append(contentsOf: Self.floats(step.episodeStart, numEnvs: numEnvs))
-        values.append(contentsOf: Self.floats(step.value, numEnvs: numEnvs))
-        logProbs.append(contentsOf: Self.floats(step.logProb, numEnvs: numEnvs))
+        self.rewards.append(contentsOf: rewards)
+        self.episodeStarts.append(contentsOf: episodeStarts)
+        values.append(contentsOf: Self.floats(output.values, numEnvs: numEnvs))
+        logProbs.append(contentsOf: Self.floats(output.logProb, numEnvs: numEnvs))
         advantages.append(contentsOf: repeatElement(0, count: numEnvs))
         returns.append(contentsOf: repeatElement(0, count: numEnvs))
         count += 1
@@ -107,10 +128,20 @@ public struct RolloutBuffer: RolloutBuffering {
         gamma: Double,
         gaeLambda: Double
     ) {
+        computeReturnsAndAdvantages(
+            lastValues: lastValues, dones: Self.floats(dones, numEnvs: numEnvs),
+            gamma: gamma, gaeLambda: gaeLambda)
+    }
+
+    mutating func computeReturnsAndAdvantages(
+        lastValues: MLXArray,
+        dones: [Float],
+        gamma: Double,
+        gaeLambda: Double
+    ) {
         guard count > 0 else { return }
         let gamma = Float(gamma)
         let decay = gamma * Float(gaeLambda)
-        let dones = Self.floats(dones, numEnvs: numEnvs)
         let lastValues = Self.floats(lastValues, numEnvs: numEnvs)
 
         for env in 0..<numEnvs {

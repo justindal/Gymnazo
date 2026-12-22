@@ -200,7 +200,7 @@ public actor PPO: QueuedAgent {
             if rolloutSteps <= 0 { break }
 
             if config.useSDE && config.sdeSampleFreq <= 0 {
-                let (noiseKey, nextKey) = MLX.split(key: key, stream: .cpu)
+                let (noiseKey, nextKey) = MLX.split(key: key)
                 key = nextKey
                 policy.resetNoise(nEnvs: 1, key: noiseKey)
             }
@@ -213,13 +213,13 @@ public actor PPO: QueuedAgent {
                 if config.useSDE && config.sdeSampleFreq > 0
                     && stepIndex % config.sdeSampleFreq == 0
                 {
-                    let (noiseKey, nextKey) = MLX.split(key: key, stream: .cpu)
+                    let (noiseKey, nextKey) = MLX.split(key: key)
                     key = nextKey
                     policy.resetNoise(nEnvs: 1, key: noiseKey)
                 }
 
                 policy.setTrainingMode(false)
-                let (actionKey, nextKey) = MLX.split(key: key, stream: .cpu)
+                let (actionKey, nextKey) = MLX.split(key: key)
                 key = nextKey
                 let output = policy.forward(
                     obs: lastObs,
@@ -246,15 +246,9 @@ public actor PPO: QueuedAgent {
                     terminalValue: terminalValue
                 )
 
-                let rolloutStep = RolloutStep(
-                    observation: lastObs,
-                    action: output.actions,
-                    reward: MLXArray(adjustedReward),
-                    episodeStart: MLXArray(lastEpisodeStart),
-                    value: output.values,
-                    logProb: output.logProb
-                )
-                rolloutBuffer.append(rolloutStep)
+                rolloutBuffer.append(
+                    observation: lastObs, output: output,
+                    rewards: [adjustedReward], episodeStarts: [lastEpisodeStart])
 
                 episodeReward += Double(step.reward)
                 episodeLength += 1
@@ -303,7 +297,7 @@ public actor PPO: QueuedAgent {
             let lastValues = policy.predictValues(obs: lastObs)
             rolloutBuffer.computeReturnsAndAdvantages(
                 lastValues: lastValues,
-                dones: MLXArray(lastEpisodeStart),
+                dones: [lastEpisodeStart],
                 gamma: config.gamma,
                 gaeLambda: config.gaeLambda
             )
@@ -417,29 +411,49 @@ public actor PPO: QueuedAgent {
         let raw = policy.forward(
             obs: batch,
             deterministic: deterministic,
-            key: deterministic ? nil : nextKey(for: &key, stream: .cpu)
+            key: deterministic ? nil : nextKey(for: &key)
         ).actions
-        return try policyActions(raw, count: observations.count)
+        let actions = environmentActions(raw, count: observations.count)
+        eval(actions)
+        return try policyActions(actions, count: observations.count)
     }
 
-    func policyActions(_ raw: MLXArray, count: Int) throws -> [PolicyAction] {
-
+    /// Converts a batch of policy output to the actions that environments take.
+    ///
+    /// The result is not evaluated, so callers can evaluate it together with the values and log
+    /// probabilities.
+    func environmentActions(_ raw: MLXArray, count: Int) -> MLXArray {
         if let box = boxSpace(from: policy.actionSpace) {
             var actions = raw.asType(.float32)
             if policy.squashOutput {
                 actions = (try? policy.unscaleAction(actions)) ?? actions
             }
-            actions = MLX.clip(actions, min: box.low, max: box.high)
-            eval(actions)
-            return try Self.continuousActions(
-                actions.reshaped([-1]).asArray(Float.self),
-                count: count
+            return MLX.clip(actions, min: box.low, max: box.high)
+        }
+        if let multiDiscrete = policy.actionSpace as? MultiDiscrete {
+            let dimension = multiDiscrete.nvec.size
+            let high = multiDiscrete.nvec.asType(.int32).reshaped([1, dimension]) - 1
+            let low = MLX.zeros(high.shape, dtype: .int32)
+            return MLX.clip(
+                raw.asType(.int32).reshaped([count, dimension]),
+                min: low,
+                max: high
             )
         }
+        if policy.actionSpace is MultiBinary {
+            return raw.asType(.float32) .>= 0.5
+        }
+        return raw
+    }
+
+    /// Reads evaluated actions from ``environmentActions(_:count:)``.
+    func policyActions(_ actions: MLXArray, count: Int) throws -> [PolicyAction] {
+        if boxSpace(from: policy.actionSpace) != nil {
+            return try Self.continuousActions(actions.asArray(Float.self), count: count)
+        }
         if policy.actionSpace is Discrete {
-            let actions = raw.asType(.int32, stream: .cpu).reshaped([-1])
-            eval(actions)
-            let values = actions.asArray(Int32.self)
+            // Sampling returns unsigned integers, and another type would need another evaluation.
+            let values = actions.asArray(UInt32.self)
             guard values.count == count else {
                 throw GymnazoError.invalidState("PPO returned an invalid discrete action batch.")
             }
@@ -447,14 +461,6 @@ public actor PPO: QueuedAgent {
         }
         if let multiDiscrete = policy.actionSpace as? MultiDiscrete {
             let dimension = multiDiscrete.nvec.size
-            let high = multiDiscrete.nvec.asType(.int32).reshaped([1, dimension]) - 1
-            let low = MLX.zeros(high.shape, dtype: .int32)
-            let actions = MLX.clip(
-                raw.asType(.int32).reshaped([count, dimension]),
-                min: low,
-                max: high
-            )
-            eval(actions)
             let values = actions.asArray(Int32.self)
             return (0..<count).map { index in
                 let start = index * dimension
@@ -467,8 +473,6 @@ public actor PPO: QueuedAgent {
             let shape = multiBinary.shape
         {
             let dimension = try TensorValue<Bool>.elementCount(for: shape)
-            let actions = (raw.asType(.float32) .>= 0.5).reshaped([count, dimension])
-            eval(actions)
             let values = actions.asArray(Bool.self)
             return (0..<count).map { index in
                 let start = index * dimension
@@ -500,7 +504,7 @@ public actor PPO: QueuedAgent {
         let action = policy.forward(
             obs: observation,
             deterministic: deterministic,
-            key: deterministic ? nil : nextKey(for: &key, stream: .cpu)
+            key: deterministic ? nil : nextKey(for: &key)
         ).actions
         let envAction = actionForEnvironment(action)
         eval(envAction)
@@ -696,7 +700,7 @@ public actor PPO: QueuedAgent {
         }
 
         if policy.actionSpace is Discrete {
-            var discreteAction = action.asType(.int32, stream: .cpu)
+            var discreteAction = action.asType(.int32)
             if discreteAction.ndim == 0 {
                 discreteAction = discreteAction.reshaped([1])
             } else if discreteAction.ndim > 1 {
@@ -709,7 +713,7 @@ public actor PPO: QueuedAgent {
         }
 
         if let multiDiscrete = policy.actionSpace as? MultiDiscrete {
-            var multiAction = action.asType(.int32, stream: .cpu).reshaped([-1])
+            var multiAction = action.asType(.int32).reshaped([-1])
             let high = multiDiscrete.nvec.asType(.int32).reshaped([-1]) - 1
             let low = MLX.zeros(high.shape, dtype: .int32)
             multiAction = MLX.clip(multiAction, min: low, max: high)

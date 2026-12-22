@@ -48,7 +48,7 @@ extension PPO {
             try Task.checkCancellation()
             rollout.reset()
             if config.useSDE {
-                policy.resetNoise(nEnvs: vector.numEnvs, key: nextKey(for: &key, stream: .cpu))
+                policy.resetNoise(nEnvs: vector.numEnvs, key: nextKey(for: &key))
             }
             for frame in 0..<config.nSteps {
                 try Task.checkCancellation()
@@ -57,21 +57,23 @@ extension PPO {
                 if config.useSDE && config.sdeSampleFreq > 0
                     && frame.isMultiple(of: config.sdeSampleFreq)
                 {
-                    policy.resetNoise(nEnvs: vector.numEnvs, key: nextKey(for: &key, stream: .cpu))
+                    policy.resetNoise(nEnvs: vector.numEnvs, key: nextKey(for: &key))
                 }
                 policy.setTrainingMode(false)
                 try validateTrainingObservations(observations, shape: policy.observationSpace.shape)
                 let obs = try MLXValueCodec.encodeBatch(observations)
                 let output = policy.forward(
-                    obs: obs, deterministic: false, key: nextKey(for: &key, stream: .cpu)
+                    obs: obs, deterministic: false, key: nextKey(for: &key)
                 )
-                eval(output.actions, output.values, output.logProb)
-                let actions = try policyActions(output.actions, count: vector.numEnvs)
+                let batchActions = environmentActions(output.actions, count: vector.numEnvs)
+                try MLXEval.evaluate(
+                    batchActions, output.actions, output.values, output.logProb)
+                let actions = try policyActions(batchActions, count: vector.numEnvs)
                     .map(Environment.Action.policyValue)
                 let result = try vector.step(actions)
                 try validateTrainingObservations(
                     result.observations, shape: policy.observationSpace.shape)
-                var reward = MLXArray(result.rewards.map(Float.init))
+                var rewards = result.rewards.map(Float.init)
                 let bootstrapTruncations = zip(result.terminations, result.truncations).map {
                     PPOMath.shouldBootstrap(terminated: $0, truncated: $1)
                 }
@@ -81,18 +83,17 @@ extension PPO {
                     }
                     try validateTrainingObservations(final, shape: policy.observationSpace.shape)
                     let values = policy.predictValues(obs: try MLXValueCodec.encodeBatch(final))
-                        .reshaped([vector.numEnvs])
-                    let mask = MLXArray(bootstrapTruncations)
-                    reward =
-                        reward
-                        + MLX.which(mask, Float(config.gamma) * values, MLX.zeros(like: values))
+                        .asArray(Float.self)
+                    for index in rewards.indices {
+                        rewards[index] = PPOMath.reward(
+                            rewards[index], terminated: result.terminations[index],
+                            truncated: result.truncations[index], gamma: config.gamma,
+                            terminalValue: values[index])
+                    }
                 }
                 rollout.append(
-                    RolloutStep(
-                        observation: obs, action: output.actions, reward: reward,
-                        episodeStart: MLXArray(episodeStarts), value: output.values,
-                        logProb: output.logProb
-                    ))
+                    observation: obs, output: output, rewards: rewards,
+                    episodeStarts: episodeStarts)
                 for index in observations.indices {
                     episodeRewards[index] += result.rewards[index]
                     episodeLengths[index] += 1
@@ -121,7 +122,7 @@ extension PPO {
             guard shouldContinue, rollout.count > 0 else { break }
             rollout.computeReturnsAndAdvantages(
                 lastValues: policy.predictValues(obs: try MLXValueCodec.encodeBatch(observations)),
-                dones: MLXArray(episodeStarts), gamma: config.gamma, gaeLambda: config.gaeLambda
+                dones: episodeStarts, gamma: config.gamma, gaeLambda: config.gaeLambda
             )
             try await train(rolloutBuffer: rollout, callbacks: callbacks)
         }

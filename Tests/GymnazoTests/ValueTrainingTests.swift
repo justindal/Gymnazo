@@ -3,8 +3,62 @@ import Testing
 
 @testable import Gymnazo
 
+/// Observes the number of steps since the last reset and ends each episode after `length` steps.
+private struct CountingValueEnvironment: ValueEnvironment {
+    let valueObservationSpace: BoxValueSpace
+    let valueActionSpace: DiscreteValueSpace
+    let length: Int
+    let truncates: Bool
+    private var steps = 0
+
+    init(length: Int, truncates: Bool = false) throws {
+        valueObservationSpace = try BoxValueSpace(low: 0, high: 100, shape: [1])
+        valueActionSpace = try DiscreteValueSpace(n: 2)
+        self.length = length
+        self.truncates = truncates
+    }
+
+    mutating func resetValue(
+        seed _: UInt64?, options _: ValueResetOptions?
+    ) throws -> ValueReset<TensorValue<Float>> {
+        steps = 0
+        return ValueReset(observation: try TensorValue([0], shape: [1]))
+    }
+
+    mutating func stepValue(_: Int) throws -> ValueStep<TensorValue<Float>> {
+        steps += 1
+        let ended = steps == length
+        return ValueStep(
+            observation: try TensorValue([Float(steps)], shape: [1]), reward: 1,
+            terminated: ended && !truncates, truncated: ended && truncates)
+    }
+
+    mutating func close() {}
+}
+
 @Suite("Batched training", .serialized)
 struct ValueTrainingTests {
+    @Test
+    @MainActor
+    func ppoTrainsAcrossVectorTruncations() async throws {
+        let model = try PPO(
+            observationSpace: Box(low: 0, high: 100, shape: [1]), actionSpace: Discrete(n: 2),
+            policyConfig: PPOPolicyConfig(netArch: .shared([8]), featuresExtractor: .flatten),
+            config: PPOConfig(nSteps: 8, batchSize: 4, nEpochs: 1), seed: 43
+        )
+        let before = await model.policyParameterValues()
+        try await model.learn(
+            environments: [
+                try CountingValueEnvironment(length: 2, truncates: true),
+                try CountingValueEnvironment(length: 3, truncates: false),
+            ], totalTimesteps: 32
+        )
+
+        let after = await model.policyParameterValues()
+        #expect(after != before)
+        #expect(after.allSatisfy { $0.isFinite })
+    }
+
     @Test
     @MainActor
     func dqnTrainsAcrossVectorFramesAndCountsTransitions() async throws {
