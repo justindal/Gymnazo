@@ -394,6 +394,19 @@ extension GymnazoRegistry {
 
     private func registerArcade() {
         registerIfNeeded(
+            id: "BrickBreaker",
+            displayName: "Brick Breaker",
+            description: "Bounce a ball off the paddle to clear a wall of bricks.",
+            category: .arcade,
+            entryPoint: { options in
+                try EnvOptionParser.validate(
+                    options, supported: ["render_mode"], environment: "BrickBreaker")
+                return BrickBreaker(renderMode: try EnvOptionParser.renderMode(options))
+            },
+            maxEpisodeSteps: 2_000
+        )
+
+        registerIfNeeded(
             id: "MetroRunner-v0",
             displayName: "Metro Run",
             description: "Dodge trains and barriers in a three-lane runner approximation.",
