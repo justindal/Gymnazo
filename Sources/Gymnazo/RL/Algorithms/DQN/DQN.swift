@@ -47,7 +47,7 @@ public actor DQN: QueuedAgent {
     var shouldContinue: Bool = true
     private(set) var isSessionRunning = false
     var callbackRunner: CallbackRunner?
-    private var key: MLXArray
+    private var explorationGenerator: SeededGenerator
     private var compiledStep: (([MLXArray]) -> [MLXArray])?
 
     /// Creates a DQN agent bound to an environment.
@@ -91,7 +91,7 @@ public actor DQN: QueuedAgent {
         self.learningRate = learningRate
         self.explorationRate = config.explorationInitialEps
         self.randomSeed = seed
-        self.key = MLX.key(seed ?? UInt64.random(in: 0..<UInt64.max))
+        self.explorationGenerator = Self.makeExplorationGenerator(seed: seed)
 
         let lr = Float(learningRate.value(at: 1.0))
         self.optimizer = optimizerConfig.optimizer.makeScheduled(
@@ -127,7 +127,7 @@ public actor DQN: QueuedAgent {
         self.learningRate = learningRate
         self.explorationRate = config.explorationInitialEps
         self.randomSeed = seed
-        self.key = MLX.key(seed ?? UInt64.random(in: 0..<UInt64.max))
+        self.explorationGenerator = Self.makeExplorationGenerator(seed: seed)
 
         let lr = Float(learningRate.value(at: 1.0))
         self.optimizer = optimizerConfig.optimizer.makeScheduled(
@@ -166,7 +166,7 @@ public actor DQN: QueuedAgent {
         self.gradientSteps = gradientSteps
         self.stepsSinceTargetUpdate = timesteps % config.targetUpdateInterval
         self.buffer = buffer
-        self.key = MLX.key(seed ?? UInt64.random(in: 0..<UInt64.max))
+        self.explorationGenerator = Self.makeExplorationGenerator(seed: seed)
     }
 
     /// Trains the agent for `totalTimesteps` environment steps.
@@ -212,18 +212,7 @@ public actor DQN: QueuedAgent {
 
             updateExplorationRate()
 
-            let action: MLXArray
-            let (exploreKey, nextKey) = MLX.split(key: key, stream: .cpu)
-            key = nextKey
-
-            if shouldExplore(key: exploreKey) {
-                let (sampleKey, nextKey2) = MLX.split(key: key, stream: .cpu)
-                key = nextKey2
-                action = sampleRandom(key: sampleKey)
-            } else {
-                action = selectAction(obs: lastObs)
-            }
-
+            let action = exploratoryAction().map { MLXArray([$0]) } ?? selectAction(obs: lastObs)
             let step = try environment.step(action)
             let reward = Float(step.reward)
             let terminated = step.terminated
@@ -389,63 +378,27 @@ public actor DQN: QueuedAgent {
         deterministic: Bool = true
     ) throws -> [PolicyAction] {
         guard !observations.isEmpty else { return [] }
-        let batch = try MLXValueCodec.encodeBatch(observations)
-        let actions: MLXArray
-        if deterministic {
-            actions = selectAction(obs: batch)
-        } else {
-            guard let discrete = policy.actionSpace as? Discrete else {
-                throw GymnazoError.invalidPolicyActionSpace(
-                    operation: "DQN.act(observations:)",
-                    expected: "Discrete",
-                    actual: String(describing: type(of: policy.actionSpace))
-                )
-            }
-            let (exploreKey, remainder) = MLX.split(key: key, stream: .cpu)
-            let (sampleKey, nextKey) = MLX.split(key: remainder, stream: .cpu)
-            key = nextKey
-            let greedy = selectAction(obs: batch).reshaped([-1])
-            let explore =
-                MLX.uniform(
-                    0.0..<1.0,
-                    [observations.count],
-                    key: exploreKey,
-                    stream: .cpu
-                ) .< Float(explorationRate)
-            let sampled = MLX.randInt(
-                low: 0,
-                high: discrete.n,
-                [observations.count],
-                key: sampleKey,
-                stream: .cpu
-            ).asType(.int32, stream: .cpu)
-            actions = MLX.which(explore, sampled, greedy)
-            eval(actions)
-        }
-        let values = actions.reshaped([-1]).asArray(Int32.self)
-        guard values.count == observations.count else {
+        return try batchActions(
+            obs: MLXValueCodec.encodeBatch(observations), count: observations.count,
+            deterministic: deterministic)
+    }
+
+    func batchActions(obs: MLXArray, count: Int, deterministic: Bool) throws -> [PolicyAction] {
+        let greedy = selectAction(obs: obs).asArray(Int32.self)
+        guard greedy.count == count else {
             throw GymnazoError.invalidState("DQN returned an invalid action batch.")
         }
-        return values.map { .discrete(Int($0)) }
+        return greedy.map { action in
+            let explored = deterministic ? nil : exploratoryAction()
+            return .discrete(Int(explored ?? action))
+        }
     }
 
     func inferenceAction(observation: MLXArray, deterministic: Bool) -> MLXArray {
-        if !deterministic {
-            let (exploreKey, nextKey) = MLX.split(key: key, stream: .cpu)
-            key = nextKey
-
-            if shouldExplore(key: exploreKey) {
-                let (sampleKey, nextKey2) = MLX.split(key: key, stream: .cpu)
-                key = nextKey2
-                let action = sampleRandom(key: sampleKey)
-                eval(action)
-                return action
-            }
+        if !deterministic, let action = exploratoryAction() {
+            return MLXArray([action])
         }
-
-        let action = selectAction(obs: observation)
-        eval(action)
-        return action
+        return selectAction(obs: observation)
     }
 
     /// Stops training or evaluation shortly after the current step.
@@ -532,16 +485,20 @@ public actor DQN: QueuedAgent {
         )
     }
 
-    private func shouldExplore(key: MLXArray) -> Bool {
-        let random = MLX.uniform(0.0..<1.0, key: key, stream: .cpu)
-        return Double(random.scalarValue(Float.self)) < explorationRate
+    private static func makeExplorationGenerator(seed: UInt64?) -> SeededGenerator {
+        // The replay buffer uses the plain seed, so this keeps the two sequences apart.
+        SeededGenerator(
+            seed: (seed ?? UInt64.random(in: 0...UInt64.max)) ^ 0x5851_F42D_4C95_7F2D)
     }
 
-    private func sampleRandom(key: MLXArray) -> MLXArray {
-        guard let discrete = policy.actionSpace as? Discrete else {
-            preconditionFailure("DQN requires a Discrete action space")
+    /// Returns a random action with probability ``epsilon``, or `nil` to take the greedy one.
+    ///
+    /// Every step reads this draw at once, and reading a value from MLX costs an evaluation.
+    private func exploratoryAction() -> Int32? {
+        guard Double.random(in: 0..<1, using: &explorationGenerator) < explorationRate else {
+            return nil
         }
-        return discrete.sample(key: key, mask: nil, probability: nil)
+        return Int32.random(in: 0..<Int32(policy.nActions), using: &explorationGenerator)
     }
 
     private func selectAction(obs: MLXArray) -> MLXArray {
