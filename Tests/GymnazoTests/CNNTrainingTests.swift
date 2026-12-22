@@ -22,6 +22,15 @@ private struct ImageTrainingEnvironment: Env {
     }
 }
 
+extension PPO {
+    fileprivate func valueExtractorParameterValues() -> [Float] {
+        let arrays = policy.vfFeatureExtractor.parameters().flattened()
+            .sorted { $0.0 < $1.0 }.map(\.1)
+        eval(arrays)
+        return arrays.flatMap { $0.asArray(Float.self) }
+    }
+}
+
 @Suite("CNN training", .serialized)
 struct CNNTrainingTests {
     @Test
@@ -50,6 +59,21 @@ struct CNNTrainingTests {
         #expect(dqnAfter.allSatisfy { $0.isFinite })
         #expect(ppoAfter.allSatisfy { $0.isFinite })
     }
+    @Test(arguments: [true, false])
+    @MainActor
+    func ppoTrainsItsFeaturesExtractor(shared: Bool) async throws {
+        let ppo = try PPO(
+            env: ImageTrainingEnvironment(),
+            policyConfig: PPOPolicyConfig(
+                netArch: .shared([16]), featuresExtractor: .natureCNN(featuresDim: 16),
+                shareFeaturesExtractor: shared),
+            config: PPOConfig(nSteps: 4, batchSize: 2, nEpochs: 2), seed: 43
+        )
+        let before = await ppo.valueExtractorParameterValues()
+        try await ppo.learn(totalTimesteps: 4, callbacks: nil)
+        #expect(await ppo.valueExtractorParameterValues() != before)
+    }
+
     @Test
     @MainActor
     func sacAndTD3CompileCNNUpdatesAcrossMultipleSteps() async throws {

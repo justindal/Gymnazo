@@ -77,6 +77,10 @@ public final class SACCritic: Module, ContinuousCritic {
         if var initializationKey {
             try initializeModuleWeights(self, key: &initializationKey)
         }
+        if shareFeaturesExtractor {
+            // Only the actor's loss trains a shared extractor.
+            freeze(recursive: false, keys: ["featuresExtractor"])
+        }
     }
 
     public func makeFeatureExtractor() -> any FeaturesExtractor {

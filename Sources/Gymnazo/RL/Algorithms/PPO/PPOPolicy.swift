@@ -239,8 +239,8 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
         )
     }
 
-    /// Keeps the log standard deviations that the policy never reads out of training, because MLX
-    /// would compute zero gradients for them at every update.
+    /// Keeps parameters that get no gradients out of training, because MLX would compute zeros for
+    /// them at every update.
     private func freezeUnusedParameters() throws {
         let unused: [String]
         if case .box = actionSpaceKind {
@@ -249,6 +249,13 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
             unused = ["diagLogStd", "sdeLogStd"]
         }
         try freeze(recursive: false, keys: unused, strict: true)
+
+        // A shared extractor has three names, and MLX gives its gradients to only one of them.
+        // Strict freezing accepts only arrays, not modules.
+        freeze(
+            recursive: false,
+            keys: shareFeatureExtractor
+                ? ["piFeatureExtractor", "vfFeatureExtractor"] : ["featuresExtractor"])
     }
 
     public func makeFeatureExtractor() -> any FeaturesExtractor {
