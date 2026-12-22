@@ -522,7 +522,7 @@ public actor TD3: QueuedAgent {
         key: MLXArray? = nil,
         deterministic: Bool = true
     ) -> MLXArray {
-        policy.setTrainingMode(false)
+        actor.ensureTrainingMode(false)
         let features = actor.extractFeatures(
             obs: obs,
             featuresExtractor: actor.featuresExtractor
@@ -568,7 +568,6 @@ public actor TD3: QueuedAgent {
         await callbacks?.onPhase?(compiledCriticStep == nil ? .compiling : .updating)
         callbackRunner?.collectionEnded()
         policy.updateOptimizers(progressRemaining: progressRemaining)
-        policy.setTrainingMode(true)
         let criticStep = buildCriticStep()
         let actorStep = buildActorStep()
 
@@ -616,7 +615,8 @@ public actor TD3: QueuedAgent {
         }
 
         buffer = buf
-        policy.setTrainingMode(false)
+        actor.ensureTrainingMode(false)
+        critic.ensureTrainingMode(false)
 
         await callbacks?.onPhase?(.collecting)
         callbackRunner?.collectionStarted()
@@ -809,8 +809,8 @@ public actor TD3: QueuedAgent {
             )
         }
 
-        targetActor.setTrainingMode(false)
-        targetCritic.setTrainingMode(false)
+        targetActor.ensureTrainingMode(false)
+        targetCritic.ensureTrainingMode(false)
     }
 
     private static func criticLoss(

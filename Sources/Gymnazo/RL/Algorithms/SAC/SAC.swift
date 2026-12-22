@@ -620,7 +620,7 @@ public actor SAC: QueuedAgent {
         key: MLXArray? = nil,
         deterministic: Bool = false
     ) -> MLXArray {
-        policy.setTrainingMode(false)
+        policy.ensureTrainingMode(false)
         return policy.actionLogProb(obs: obs, deterministic: deterministic, key: key).0
     }
 
@@ -942,6 +942,6 @@ public actor SAC: QueuedAgent {
                 "Failed to update SAC critic target network: \(error)"
             )
         }
-        criticTarget.setTrainingMode(false)
+        criticTarget.ensureTrainingMode(false)
     }
 }
