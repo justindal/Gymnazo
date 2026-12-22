@@ -4,6 +4,14 @@ import Testing
 
 @testable import Gymnazo
 
+extension TD3 {
+    fileprivate var networksAreInEvaluationMode: Bool {
+        [actor, critic, targetActor, targetCritic].allSatisfy { network in
+            network.modules().allSatisfy { !$0.training }
+        }
+    }
+}
+
 @Suite("MLX regressions", .serialized)
 struct MLXRegressionTests {
     private var vectorSpace: Box { Box(low: -1, high: 1, shape: [3]) }
@@ -77,6 +85,21 @@ struct MLXRegressionTests {
         let secondPolicy = await secondPPO.policyParameterValues()
         #expect(policy == secondPolicy)
         #expect(policy != initialPolicy && policy.allSatisfy(\.isFinite))
+    }
+
+    @Test
+    @MainActor
+    func trainingLeavesTD3InEvaluationMode() async throws {
+        let agent = try TD3(
+            env: SeededContinuousTrainingEnvironment(),
+            policyConfig: TD3PolicyConfig(netArch: .shared([8]), featuresExtractor: .flatten),
+            config: OffPolicyConfig(bufferSize: 32, learningStarts: 0, batchSize: 2), seed: 43
+        )
+        // The first update trains only the critic, and later ones train the actor too.
+        for totalTimesteps in [2, 8] {
+            try await agent.learn(totalTimesteps: totalTimesteps, callbacks: nil)
+            #expect(await agent.networksAreInEvaluationMode)
+        }
     }
 
     @Test

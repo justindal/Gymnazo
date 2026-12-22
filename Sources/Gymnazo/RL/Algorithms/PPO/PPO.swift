@@ -218,7 +218,7 @@ public actor PPO: QueuedAgent {
                     policy.resetNoise(nEnvs: 1, key: noiseKey)
                 }
 
-                policy.setTrainingMode(false)
+                policy.ensureTrainingMode(false)
                 let (actionKey, nextKey) = MLX.split(key: key)
                 key = nextKey
                 let output = policy.forward(
@@ -407,7 +407,7 @@ public actor PPO: QueuedAgent {
     ) throws -> [PolicyAction] {
         guard !observations.isEmpty else { return [] }
         let batch = try MLXValueCodec.encodeBatch(observations)
-        policy.setTrainingMode(false)
+        policy.ensureTrainingMode(false)
         let raw = policy.forward(
             obs: batch,
             deterministic: deterministic,
@@ -500,7 +500,7 @@ public actor PPO: QueuedAgent {
     }
 
     func inferenceAction(observation: MLXArray, deterministic: Bool) -> MLXArray {
-        policy.setTrainingMode(false)
+        policy.ensureTrainingMode(false)
         let action = policy.forward(
             obs: observation,
             deterministic: deterministic,

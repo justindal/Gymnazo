@@ -59,7 +59,7 @@ extension PPO {
                 {
                     policy.resetNoise(nEnvs: vector.numEnvs, key: nextKey(for: &key))
                 }
-                policy.setTrainingMode(false)
+                policy.ensureTrainingMode(false)
                 try validateTrainingObservations(observations, shape: policy.observationSpace.shape)
                 let obs = try MLXValueCodec.encodeBatch(observations)
                 let output = policy.forward(

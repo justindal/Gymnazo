@@ -502,7 +502,7 @@ public actor DQN: QueuedAgent {
     }
 
     private func selectAction(obs: MLXArray) -> MLXArray {
-        policy.setTrainingMode(false)
+        policy.ensureTrainingMode(false)
         let qValues = policy(obs: obs)
         var action = MLX.argMax(qValues, axis: -1, stream: .cpu).asType(.int32, stream: .cpu)
         if action.ndim == 0 { action = action.reshaped([1]) }

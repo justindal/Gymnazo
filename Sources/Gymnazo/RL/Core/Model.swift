@@ -86,6 +86,13 @@ extension Model {
         self.train(mode)
     }
 
+    /// Sets the training mode unless the model is in it already.
+    ///
+    /// Agents need this at every step, and ``setTrainingMode(_:)`` visits every module.
+    func ensureTrainingMode(_ mode: Bool) {
+        if training != mode { setTrainingMode(mode) }
+    }
+
     /// Saves the model parameters to a file.
     ///
     /// - Parameter url: The file URL to save to.
