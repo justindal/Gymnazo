@@ -898,6 +898,7 @@ public actor SAC {
     }
 
     func endSession() {
+        buffer?.finishPendingWrites()
         isSessionRunning = false
     }
 

@@ -441,6 +441,7 @@ public actor DQN {
     }
 
     func endSession() {
+        buffer?.finishPendingWrites()
         isSessionRunning = false
     }
 

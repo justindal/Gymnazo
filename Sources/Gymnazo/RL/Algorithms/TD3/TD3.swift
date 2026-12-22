@@ -852,6 +852,7 @@ public actor TD3 {
     }
 
     func endSession() {
+        buffer?.finishPendingWrites()
         isSessionRunning = false
     }
 
