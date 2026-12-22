@@ -58,8 +58,9 @@ public final class BernoulliDistribution: Distribution, DistributionWithNet {
 
     public func logProb(_ actions: MLXArray) -> MLXArray {
         let actionsFloat = actions.asType(.float32)
-        let logP1 = -MLX.log(1.0 + MLX.exp(-logits))
-        let logP0 = -MLX.log(1.0 + MLX.exp(logits))
+        // log(1 + exp(x)) overflows for logits past about 88.
+        let logP1 = -MLX.logAddExp(0, -logits)
+        let logP0 = -MLX.logAddExp(0, logits)
         let logP = actionsFloat * logP1 + (1.0 - actionsFloat) * logP0
         return MLX.sum(logP, axis: -1)
     }
