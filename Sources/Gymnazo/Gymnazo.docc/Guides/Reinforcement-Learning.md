@@ -263,6 +263,8 @@ let model = try PPO.load(from: saveURL, env: env)
 let agent = try TabularAgent.load(from: saveURL, env: env)
 ```
 
+Loading throws ``PersistenceError`` when the checkpoint does not fit `env`, such as when a wrapper that changes the observation shape is missing. Different space bounds are allowed.
+
 ### Resuming Training
 
 ```swift

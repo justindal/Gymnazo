@@ -213,6 +213,60 @@ public struct SpaceDescriptor: Codable, Sendable, Equatable {
     }
 }
 
+extension SpaceDescriptor {
+    /// Whether a network built for `other` can use weights trained for this space.
+    ///
+    /// Bounds and starts are ignored. The kind, shape, data type and sizes must match.
+    public func isStructurallyCompatible(with other: SpaceDescriptor) -> Bool {
+        guard kind == other.kind, shape == other.shape, dtype == other.dtype,
+            n == other.n, nvec == other.nvec
+        else { return false }
+
+        let items = tupleItems ?? []
+        let otherItems = other.tupleItems ?? []
+        guard items.count == otherItems.count,
+            zip(items, otherItems).allSatisfy({ $0.isStructurallyCompatible(with: $1) })
+        else { return false }
+
+        let entries = dictItems ?? [:]
+        let otherEntries = other.dictItems ?? [:]
+        return entries.count == otherEntries.count
+            && entries.allSatisfy { key, value in
+                otherEntries[key].map { value.isStructurallyCompatible(with: $0) } ?? false
+            }
+    }
+
+    /// Throws when an environment's space does not fit the stored one. Checkpoints without a
+    /// stored space pass.
+    static func requireCompatible(
+        stored: SpaceDescriptor?,
+        environment: SpaceDescriptor,
+        role: String
+    ) throws {
+        guard let stored, !stored.isStructurallyCompatible(with: environment) else { return }
+        throw PersistenceError.invalidCheckpoint(
+            "The checkpoint's \(role) space, \(stored.summary), does not match the environment's, "
+                + "\(environment.summary).")
+    }
+
+    private var summary: String {
+        var parts = [kind.rawValue]
+        if let shape { parts.append("shape \(shape)") }
+        if let dtype { parts.append(dtype) }
+        if let n { parts.append("n \(n)") }
+        if let nvec { parts.append("nvec \(nvec)") }
+        if let tupleItems {
+            parts.append("[" + tupleItems.map(\.summary).joined(separator: ", ") + "]")
+        }
+        if let dictItems {
+            let entries = dictItems.sorted { $0.key < $1.key }
+                .map { "\($0.key): \($0.value.summary)" }
+            parts.append("[" + entries.joined(separator: ", ") + "]")
+        }
+        return parts.joined(separator: " ")
+    }
+}
+
 private func encodeDType(_ dtype: DType) throws -> String {
     if dtype == .float32 { return "float32" }
     if dtype == .float16 { return "float16" }
