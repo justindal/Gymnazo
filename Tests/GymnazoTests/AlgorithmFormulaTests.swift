@@ -29,7 +29,7 @@ struct AlgorithmFormulaTests {
         let targets = target.asArray(Float.self)
         #expect(abs(targets[0] - 3.7) < 0.000_001)
         #expect(targets[1] == 2)
-        #expect(abs(loss.item(Float.self) - 1) < 0.000_001)
+        #expect(abs(loss.item(Float.self) - 0.5) < 0.000_001)
         let midpoint = DQNMath.explorationRate(
             initial: 1,
             final: 0.1,
@@ -46,6 +46,18 @@ struct AlgorithmFormulaTests {
         )
         #expect(abs(midpoint - 0.55) < 0.000_001)
         #expect(abs(endpoint - 0.1) < 0.000_001)
+    }
+
+    @Test
+    func dqnLossIsQuadraticThenLinear() {
+        let lossAndGradient = valueAndGrad { (selected: [MLXArray]) in
+            [DQNMath.loss(selectedQ: selected[0], targetQ: MLXArray([Float(0), 0, 0, 0], [4, 1]))]
+        }
+        let (losses, gradients) = lossAndGradient([MLXArray([Float(0.5), -0.5, 3, -3], [4, 1])])
+        eval(losses, gradients)
+
+        #expect(abs(losses[0].item(Float.self) - (0.125 + 0.125 + 2.5 + 2.5) / 4) < 0.000_001)
+        #expect(gradients[0].asArray(Float.self) == [0.125, -0.125, 0.25, -0.25])
     }
 
     @Test
