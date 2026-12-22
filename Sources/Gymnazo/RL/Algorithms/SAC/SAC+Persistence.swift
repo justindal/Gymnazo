@@ -110,14 +110,20 @@ extension SAC {
         let observationSpace: any Space
         let actionSpace: any Space
         if let env {
-            observationSpace =
-                try SpaceDescriptor
-                .from(space: env.observationSpace)
-                .makeSpace()
-            actionSpace =
-                try SpaceDescriptor
-                .from(space: env.actionSpace)
-                .makeSpace()
+            let observationDescriptor = try SpaceDescriptor.from(space: env.observationSpace)
+            let actionDescriptor = try SpaceDescriptor.from(space: env.actionSpace)
+            try SpaceDescriptor.requireCompatible(
+                stored: checkpoint.sacObservationSpace,
+                environment: observationDescriptor,
+                role: "observation"
+            )
+            try SpaceDescriptor.requireCompatible(
+                stored: checkpoint.sacActionSpace,
+                environment: actionDescriptor,
+                role: "action"
+            )
+            observationSpace = try observationDescriptor.makeSpace()
+            actionSpace = try actionDescriptor.makeSpace()
         } else {
             guard let observationDescriptor = checkpoint.sacObservationSpace,
                 let actionDescriptor = checkpoint.sacActionSpace

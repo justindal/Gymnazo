@@ -43,10 +43,15 @@ extension Module {
 
     func loadWeights(from url: URL) throws {
         let loaded = try MLX.loadArrays(url: url)
-        try self.update(
-            parameters: ModuleParameters.unflattened(loaded),
-            verify: [.noUnusedKeys, .shapeMismatch]
-        )
+        do {
+            try self.update(
+                parameters: ModuleParameters.unflattened(loaded),
+                verify: [.noUnusedKeys, .shapeMismatch]
+            )
+        } catch {
+            throw PersistenceError.invalidCheckpoint(
+                "\(url.lastPathComponent) does not fit the network for this environment: \(error)")
+        }
         eval(self.parameters())
     }
 }

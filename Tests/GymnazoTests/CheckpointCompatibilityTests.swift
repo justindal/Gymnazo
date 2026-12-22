@@ -1,0 +1,146 @@
+import Foundation
+import MLX
+import Testing
+
+@testable import Gymnazo
+
+private struct TupleStateEnvironment: Env {
+    let observationSpace: any Space
+    let actionSpace: any Space = Discrete(n: 2)
+    var spec: EnvSpec?
+    var renderMode: RenderMode?
+
+    init(_ first: Int, _ second: Int) {
+        observationSpace = Tuple(Discrete(n: first), Discrete(n: second))
+    }
+
+    mutating func step(_ action: MLXArray) throws -> Step {
+        Step(obs: MLXArray([Int32(0), 0]), reward: 0, terminated: false, truncated: false)
+    }
+
+    mutating func reset(seed: UInt64?, options: EnvOptions?) throws -> Reset {
+        Reset(obs: MLXArray([Int32(0), 0]))
+    }
+
+    func render() throws -> RenderOutput? { nil }
+    mutating func close() {}
+}
+
+@Suite("Checkpoint compatibility", .serialized)
+struct CheckpointCompatibilityTests {
+    private func temporaryDirectory() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    }
+
+    @Test @MainActor
+    func ppoRejectsAnImageCheckpointForAnUnwrappedEnvironment() async throws {
+        var wrapped: any Env = try await Gymnazo.make("CarRacingDiscrete")
+        wrapped = try wrapped.grayscale(keepDim: false)
+        wrapped = try wrapped.resized(to: (84, 84))
+        wrapped = try wrapped.frameStacked(4, paddingType: .reset, stackAxis: -1)
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await PPO(env: wrapped, seed: 1).save(to: directory)
+
+        await #expect(throws: PersistenceError.self) {
+            _ = try await PPO.load(
+                from: directory, env: try await Gymnazo.make("CarRacingDiscrete"))
+        }
+    }
+
+    @Test @MainActor
+    func ppoAcceptsMatchingSpacesWithDifferentBounds() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await PPO(
+            observationSpace: Box(low: -100, high: 100, shape: [3]),
+            actionSpace: Box(low: -1, high: 1, shape: [1]),
+            seed: 1
+        ).save(to: directory)
+        let loaded = try await PPO.load(from: directory, env: try await Gymnazo.make("Pendulum"))
+        #expect(await loaded.numTimesteps == 0)
+    }
+
+    @Test @MainActor
+    func dqnRejectsWeightsWithMismatchedShapes() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await DQN(env: try await Gymnazo.make("CartPole"), seed: 1).save(to: directory)
+
+        await #expect(throws: PersistenceError.self) {
+            _ = try await DQN.load(
+                from: directory, env: try await Gymnazo.make("MountainCar"))
+        }
+    }
+
+    @Test @MainActor
+    func sacRejectsAMismatchedObservationSpace() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await SAC(env: try await Gymnazo.make("Pendulum"), seed: 1).save(to: directory)
+
+        await #expect(throws: PersistenceError.self) {
+            _ = try await SAC.load(
+                from: directory, env: try await Gymnazo.make("MountainCarContinuous"))
+        }
+    }
+
+    @Test @MainActor
+    func td3RejectsWeightsWithMismatchedShapes() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await TD3(env: try await Gymnazo.make("Pendulum"), seed: 1).save(to: directory)
+
+        await #expect(throws: PersistenceError.self) {
+            _ = try await TD3.load(
+                from: directory, env: try await Gymnazo.make("MountainCarContinuous"))
+        }
+    }
+
+    @Test @MainActor
+    func tabularRejectsAMismatchedStateSpace() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let agent = TabularAgent(env: try await Gymnazo.make("FrozenLake"), updateRule: .qLearning)
+        try await agent.save(to: directory)
+        _ = try TabularAgent.load(from: directory, env: try await Gymnazo.make("FrozenLake"))
+
+        for id in ["FrozenLake8x8", "CartPole"] {
+            do {
+                _ = try TabularAgent.load(from: directory, env: try await Gymnazo.make(id))
+                Issue.record("Expected \(id) to be rejected.")
+            } catch {
+                #expect(error is PersistenceError)
+            }
+        }
+    }
+
+    @Test
+    func tabularRejectsReorderedTupleSizes() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let agent = TabularAgent(env: TupleStateEnvironment(2, 3), updateRule: .qLearning)
+        try await agent.save(to: directory)
+        _ = try TabularAgent.load(from: directory, env: TupleStateEnvironment(2, 3))
+
+        #expect(throws: PersistenceError.self) {
+            _ = try TabularAgent.load(from: directory, env: TupleStateEnvironment(3, 2))
+        }
+    }
+
+    @Test
+    func checkpointsWithoutStoredSpacesPass() throws {
+        let space = try SpaceDescriptor.from(space: Discrete(n: 2))
+        try SpaceDescriptor.requireCompatible(stored: nil, environment: space, role: "action")
+    }
+
+    @Test
+    func compositeSpacesCompareTheirParts() throws {
+        func descriptor(_ size: Int, key: String = "a") throws -> SpaceDescriptor {
+            try .from(space: Dict([key: Tuple(Discrete(n: size), Discrete(n: 2))]))
+        }
+        #expect(try descriptor(3).isStructurallyCompatible(with: descriptor(3)))
+        #expect(try !descriptor(3).isStructurallyCompatible(with: descriptor(4)))
+        #expect(try !descriptor(3).isStructurallyCompatible(with: descriptor(3, key: "b")))
+    }
+}

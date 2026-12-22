@@ -61,6 +61,27 @@ extension TabularAgent {
             throw PersistenceError.invalidCheckpoint("Missing nStates or nActions")
         }
 
+        if let env {
+            let isTabular =
+                env.observationSpace is Discrete
+                || (env.observationSpace as? Tuple)?.spaces.allSatisfy { $0 is Discrete } == true
+            guard isTabular, let environmentActions = (env.actionSpace as? Discrete)?.n else {
+                throw PersistenceError.invalidCheckpoint(
+                    "Tabular checkpoints need a Discrete or Tuple(Discrete...) observation space "
+                        + "and a Discrete action space.")
+            }
+            let states = TabularAgent.stateSpaceInfo(from: env.observationSpace)
+            guard states.numStates == nStates, environmentActions == nActions else {
+                throw PersistenceError.invalidCheckpoint(
+                    "The checkpoint's Q-table is \(nStates)×\(nActions), but the environment has "
+                        + "\(states.numStates) states and \(environmentActions) actions.")
+            }
+            if let strides = checkpoint.stateStrides, strides != states.strides {
+                throw PersistenceError.invalidCheckpoint(
+                    "The checkpoint's Tuple observation sizes do not match the environment's.")
+            }
+        }
+
         let updateRule: UpdateRule = checkpoint.algorithmKind == .sarsa ? .sarsa : .qLearning
         let explorationRate = checkpoint.explorationRate ?? savedConfig.epsilon
 
