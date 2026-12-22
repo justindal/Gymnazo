@@ -32,6 +32,7 @@ extension ReplayBuffer {
             throw GymnazoError.invalidConfiguration(
                 "Replay batch dimensions or dtypes are invalid.")
         }
+        copySharedStorage()
         let batchDones = zip(terminations, truncations).map { $0 || $1 }
         let doneBatch = MLXArray(batchDones.map { $0 ? Float(1) : 0 })
         let timeoutBatch = MLXArray(zip(terminations, truncations).map { !$0 && $1 ? Float(1) : 0 })

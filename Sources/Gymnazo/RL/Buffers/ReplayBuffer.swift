@@ -106,6 +106,13 @@ public struct ReplayBuffer: Buffer {
     var timeouts: MLXArray
     var doneValues: [Bool]
 
+    /// Identifies the arrays above. Two buffers share them while they hold the same object.
+    private var storage = Storage()
+    private final class Storage {}
+    /// Adds since the storage was last evaluated.
+    private var pendingAdds = 0
+    private static let maxPendingAdds = 128
+
     var position: Int = 0
     var isBufferFull: Bool = false
     private var randomGenerator: SeededGenerator
@@ -226,6 +233,7 @@ public struct ReplayBuffer: Buffer {
         try validateStoredObs(storedObs)
         try validateStoredObs(storedNextObs)
         try validateAction(action)
+        copySharedStorage()
 
         let doneValue: Float = (terminated || truncated) ? 1.0 : 0.0
         let timeoutValue: Float = truncated && !terminated ? 1.0 : 0.0
@@ -246,10 +254,36 @@ public struct ReplayBuffer: Buffer {
 
         position = (position + 1) % bufferSize
         if position == 0 { isBufferFull = true }
+
+        // Sampling evaluates only the arrays it reads, and nothing samples during warm-up.
+        pendingAdds += 1
+        if pendingAdds >= Self.maxPendingAdds {
+            try MLXEval.evaluate(storedArrays)
+            pendingAdds = 0
+        }
     }
 
     func finishPendingWrites() {
-        eval([observations, actions, rewards, dones, timeouts] + [nextObservations].compactMap(\.self))
+        eval(storedArrays)
+    }
+
+    private var storedArrays: [MLXArray] {
+        [observations, actions, rewards, dones, timeouts] + [nextObservations].compactMap(\.self)
+    }
+
+    /// Gives this buffer its own arrays when a copy of it still uses the current ones.
+    ///
+    /// `MLXArray` is a class and writes change it in place, so a copied buffer would otherwise see
+    /// them. The new handles share memory until the first write, when MLX copies it.
+    mutating func copySharedStorage() {
+        guard !isKnownUniquelyReferenced(&storage) else { return }
+        storage = Storage()
+        observations = observations.reshaped(observations.shape)
+        nextObservations = nextObservations.map { $0.reshaped($0.shape) }
+        actions = actions.reshaped(actions.shape)
+        rewards = rewards.reshaped(rewards.shape)
+        dones = dones.reshaped(dones.shape)
+        timeouts = timeouts.reshaped(timeouts.shape)
     }
 
     public mutating func sample(_ batchSize: Int) throws -> Sample {
