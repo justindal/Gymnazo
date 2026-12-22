@@ -19,7 +19,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/ml-explore/mlx-swift",
-            from: "0.31.6"
+            from: "0.33.1"
         ),
         .package(
             url: "https://github.com/apple/swift-collections.git",
