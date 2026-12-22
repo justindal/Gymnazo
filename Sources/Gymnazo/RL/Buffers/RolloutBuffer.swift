@@ -13,12 +13,13 @@ public struct RolloutBuffer: RolloutBuffering {
     private let actionDim: Int
     private var observations: [MLXArray]
     private var actions: [MLXArray]
-    private var rewards: [MLXArray]
-    private var episodeStarts: [MLXArray]
-    private var values: [MLXArray]
-    private var logProbs: [MLXArray]
-    private var advantages: [MLXArray]
-    private var returns: [MLXArray]
+    // One value per environment for each step.
+    private var rewards: [Float]
+    private var episodeStarts: [Float]
+    private var values: [Float]
+    private var logProbs: [Float]
+    private var advantages: [Float]
+    private var returns: [Float]
 
     /// Creates an empty buffer.
     ///
@@ -50,12 +51,12 @@ public struct RolloutBuffer: RolloutBuffering {
         self.returns = []
         self.observations.reserveCapacity(bufferSize)
         self.actions.reserveCapacity(bufferSize)
-        self.rewards.reserveCapacity(bufferSize)
-        self.episodeStarts.reserveCapacity(bufferSize)
-        self.values.reserveCapacity(bufferSize)
-        self.logProbs.reserveCapacity(bufferSize)
-        self.advantages.reserveCapacity(bufferSize)
-        self.returns.reserveCapacity(bufferSize)
+        self.rewards.reserveCapacity(bufferSize * numEnvs)
+        self.episodeStarts.reserveCapacity(bufferSize * numEnvs)
+        self.values.reserveCapacity(bufferSize * numEnvs)
+        self.logProbs.reserveCapacity(bufferSize * numEnvs)
+        self.advantages.reserveCapacity(bufferSize * numEnvs)
+        self.returns.reserveCapacity(bufferSize * numEnvs)
     }
 
     public mutating func reset() {
@@ -72,32 +73,31 @@ public struct RolloutBuffer: RolloutBuffering {
 
     public mutating func append(_ step: RolloutStep) {
         precondition(count < bufferSize, "RolloutBuffer is full")
-        let observation = Self.prepareObservation(
-            step.observation,
-            observationSpace: observationSpace,
-            numEnvs: numEnvs
+        // Costs nothing when the caller has evaluated the step already.
+        eval(
+            step.observation, step.action, step.reward,
+            step.episodeStart, step.value, step.logProb
         )
-        let action = Self.prepareAction(
-            step.action,
-            actionSpace: actionSpace,
-            actionDim: actionDim,
-            numEnvs: numEnvs
-        )
-        let reward = Self.prepareScalars(step.reward, numEnvs: numEnvs)
-        let episodeStart = Self.prepareScalars(step.episodeStart, numEnvs: numEnvs)
-        let value = Self.prepareScalars(step.value, numEnvs: numEnvs)
-        let logProb = Self.prepareScalars(step.logProb, numEnvs: numEnvs)
 
-        eval(observation, action, reward, episodeStart, value, logProb)
-
-        observations.append(observation)
-        actions.append(action)
-        rewards.append(reward)
-        episodeStarts.append(episodeStart)
-        values.append(value)
-        logProbs.append(logProb)
-        advantages.append(MLX.zeros([numEnvs]))
-        returns.append(MLX.zeros([numEnvs]))
+        observations.append(
+            Self.prepareObservation(
+                step.observation,
+                observationSpace: observationSpace,
+                numEnvs: numEnvs
+            ))
+        actions.append(
+            Self.prepareAction(
+                step.action,
+                actionSpace: actionSpace,
+                actionDim: actionDim,
+                numEnvs: numEnvs
+            ))
+        rewards.append(contentsOf: Self.floats(step.reward, numEnvs: numEnvs))
+        episodeStarts.append(contentsOf: Self.floats(step.episodeStart, numEnvs: numEnvs))
+        values.append(contentsOf: Self.floats(step.value, numEnvs: numEnvs))
+        logProbs.append(contentsOf: Self.floats(step.logProb, numEnvs: numEnvs))
+        advantages.append(contentsOf: repeatElement(0, count: numEnvs))
+        returns.append(contentsOf: repeatElement(0, count: numEnvs))
         count += 1
     }
 
@@ -108,29 +108,24 @@ public struct RolloutBuffer: RolloutBuffering {
         gaeLambda: Double
     ) {
         guard count > 0 else { return }
-        let gammaF = Float(gamma)
-        let gaeLambdaF = Float(gaeLambda)
-        let doneValue = Self.prepareScalars(dones, numEnvs: numEnvs)
-        let lastValue = Self.prepareScalars(lastValues, numEnvs: numEnvs)
+        let gamma = Float(gamma)
+        let decay = gamma * Float(gaeLambda)
+        let dones = Self.floats(dones, numEnvs: numEnvs)
+        let lastValues = Self.floats(lastValues, numEnvs: numEnvs)
 
-        var lastGAE = MLX.zeros([numEnvs])
-        for step in stride(from: count - 1, through: 0, by: -1) {
-            let nextNonTerminal: MLXArray
-            let nextValue: MLXArray
-            if step == count - 1 {
-                nextNonTerminal = 1.0 - doneValue
-                nextValue = lastValue
-            } else {
-                nextNonTerminal = 1.0 - episodeStarts[step + 1]
-                nextValue = values[step + 1]
+        for env in 0..<numEnvs {
+            var nextNonTerminal = 1 - dones[env]
+            var nextValue = lastValues[env]
+            var advantage: Float = 0
+            for step in stride(from: count - 1, through: 0, by: -1) {
+                let index = step * numEnvs + env
+                let delta = rewards[index] + gamma * nextValue * nextNonTerminal - values[index]
+                advantage = delta + decay * nextNonTerminal * advantage
+                advantages[index] = advantage
+                returns[index] = advantage + values[index]
+                nextNonTerminal = 1 - episodeStarts[index]
+                nextValue = values[index]
             }
-            let delta = rewards[step] + gammaF * nextValue * nextNonTerminal - values[step]
-            lastGAE = delta + gammaF * gaeLambdaF * nextNonTerminal * lastGAE
-            advantages[step] = lastGAE
-        }
-
-        for index in 0..<count {
-            returns[index] = advantages[index] + values[index]
         }
     }
 
@@ -151,10 +146,10 @@ public struct RolloutBuffer: RolloutBuffering {
             observations: MLX.stacked(observations, axis: 0)
                 .reshaped([sampleCount] + (observationSpace.shape ?? [])),
             actions: MLX.stacked(actions, axis: 0).reshaped([sampleCount, actionDim]),
-            values: MLX.stacked(values, axis: 0).reshaped([sampleCount]),
-            logProbs: MLX.stacked(logProbs, axis: 0).reshaped([sampleCount]),
-            advantages: MLX.stacked(advantages, axis: 0).reshaped([sampleCount]),
-            returns: MLX.stacked(returns, axis: 0).reshaped([sampleCount])
+            values: MLXArray(values),
+            logProbs: MLXArray(logProbs),
+            advantages: MLXArray(advantages),
+            returns: MLXArray(returns)
         )
         eval(
             batch.observations, batch.actions, batch.values,
@@ -165,13 +160,7 @@ public struct RolloutBuffer: RolloutBuffering {
 
     /// The stored value estimates and returns, flattened.
     public func valuesAndReturns() -> (values: [Float], returns: [Float]) {
-        let valueTensor = MLX.stacked(Array(values.prefix(count)), axis: 0).reshaped([-1])
-        let returnTensor = MLX.stacked(Array(returns.prefix(count)), axis: 0).reshaped([-1])
-        eval(valueTensor, returnTensor)
-        return (
-            values: valueTensor.asArray(Float.self),
-            returns: returnTensor.asArray(Float.self)
-        )
+        (values: values, returns: returns)
     }
 
     private static func actionDimension(_ actionSpace: any Space) -> Int {
@@ -220,10 +209,11 @@ public struct RolloutBuffer: RolloutBuffering {
         return observation.reshaped([numEnvs] + shape)
     }
 
-    private static func prepareScalars(
-        _ values: MLXArray,
-        numEnvs: Int
-    ) -> MLXArray {
-        values.asType(.float32).reshaped([numEnvs])
+    private static func floats(_ array: MLXArray, numEnvs: Int) -> [Float] {
+        let values = array.asType(.float32).asArray(Float.self)
+        precondition(
+            values.count == numEnvs,
+            "RolloutBuffer expected \(numEnvs) values, got shape \(array.shape)")
+        return values
     }
 }

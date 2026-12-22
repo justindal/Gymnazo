@@ -28,7 +28,8 @@ public actor TabularAgent {
     private let actionSpace: Discrete
     private let stateStrides: [Int]
     private let randomSeed: UInt64?
-    private var qTable: MLXArray
+    /// The Q-table, row by row. Each step touches one or two cells, so it stays out of MLX.
+    private var qValues: [Float]
     private var key: MLXArray
     private var explorationRate: Double
     private(set) var timesteps: Int = 0
@@ -63,13 +64,15 @@ public actor TabularAgent {
         self.numActions = numActions
         self.actionSpace = Discrete(n: numActions)
         self.stateStrides = stateStrides
-        self.qTable = MLX.zeros([numStates, numActions])
+        self.qValues = [Float](repeating: 0, count: numStates * numActions)
         self.explorationRate = config.epsilon
         self.randomSeed = seed
         self.key = MLX.key(seed ?? UInt64.random(in: 0..<UInt64.max))
     }
 
     /// Creates an agent from a saved table and counters.
+    ///
+    /// `qTable` must have shape `[numStates, numActions]`.
     public init(
         updateRule: UpdateRule,
         config: TabularConfig,
@@ -89,7 +92,7 @@ public actor TabularAgent {
         self.numActions = numActions
         self.actionSpace = Discrete(n: numActions)
         self.stateStrides = stateStrides
-        self.qTable = qTable
+        self.qValues = Self.values(of: qTable, numStates: numStates, numActions: numActions)
         self.timesteps = timesteps
         self.explorationRate = explorationRate
         self.randomSeed = seed
@@ -122,7 +125,7 @@ public actor TabularAgent {
         self.numActions = act.n
         self.actionSpace = Discrete(n: act.n)
         self.stateStrides = info.strides
-        self.qTable = MLX.zeros([info.numStates, act.n])
+        self.qValues = [Float](repeating: 0, count: info.numStates * act.n)
         self.explorationRate = config.epsilon
         self.randomSeed = seed
         self.key = MLX.key(seed ?? UInt64.random(in: 0..<UInt64.max))
@@ -177,8 +180,8 @@ public actor TabularAgent {
             )
         }
 
-        var state = flatIndex(
-            for: try environment.reset(
+        var state = try stateIndex(
+            for: environment.reset(
                 seed: environmentSeed(randomSeed, timesteps: timesteps), options: nil
             ).obs)
         var action = selectAction(state: state)
@@ -193,33 +196,32 @@ public actor TabularAgent {
                 action = selectAction(state: state)
             }
 
-            let step = try environment.step(action)
+            let step = try environment.step(MLXArray(Int32(action)))
             let reward = step.reward
-            let nextState = flatIndex(for: step.obs)
+            let nextState = try stateIndex(for: step.obs)
             let terminated = step.terminated
             let truncated = step.truncated
 
             episodeReward += reward
             episodeLength += 1
 
-            let currentQ = qTable[state, action]
-            let futureQ: MLXArray
-            var nextAction: MLXArray?
+            let futureQ: Float
+            var nextAction: Int?
 
             switch (terminated, updateRule) {
             case (true, _):
-                futureQ = MLXArray(0.0)
+                futureQ = 0
             case (false, .qLearning):
-                futureQ = qTable[nextState].max(stream: .cpu)
+                futureQ = qValues[cell(nextState, greedyAction(state: nextState))]
             case (false, .sarsa):
                 let nextA = selectAction(state: nextState)
-                futureQ = qTable[nextState, nextA]
+                futureQ = qValues[cell(nextState, nextA)]
                 nextAction = nextA
             }
 
-            let newQ = tdUpdate(currentQ, reward: reward, futureQ)
-            qTable[state, action] = newQ
-            eval(qTable)
+            let target = Float(reward) + Float(config.gamma) * futureQ
+            let index = cell(state, action)
+            qValues[index] += Float(config.learningRate) * (target - qValues[index])
 
             if terminated || truncated {
                 explorationRate = max(config.minEpsilon, explorationRate * config.epsilonDecay)
@@ -229,7 +231,7 @@ public actor TabularAgent {
                 episodeReward = 0
                 episodeLength = 0
 
-                state = flatIndex(for: try environment.reset().obs)
+                state = try stateIndex(for: environment.reset().obs)
                 action = selectAction(state: state)
             } else {
                 state = nextState
@@ -289,9 +291,8 @@ public actor TabularAgent {
 
             while !done {
                 try Task.checkCancellation()
-                let stateIdx: Int32 = flatIndex(for: obs).scalarValue(Int32.self)
-                let actionIndex = predict(state: stateIdx, deterministic: deterministic)
-                let action = MLXArray(actionIndex)
+                let state = Int32(try stateIndex(for: obs))
+                let action = MLXArray(predict(state: state, deterministic: deterministic))
 
                 let step = try environment.step(action)
                 episodeReward += step.reward
@@ -327,21 +328,12 @@ public actor TabularAgent {
 
     /// Returns the greedy action for `state`, or an epsilon-greedy one when `deterministic` is `false`.
     public func predict(state: Int32, deterministic: Bool = true) -> Int32 {
-        if !deterministic {
-            var k = nextKey(for: &key, stream: .cpu)
-            let random = MLX.uniform(0.0..<1.0, key: k, stream: .cpu)
-            if Double(random.scalarValue(Float.self)) < explorationRate {
-                k = nextKey(for: &key, stream: .cpu)
-                let sample = actionSpace.sample(key: k)
-                return sample.singletonValue(Int32.self)
-            }
-        }
-        let action = MLX.argMax(qTable[Int(state)], stream: .cpu).asType(.int32, stream: .cpu)
-        return action.scalarValue(Int32.self)
+        let state = Int(state)
+        return Int32(deterministic ? greedyAction(state: state) : selectAction(state: state))
     }
 
     func inferenceAction(observation: MLXArray, deterministic: Bool) -> MLXArray {
-        let state = flatIndex(for: observation).scalarValue(Int32.self)
+        let state = Int32(flatIndex(for: observation))
         return MLXArray(predict(state: state, deterministic: deterministic))
     }
 
@@ -363,13 +355,12 @@ public actor TabularAgent {
     public var numTimesteps: Int { timesteps }
     /// The current exploration rate.
     public var epsilon: Double { explorationRate }
-    var table: MLXArray { qTable }
+    var table: MLXArray { MLXArray(qValues, [numStates, numActions]) }
     var strides: [Int] { stateStrides }
 
     /// The Q-table as a flat array, row by row.
     public func tableValues() -> [Float] {
-        eval(qTable)
-        return qTable.asArray(Float.self)
+        qValues
     }
 
     /// Attaches the environment used by ``learn(totalTimesteps:callbacks:resetProgress:)`` and ``evaluate(episodes:deterministic:callbacks:)``.
@@ -384,10 +375,12 @@ public actor TabularAgent {
     }
 
     /// Replaces the timestep counter, exploration rate and Q-table.
+    ///
+    /// `qTable` must have shape `[numStates, numActions]`.
     public func restore(timesteps: Int, explorationRate: Double, qTable: MLXArray) {
         self.timesteps = timesteps
         self.explorationRate = explorationRate
-        self.qTable = qTable
+        self.qValues = Self.values(of: qTable, numStates: numStates, numActions: numActions)
     }
 
     private func beginSession() throws {
@@ -401,31 +394,45 @@ public actor TabularAgent {
         isSessionRunning = false
     }
 
-    private func tdUpdate(_ currentQ: MLXArray, reward: Double, _ futureQ: MLXArray) -> MLXArray {
-        Device.withDefaultDevice(.cpu) {
-            currentQ + config.learningRate * (reward + config.gamma * futureQ - currentQ)
-        }
+    private static func values(of qTable: MLXArray, numStates: Int, numActions: Int) -> [Float] {
+        precondition(
+            qTable.shape == [numStates, numActions],
+            "The Q-table must have shape [\(numStates), \(numActions)], got \(qTable.shape)")
+        return qTable.asType(.float32).asArray(Float.self)
     }
 
-    private func selectAction(state: MLXArray) -> MLXArray {
+    private func cell(_ state: Int, _ action: Int) -> Int {
+        state * numActions + action
+    }
+
+    /// The best known action, or the first of several equally good ones.
+    private func greedyAction(state: Int) -> Int {
+        precondition((0..<numStates).contains(state), "State \(state) is outside the table.")
+        var best = 0
+        for action in 1..<max(1, numActions)
+        where qValues[cell(state, action)] > qValues[cell(state, best)] {
+            best = action
+        }
+        return best
+    }
+
+    private func selectAction(state: Int) -> Int {
         var k = nextKey(for: &key, stream: .cpu)
         let random = MLX.uniform(0.0..<1.0, key: k, stream: .cpu)
         if Double(random.scalarValue(Float.self)) < explorationRate {
             k = nextKey(for: &key, stream: .cpu)
-            return actionSpace.sample(key: k)
+            return Int(actionSpace.sample(key: k).singletonValue(Int32.self))
         }
-        return MLX.argMax(qTable[state], stream: .cpu).asType(.int32, stream: .cpu)
+        return greedyAction(state: state)
     }
 
-    private func flatIndex(for obs: MLXArray) -> MLXArray {
-        guard !stateStrides.isEmpty else { return obs }
-        eval(obs)
-        let values = obs.asArray(Int32.self)
-        var idx: Int32 = 0
-        for (v, s) in zip(values, stateStrides) {
-            idx += v * Int32(s)
-        }
-        return MLXArray(idx)
+    private func flatIndex(for obs: MLXArray) -> Int {
+        guard !stateStrides.isEmpty else { return Int(obs.singletonValue(Int32.self)) }
+        return zip(obs.asArray(Int32.self), stateStrides).reduce(0) { $0 + Int($1.0) * $1.1 }
+    }
+
+    private func stateIndex(for obs: MLXArray) throws -> Int {
+        try validated(flatIndex(for: obs))
     }
 
     private func stateIndex(for observation: SpaceValue) throws -> Int {
@@ -454,9 +461,13 @@ public actor TabularAgent {
                 actual: String(describing: observation)
             )
         }
-        guard (0..<numStates).contains(index) else {
+        return try validated(index)
+    }
+
+    private func validated(_ state: Int) throws -> Int {
+        guard (0..<numStates).contains(state) else {
             throw GymnazoError.invalidState("A tabular observation is outside the state table.")
         }
-        return index
+        return state
     }
 }
