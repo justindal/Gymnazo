@@ -87,6 +87,49 @@ struct MLXRegressionTests {
         #expect(policy != initialPolicy && policy.allSatisfy(\.isFinite))
     }
 
+    @Test(arguments: [true, false])
+    func everyTrainedExtractorParameterGetsAGradient(shared: Bool) throws {
+        let imageSpace = Box(low: 0, high: 1, shape: [36, 36, 1])
+        let policy = try PPOPolicy(
+            observationSpace: imageSpace, actionSpace: Discrete(n: 2), netArch: .shared([8]),
+            featuresExtractor: .natureCNN(featuresDim: 8), shareFeatureExtractor: shared,
+            initializationKey: MLX.key(5)
+        )
+        let gradient = valueAndGrad(model: policy) {
+            (model: PPOPolicy, args: [MLXArray]) -> [MLXArray] in
+            let (values, logProb, _) = model.evaluateActions(obs: args[0], actions: args[1])
+            return [values.sum() + logProb.sum()]
+        }
+        let obs = MLX.uniform(Float(0)..<1, [2, 36, 36, 1], key: MLX.key(1))
+        let gradients = gradient(policy, [obs, MLXArray([0, 1] as [Int32])]).1.flattened()
+
+        let extractors = Set(
+            gradients.compactMap { $0.0.split(separator: ".").first.map(String.init) }
+        ).filter { $0.hasSuffix("Extractor") }
+        #expect(
+            extractors
+                == (shared ? ["featuresExtractor"] : ["piFeatureExtractor", "vfFeatureExtractor"]))
+        for (name, value) in gradients {
+            #expect(MLX.abs(value).max().item(Float.self) > 0, "\(name) is never used")
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func criticTrainsOnlyItsOwnExtractor(shared: Bool) throws {
+        let critic = try SACCritic(
+            observationSpace: Box(low: 0, high: 1, shape: [36, 36, 1]), actionSpace: torque,
+            netArch: [8],
+            featuresExtractor: FeaturesExtractorConfig.natureCNN(featuresDim: 8).make(
+                observationSpace: Box(low: 0, high: 1, shape: [36, 36, 1]), normalizeImages: true),
+            shareFeaturesExtractor: shared
+        )
+        func hasExtractor(_ parameters: ModuleParameters) -> Bool {
+            parameters.flattened().contains { $0.0.hasPrefix("featuresExtractor.") }
+        }
+        #expect(hasExtractor(critic.trainableParameters()) == !shared)
+        #expect(hasExtractor(critic.parameters()))
+    }
+
     @Test
     @MainActor
     func trainingLeavesTD3InEvaluationMode() async throws {
