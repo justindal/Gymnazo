@@ -225,11 +225,7 @@ public final class Blackjack: Env {
         }
 
         let dealerHand = Self.drawHand(using: &generator)
-        var playerHand = Self.drawHand(using: &generator)
-
-        while Self.sumHand(playerHand) < 12 {
-            playerHand.append(Self.drawCard(using: &generator))
-        }
+        let playerHand = Self.drawHand(using: &generator)
         self.generator = generator
 
         dealer = dealerHand
