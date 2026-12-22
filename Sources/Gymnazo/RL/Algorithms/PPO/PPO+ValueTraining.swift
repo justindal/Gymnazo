@@ -62,9 +62,7 @@ extension PPO {
                 policy.ensureTrainingMode(false)
                 try validateTrainingObservations(observations, shape: policy.observationSpace.shape)
                 let obs = try MLXValueCodec.encodeBatch(observations)
-                let output = policy.forward(
-                    obs: obs, deterministic: false, key: nextKey(for: &key)
-                )
+                let output = sampleActions(obs: obs, key: nextKey(for: &key))
                 let batchActions = environmentActions(output.actions, count: vector.numEnvs)
                 try MLXEval.evaluate(
                     batchActions, output.actions, output.values, output.logProb)

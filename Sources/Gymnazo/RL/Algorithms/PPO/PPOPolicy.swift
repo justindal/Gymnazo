@@ -39,7 +39,7 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
 
     /// The action distribution of the latest forward pass.
     ///
-    /// ``evaluateActions(obs:actions:)`` leaves it alone, so training never changes it.
+    /// Training leaves it alone, except when it collects steps with gSDE.
     public let actionDist: any Distribution
 
     /// Whether layers use orthogonal initialization.
@@ -343,11 +343,33 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
         deterministic: Bool = false,
         key: MLXArray? = nil
     ) -> ActorCriticOutput {
+        forward(obs: obs, deterministic: deterministic, key: key, distribution: actionDist)
+    }
+
+    /// Samples actions without changing ``actionDist``, so training can compile it.
+    ///
+    /// This does not support gSDE, whose noise matrix is part of ``actionDist``.
+    func sample(obs: MLXArray, key: MLXArray) -> ActorCriticOutput {
+        let distribution = Self.makeDistribution(
+            kind: actionSpaceKind,
+            useSDE: false,
+            fullStd: fullStd,
+            latentSDEDim: mlpExtractorModule.latentDimPi
+        )
+        return forward(obs: obs, deterministic: false, key: key, distribution: distribution)
+    }
+
+    private func forward(
+        obs: MLXArray,
+        deterministic: Bool,
+        key: MLXArray?,
+        distribution: any Distribution
+    ) -> ActorCriticOutput {
         let (latentPi, latentVf) = latentFeatures(obs: obs)
-        prepare(actionDist, latentPi: latentPi)
-        let actions = actionDist.getActions(deterministic: deterministic, key: key)
+        prepare(distribution, latentPi: latentPi)
+        let actions = distribution.getActions(deterministic: deterministic, key: key)
         let preparedActions = prepareActionsForDistribution(actions)
-        let logProb = actionDist.logProb(preparedActions)
+        let logProb = distribution.logProb(preparedActions)
         let values = valueLinear(latentVf)
         return ActorCriticOutput(actions: actions, values: values, logProb: logProb)
     }
