@@ -12,16 +12,12 @@ extension MLXArray {
 
     /// Returns the only element in the array.
     ///
-    /// Accepts either a scalar (`[]`) or shape `[1]`, and rejects anything larger.
+    /// Accepts any shape that holds one element, and rejects anything larger.
     func singletonValue<T: HasDType>(_ type: T.Type = T.self) -> T {
-        if ndim == 0 {
-            return item(type)
-        }
-        let values = reshaped([-1]).asArray(type)
         precondition(
-            values.count == 1,
-            "MLXArray.singletonValue requires exactly one element, got \(values.count) for shape \(shape)"
+            size == 1,
+            "MLXArray.singletonValue requires exactly one element, got shape \(shape)"
         )
-        return values[0]
+        return item(type)
     }
 }
