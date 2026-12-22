@@ -12,9 +12,6 @@ extension TabularAgent {
     func writeCheckpoint(to directory: URL, includeBuffer: Bool) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
-        let table = self.table
-        eval(table)
-
         try MLX.save(
             arrays: ["q_table": table],
             url: directory.appendingPathComponent(CheckpointFiles.qTable)
@@ -89,7 +86,10 @@ extension TabularAgent {
             url: directory.appendingPathComponent(CheckpointFiles.qTable))
         let qTable: MLXArray
         if let table = loaded["q_table"] {
-            eval(table)
+            guard table.shape == [nStates, nActions] else {
+                throw PersistenceError.invalidCheckpoint(
+                    "The Q-table has shape \(table.shape), expected [\(nStates), \(nActions)].")
+            }
             qTable = table
         } else {
             qTable = MLX.zeros([nStates, nActions])
