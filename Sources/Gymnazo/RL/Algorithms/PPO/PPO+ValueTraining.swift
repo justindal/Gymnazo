@@ -122,7 +122,7 @@ extension PPO {
                 lastValues: policy.predictValues(obs: try MLXValueCodec.encodeBatch(observations)),
                 dones: MLXArray(episodeStarts), gamma: config.gamma, gaeLambda: config.gaeLambda
             )
-            await train(rolloutBuffer: rollout, callbacks: callbacks)
+            try await train(rolloutBuffer: rollout, callbacks: callbacks)
         }
     }
 }

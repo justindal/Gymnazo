@@ -224,6 +224,7 @@ public actor TD3 {
                 envAction = try policy.unscaleAction(bufferAction)
             }
 
+            try MLXEval.evaluate(envAction, bufferAction)
             let step = try environment.step(envAction)
             let reward = Float(step.reward)
             let terminated = step.terminated
@@ -244,7 +245,7 @@ public actor TD3 {
                 truncated: truncated
             )
 
-            try MLXEval.evaluate(bufferAction, bufferNextObs)
+            try MLXEval.evaluate(bufferNextObs)
 
             if terminated || truncated {
                 await callbacks?.onEpisodeEnd?(episodeReward, episodeLength)
@@ -498,6 +499,8 @@ public actor TD3 {
         )
     }
 
+    /// Returns the policy's scaled action without evaluating it, so callers can evaluate it
+    /// together with the unscaled one.
     func selectAction(
         obs: MLXArray,
         key: MLXArray? = nil,
@@ -512,9 +515,7 @@ public actor TD3 {
         if !deterministic {
             action = addExplorationNoise(to: action, key: key)
         }
-        action = MLX.clip(action, min: -1.0, max: 1.0)
-        eval(action)
-        return action
+        return MLX.clip(action, min: -1.0, max: 1.0)
     }
 
     private func addExplorationNoise(to action: MLXArray, key: MLXArray?)
@@ -719,20 +720,7 @@ public actor TD3 {
             return criticValues
         }
 
-        let step: ([MLXArray]) -> [MLXArray]
-        if supportsCompilation(actor.featuresExtractor),
-            let criticExtractor = c.featuresExtractor,
-            supportsCompilation(criticExtractor)
-        {
-            step = compile(
-                inputs: [ta, tc, c, critOpt],
-                outputs: [c, critOpt],
-                stepBody
-            )
-        } else {
-            step = stepBody
-        }
-
+        let step = compile(inputs: [ta, tc, c, critOpt], outputs: [c, critOpt], stepBody)
         compiledCriticStep = step
         return step
     }
@@ -761,20 +749,7 @@ public actor TD3 {
             return actorValues
         }
 
-        let step: ([MLXArray]) -> [MLXArray]
-        if supportsCompilation(a.featuresExtractor),
-            let criticExtractor = c.featuresExtractor,
-            supportsCompilation(criticExtractor)
-        {
-            step = compile(
-                inputs: [a, c, actOpt],
-                outputs: [a, actOpt],
-                stepBody
-            )
-        } else {
-            step = stepBody
-        }
-
+        let step = compile(inputs: [a, c, actOpt], outputs: [a, actOpt], stepBody)
         compiledActorStep = step
         return step
     }

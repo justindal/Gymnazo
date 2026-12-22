@@ -218,6 +218,7 @@ public actor PPO {
                 )
 
                 let envAction = actionForEnvironment(output.actions)
+                try MLXEval.evaluate(envAction, output.actions, output.values, output.logProb)
                 let step = try environment.step(envAction)
 
                 var terminalValue: Float = 0
@@ -296,7 +297,7 @@ public actor PPO {
                 gamma: config.gamma,
                 gaeLambda: config.gaeLambda
             )
-            await train(rolloutBuffer: rolloutBuffer, callbacks: callbacks)
+            try await train(rolloutBuffer: rolloutBuffer, callbacks: callbacks)
         }
 
         self.env = environment
@@ -400,7 +401,7 @@ public actor PPO {
         let raw = policy.forward(
             obs: batch,
             deterministic: deterministic,
-            key: nil
+            key: deterministic ? nil : nextKey(for: &key, stream: .cpu)
         ).actions
         return try policyActions(raw, count: observations.count)
     }
@@ -483,7 +484,7 @@ public actor PPO {
         let action = policy.forward(
             obs: observation,
             deterministic: deterministic,
-            key: nil
+            key: deterministic ? nil : nextKey(for: &key, stream: .cpu)
         ).actions
         let envAction = actionForEnvironment(action)
         eval(envAction)
@@ -532,7 +533,7 @@ public actor PPO {
     func train(
         rolloutBuffer: RolloutBuffer,
         callbacks: LearnCallbacks?
-    ) async {
+    ) async throws {
         guard rolloutBuffer.count > 0 else { return }
 
         await callbacks?.onPhase?(compiledTrainStep == nil ? .compiling : .updating)
@@ -556,9 +557,9 @@ public actor PPO {
                 )
                 let metrics = MLX.stacked(values)
                 if config.targetKL != nil {
-                    eval(metrics, values[4], policy, optimizer)
+                    try checkedEval(metrics, values[4], policy, optimizer)
                 } else {
-                    eval(metrics, policy, optimizer)
+                    try checkedEval(metrics, policy, optimizer)
                 }
                 metricRows.append(metrics)
 
@@ -663,20 +664,7 @@ public actor PPO {
             return values
         }
 
-        let step: ([MLXArray]) -> [MLXArray]
-        if p.useSDE
-            || !supportsCompilation(p.piFeatureExtractor)
-            || !supportsCompilation(p.vfFeatureExtractor)
-        {
-            step = stepBody
-        } else {
-            step = compile(
-                inputs: [p, opt],
-                outputs: [p, opt],
-                stepBody
-            )
-        }
-
+        let step = compile(inputs: [p, opt], outputs: [p, opt], stepBody)
         compiledTrainStep = step
         return step
     }

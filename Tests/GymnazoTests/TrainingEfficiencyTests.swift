@@ -8,20 +8,6 @@ import Testing
 @Suite("Training efficiency", .serialized)
 struct TrainingEfficiencyTests {
     @Test
-    func compilationUsesConcretePolicyExtractorInsteadOfOptionalModelDefault() throws {
-        let policy = try DQNPolicy(
-            observationSpace: Box(low: -1, high: 1, shape: [4]), nActions: 2,
-            config: DQNPolicyConfig(netArch: [16], featuresExtractor: .flatten)
-        )
-        let imagePolicy = try DQNPolicy(
-            observationSpace: Box(low: 0, high: 1, shape: [36, 36, 1]), nActions: 2,
-            config: DQNPolicyConfig(netArch: [16], featuresExtractor: .natureCNN(featuresDim: 16))
-        )
-        #expect(supportsCompilation(policy.featuresExtractor))
-        #expect(supportsCompilation(imagePolicy.featuresExtractor))
-    }
-
-    @Test
     @MainActor
     func compiledDQNStopsChangingWeightsWhenScheduleReachesZero() async throws {
         let model = try DQN(

@@ -94,6 +94,14 @@ Use the chainable wrapper helpers `observationsReshaped(to:)`, `maxAndSkip(_:)`,
 
 ``TensorValue`` and ``MLXValueCodec`` provide explicit conversions for policy and training boundaries. Avoid converting each scalar physics value to an MLX tensor during environment simulation; batch typed observations once before inference or learning.
 
+With the ``Env`` API, materialize an observation to hand it to an agent. A `MaterializedArray` is evaluated, immutable, and `Sendable`, so it crosses into the agent without a copy and keeps its shape and dtype:
+
+```swift
+let reset = try env.reset(seed: 42)
+let action = await agent.act(observation: reset.obs.materialized())
+let step = try env.step(action)
+```
+
 ## Topics
 
 - ``ValueEnvironment``
@@ -144,8 +152,8 @@ render snapshot callbacks. Multi-environment off-policy training requires separa
 next-observation storage and disables compressed replay frame stacks, whose
 current storage layout assumes a single environment's consecutive transitions.
 
-PPO prepares rollout tensors once and gathers minibatches on demand. Supported
-flatten and NatureCNN training steps capture models and optimizer state through
-MLX compilation. SDE and unsupported extractors retain eager training. Evaluation
+PPO prepares rollout tensors once and gathers minibatches on demand. Every
+training step, gSDE included, runs through MLX compilation and captures the models
+and optimizer state. Evaluation
 occurs outside compiled functions at update boundaries, including optimizer state;
 metrics are read only for callbacks or PPO's KL early-stopping decision.

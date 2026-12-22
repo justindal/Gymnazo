@@ -278,6 +278,7 @@ public actor SAC {
                 envAction = try policy.unscaleAction(bufferAction)
             }
 
+            try MLXEval.evaluate(envAction, bufferAction)
             let step = try environment.step(envAction)
             let reward = Float(step.reward)
             let terminated = step.terminated
@@ -298,7 +299,7 @@ public actor SAC {
                 truncated: truncated
             )
 
-            try MLXEval.evaluate(bufferAction, bufferNextObs)
+            try MLXEval.evaluate(bufferNextObs)
 
             if terminated || truncated {
                 await callbacks?.onEpisodeEnd?(episodeReward, episodeLength)
@@ -470,11 +471,12 @@ public actor SAC {
     }
 
     func inferenceAction(observation: MLXArray, deterministic: Bool) -> MLXArray {
-        policy.setTrainingMode(false)
-        let action = policy.predict(
-            observation: observation,
+        let scaledAction = selectAction(
+            obs: observation,
+            key: deterministic ? nil : nextKey(for: &key, stream: .cpu),
             deterministic: deterministic
         )
+        let action = (try? policy.unscaleAction(scaledAction)) ?? scaledAction
         eval(action)
         return action
     }
@@ -595,11 +597,15 @@ public actor SAC {
         )
     }
 
-    func selectAction(obs: MLXArray, key: MLXArray? = nil) -> MLXArray {
+    /// Returns the policy's scaled action without evaluating it, so callers can evaluate it
+    /// together with the unscaled one.
+    func selectAction(
+        obs: MLXArray,
+        key: MLXArray? = nil,
+        deterministic: Bool = false
+    ) -> MLXArray {
         policy.setTrainingMode(false)
-        let (action, _) = policy.actionLogProb(obs: obs, key: key)
-        eval(action)
-        return action
+        return policy.actionLogProb(obs: obs, deterministic: deterministic, key: key).0
     }
 
     func actionToMLXArray(_ action: Any) throws -> MLXArray {
@@ -783,7 +789,7 @@ public actor SAC {
             p.setTrainingMode(false)
             ct.setTrainingMode(false)
 
-            let (nextActions, nextLogProb) = p.actionLogProb(
+            let (nextActions, nextLogProb) = p.sampleActionLogProb(
                 obs: nextObs,
                 key: targetKey
             )
@@ -840,30 +846,9 @@ public actor SAC {
             return [criticLossArrays[0], actorValues[0]]
         }
 
-        let step: ([MLXArray]) -> [MLXArray]
-        let criticSupportsCompilation = c.featuresExtractor.map(supportsCompilation) ?? false
-        if policy.useSDE || !supportsCompilation(policy.featuresExtractor)
-            || !criticSupportsCompilation
-        {
-            step = stepBody
-        } else {
-            var compileInputs: [any Updatable] = [
-                p, c, ct, actOpt, critOpt, entModule,
-            ]
-            var compileOutputs: [any Updatable] = [
-                p, c, actOpt, critOpt, entModule,
-            ]
-            if let entOpt {
-                compileInputs.append(entOpt)
-                compileOutputs.append(entOpt)
-            }
-            step = compile(
-                inputs: compileInputs,
-                outputs: compileOutputs,
-                stepBody
-            )
-        }
-
+        var trained: [any Updatable] = [p, c, actOpt, critOpt, entModule]
+        if let entOpt { trained.append(entOpt) }
+        let step = compile(inputs: trained + [ct], outputs: trained, stepBody)
         compiledStep = step
         return step
     }
@@ -900,7 +885,7 @@ public actor SAC {
         key: MLXArray,
         criticFeatures: MLXArray
     ) -> [MLXArray] {
-        let (actions, logProb) = actor.actionLogProb(obs: obs, key: key)
+        let (actions, logProb) = actor.sampleActionLogProb(obs: obs, key: key)
         let qInput = MLX.concatenated([criticFeatures, actions], axis: -1)
         var minQ: MLXArray? = nil
         for qNet in critic.qNetworks {
