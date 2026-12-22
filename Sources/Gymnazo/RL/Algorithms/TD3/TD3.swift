@@ -1,3 +1,4 @@
+import Dispatch
 import MLX
 import MLXNN
 import MLXOptimizers
@@ -14,7 +15,15 @@ import MLXOptimizers
 /// try await model.learn(totalTimesteps: 100_000, callbacks: nil)
 /// let action = await model.act(observation: [1, 0, 0])
 /// ```
-public actor TD3 {
+public actor TD3: QueuedAgent {
+    nonisolated let queue = DispatchSerialQueue(label: "Gymnazo.TD3")
+    var nextWaitingCalls = DispatchTime.now()
+
+    /// Runs the agent on its own queue, so training never blocks Swift's shared threads.
+    public nonisolated var unownedExecutor: UnownedSerialExecutor {
+        queue.asUnownedSerialExecutor()
+    }
+
     /// Replay and update settings.
     public nonisolated let offPolicyConfig: OffPolicyConfig
     /// Actor and critic architecture.
@@ -196,6 +205,7 @@ public actor TD3 {
 
         while timesteps < self.totalTimesteps {
             try Task.checkCancellation()
+            await runWaitingCalls()
             guard shouldContinue else { break }
 
             let isWarmup = timesteps < offPolicyConfig.learningStarts
@@ -334,6 +344,7 @@ public actor TD3 {
             )
         }
 
+        shouldContinue = true
         var recorder = EvaluationRecorder()
         for _ in 0..<episodes {
             try Task.checkCancellation()
@@ -345,6 +356,11 @@ public actor TD3 {
 
             while !done {
                 try Task.checkCancellation()
+                await runWaitingCalls()
+                guard shouldContinue else {
+                    self.env = environment
+                    return recorder.result
+                }
                 let action = inferenceAction(observation: obs, deterministic: deterministic)
                 let step = try environment.step(action)
                 episodeReward += step.reward
@@ -444,7 +460,7 @@ public actor TD3 {
         return values
     }
 
-    /// Signals the training loop to stop at the next step boundary.
+    /// Stops training or evaluation shortly after the current step.
     public func stop() {
         shouldContinue = false
     }

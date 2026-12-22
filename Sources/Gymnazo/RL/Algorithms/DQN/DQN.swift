@@ -1,3 +1,4 @@
+import Dispatch
 import MLX
 import MLXNN
 import MLXOptimizers
@@ -12,7 +13,15 @@ import MLXOptimizers
 /// try await model.learn(totalTimesteps: 100_000, callbacks: nil)
 /// let action = await model.act(observation: [0, 0, 0, 0])
 /// ```
-public actor DQN {
+public actor DQN: QueuedAgent {
+    nonisolated let queue = DispatchSerialQueue(label: "Gymnazo.DQN")
+    var nextWaitingCalls = DispatchTime.now()
+
+    /// Runs the agent on its own queue, so training never blocks Swift's shared threads.
+    public nonisolated var unownedExecutor: UnownedSerialExecutor {
+        queue.asUnownedSerialExecutor()
+    }
+
     /// DQN hyperparameters.
     public nonisolated let config: DQNConfig
     /// Q-network architecture.
@@ -198,6 +207,7 @@ public actor DQN {
 
         while timesteps < self.totalTimesteps {
             try Task.checkCancellation()
+            await runWaitingCalls()
             guard shouldContinue else { break }
 
             updateExplorationRate()
@@ -313,6 +323,7 @@ public actor DQN {
             throw GymnazoError.invalidState("DQN.evaluate requires an environment.")
         }
 
+        shouldContinue = true
         var recorder = EvaluationRecorder()
         for _ in 0..<episodes {
             try Task.checkCancellation()
@@ -324,6 +335,11 @@ public actor DQN {
 
             while !done {
                 try Task.checkCancellation()
+                await runWaitingCalls()
+                guard shouldContinue else {
+                    self.env = environment
+                    return recorder.result
+                }
                 let action = inferenceAction(observation: obs, deterministic: deterministic)
                 let step = try environment.step(action)
                 episodeReward += step.reward
@@ -432,7 +448,7 @@ public actor DQN {
         return action
     }
 
-    /// Stops training or evaluation at the next step.
+    /// Stops training or evaluation shortly after the current step.
     public func stop() {
         shouldContinue = false
     }
