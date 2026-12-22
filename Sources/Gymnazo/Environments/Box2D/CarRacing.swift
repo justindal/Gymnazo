@@ -179,9 +179,7 @@ public struct CarRacing: Env {
 
         t += 1.0 / TrackConstants.fps
 
-        let vel = b2Body_GetLinearVelocity(car.hullId)
-        let trueSpeed = sqrt(vel.x * vel.x + vel.y * vel.y)
-        updateWheelTileContacts(awardReward: trueSpeed > 0.1)
+        updateWheelTileContacts()
 
         let state = try renderObservation()
 
@@ -219,7 +217,7 @@ public struct CarRacing: Env {
         )
     }
 
-    private mutating func updateWheelTileContacts(awardReward: Bool) {
+    private mutating func updateWheelTileContacts() {
         guard var car = car, let trackData = trackData else { return }
 
         for i in 0..<car.wheels.count {
@@ -259,9 +257,7 @@ public struct CarRacing: Env {
                         if !trackData.tiles[k].roadVisited {
                             trackData.tiles[k].roadVisited = true
                             tileVisitedCount += 1
-                            if awardReward {
-                                reward += 1000.0 / Float(trackData.tiles.count)
-                            }
+                            reward += 1000.0 / Float(trackData.tiles.count)
 
                             if trackData.tiles[k].idx == 0 {
                                 let visitRatio =
