@@ -1,3 +1,4 @@
+import Dispatch
 import MLX
 
 /// A tabular Q-learning or SARSA agent for discrete observation and action spaces.
@@ -8,7 +9,15 @@ import MLX
 /// let agent = TabularAgent(env: try await Gymnazo.make("FrozenLake"), updateRule: .qLearning)
 /// try await agent.learn(totalTimesteps: 100_000, callbacks: nil)
 /// ```
-public actor TabularAgent {
+public actor TabularAgent: QueuedAgent {
+    nonisolated let queue = DispatchSerialQueue(label: "Gymnazo.TabularAgent")
+    var nextWaitingCalls = DispatchTime.now()
+
+    /// Runs the agent on its own queue, so training never blocks Swift's shared threads.
+    public nonisolated var unownedExecutor: UnownedSerialExecutor {
+        queue.asUnownedSerialExecutor()
+    }
+
     /// The temporal-difference update the agent uses.
     public enum UpdateRule: String, Sendable, Codable {
         case qLearning
@@ -190,6 +199,7 @@ public actor TabularAgent {
 
         while timesteps < totalTimesteps {
             try Task.checkCancellation()
+            await runWaitingCalls()
             guard shouldContinue else { break }
 
             if updateRule == .qLearning {
@@ -280,6 +290,7 @@ public actor TabularAgent {
             throw GymnazoError.invalidState("TabularAgent.evaluate requires an environment.")
         }
 
+        shouldContinue = true
         var recorder = EvaluationRecorder()
         for _ in 0..<episodes {
             try Task.checkCancellation()
@@ -291,6 +302,11 @@ public actor TabularAgent {
 
             while !done {
                 try Task.checkCancellation()
+                await runWaitingCalls()
+                guard shouldContinue else {
+                    self.env = environment
+                    return recorder.result
+                }
                 let state = Int32(try stateIndex(for: obs))
                 let action = MLXArray(predict(state: state, deterministic: deterministic))
 
@@ -346,7 +362,7 @@ public actor TabularAgent {
         return .discrete(Int(predict(state: Int32(state), deterministic: deterministic)))
     }
 
-    /// Stops training or evaluation at the next step.
+    /// Stops training or evaluation shortly after the current step.
     public func stop() {
         shouldContinue = false
     }

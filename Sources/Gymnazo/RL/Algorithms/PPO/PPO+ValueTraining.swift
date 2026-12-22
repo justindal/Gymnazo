@@ -51,8 +51,9 @@ extension PPO {
                 policy.resetNoise(nEnvs: vector.numEnvs, key: nextKey(for: &key, stream: .cpu))
             }
             for frame in 0..<config.nSteps {
-                guard timesteps < totalTimesteps && shouldContinue else { break }
                 try Task.checkCancellation()
+                await runWaitingCalls()
+                guard timesteps < totalTimesteps && shouldContinue else { break }
                 if config.useSDE && config.sdeSampleFreq > 0
                     && frame.isMultiple(of: config.sdeSampleFreq)
                 {

@@ -5,7 +5,7 @@ struct ValueActionBatch {
     let replay: MLXArray
 }
 
-protocol ValueOffPolicyTraining: Actor {
+protocol ValueOffPolicyTraining: QueuedAgent {
     var timesteps: Int { get set }
     var totalTimesteps: Int { get set }
     var progressRemaining: Double { get set }
@@ -69,8 +69,10 @@ extension ValueOffPolicyTraining {
         var frames = 0
         var episodesSinceTrain = 0
         var stepsSinceTrain = 0
-        while timesteps < totalTimesteps && shouldContinue {
+        while timesteps < totalTimesteps {
             try Task.checkCancellation()
+            await runWaitingCalls()
+            guard shouldContinue else { break }
             try validateTrainingObservations(observations, shape: valueObservationShape)
             let actions = try valueActions(observations: observations, frame: frames)
             let typedActions = try actions.actions.map(Environment.Action.policyValue)

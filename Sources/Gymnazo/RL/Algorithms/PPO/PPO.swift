@@ -1,3 +1,4 @@
+import Dispatch
 import MLX
 import MLXNN
 import MLXOptimizers
@@ -15,7 +16,15 @@ import MLXOptimizers
 /// try await model.learn(totalTimesteps: 100_000, callbacks: nil)
 /// let action = await model.act(observation: [0, 0, 0, 0])
 /// ```
-public actor PPO {
+public actor PPO: QueuedAgent {
+    nonisolated let queue = DispatchSerialQueue(label: "Gymnazo.PPO")
+    var nextWaitingCalls = DispatchTime.now()
+
+    /// Runs the agent on its own queue, so training never blocks Swift's shared threads.
+    public nonisolated var unownedExecutor: UnownedSerialExecutor {
+        queue.asUnownedSerialExecutor()
+    }
+
     /// PPO hyperparameters.
     public nonisolated let config: PPOConfig
     /// Policy architecture.
@@ -198,6 +207,7 @@ public actor PPO {
 
             for stepIndex in 0..<rolloutSteps {
                 try Task.checkCancellation()
+                await runWaitingCalls()
                 guard shouldContinue else { break }
 
                 if config.useSDE && config.sdeSampleFreq > 0
@@ -322,6 +332,7 @@ public actor PPO {
             throw GymnazoError.invalidState("PPO.evaluate requires an environment.")
         }
 
+        shouldContinue = true
         var recorder = EvaluationRecorder()
         for _ in 0..<episodes {
             try Task.checkCancellation()
@@ -333,6 +344,11 @@ public actor PPO {
 
             while !done {
                 try Task.checkCancellation()
+                await runWaitingCalls()
+                guard shouldContinue else {
+                    self.env = environment
+                    return recorder.result
+                }
                 let action = inferenceAction(observation: obs, deterministic: deterministic)
                 let step = try environment.step(action)
                 episodeReward += step.reward
@@ -491,7 +507,7 @@ public actor PPO {
         return envAction
     }
 
-    /// Signals the training loop to stop at the next step boundary.
+    /// Stops training or evaluation shortly after the current step.
     public func stop() {
         shouldContinue = false
     }
