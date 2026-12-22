@@ -103,8 +103,8 @@ public final class RunningMeanStdMLX {
     public private(set) var mean: MLXArray
     /// The sum of squared differences from the mean, per element.
     public private(set) var varSum: MLXArray
-    /// The number of values seen.
-    public private(set) var count: Float
+    /// The number of values seen. A `Float` would stop counting at 2^24.
+    public private(set) var count: Double
 
     /// Creates empty statistics for arrays of the given shape.
     public init(shape: [Int]) {
@@ -117,7 +117,7 @@ public final class RunningMeanStdMLX {
     public func update(_ x: MLXArray) {
         count += 1
         let delta = x - mean
-        mean = mean + delta / count
+        mean = mean + delta / Float(count)
         let delta2 = x - mean
         varSum = varSum + delta * delta2
     }
@@ -132,22 +132,22 @@ public final class RunningMeanStdMLX {
         let batchCount = batch.dim(0)
         guard batchCount > 0 else { return }
         let values = batch.asType(.float32)
-        let n = Float(batchCount)
+        let n = Double(batchCount)
         let batchMean = values.mean(axis: 0)
         let centered = values - batchMean
         let batchVarSum = (centered * centered).sum(axis: 0)
 
         let total = count + n
         let delta = batchMean - mean
-        mean = mean + delta * (n / total)
-        varSum = varSum + batchVarSum + delta * delta * (count * n / total)
+        mean = mean + delta * Float(n / total)
+        varSum = varSum + batchVarSum + delta * delta * Float(count * n / total)
         count = total
     }
 
     /// The unbiased sample variance.
     public var variance: MLXArray {
         if count < 2 { return MLX.ones(mean.shape) }
-        return varSum / (count - 1)
+        return varSum / Float(count - 1)
     }
 
     /// The standard deviation.
@@ -167,7 +167,7 @@ public final class RunningMeanStdMLX {
         NormalizationStatistics(
             mean: mean.asType(.float32).asArray(Float.self).map(Double.init),
             varSum: varSum.asType(.float32).asArray(Float.self).map(Double.init),
-            count: Double(count)
+            count: count
         )
     }
 
@@ -179,6 +179,6 @@ public final class RunningMeanStdMLX {
         let shape = mean.shape
         mean = MLXArray(statistics.mean.map(Float.init), shape)
         varSum = MLXArray(statistics.varSum.map(Float.init), shape)
-        count = Float(statistics.count)
+        count = statistics.count
     }
 }
