@@ -40,11 +40,34 @@ struct BlackjackTests {
         let dealerCard = result.obs[1].item(Int.self)
         let usableAce = result.obs[2].item(Int.self)
 
-        #expect(playerSum >= 12)
+        #expect(playerSum >= 4)
         #expect(playerSum <= 21)
         #expect(dealerCard >= 1)
         #expect(dealerCard <= 10)
         #expect(usableAce == 0 || usableAce == 1)
+    }
+
+    @Test
+    func openingHandsHaveTwoCards() async throws {
+        let env = try await makeBlackjack()
+        let typed = try await Gymnazo.makeValue("Blackjack")
+        var sums: Set<Int> = []
+
+        for seed: UInt64 in 0..<300 {
+            let observation = try env.reset(seed: seed).obs
+            let sum = observation[0].item(Int.self)
+            sums.insert(sum)
+            #expect(env.currentSnapshot.playerCardValueStrs.count == 2)
+
+            guard case .tuple(let values) = try await typed.reset(seed: seed).observation else {
+                Issue.record("Expected a tuple observation.")
+                return
+            }
+            #expect(values.first == .discrete(sum))
+        }
+
+        #expect(sums.isSubset(of: Set(4...21)))
+        #expect(sums.contains { $0 < 12 })
     }
 
     @Test

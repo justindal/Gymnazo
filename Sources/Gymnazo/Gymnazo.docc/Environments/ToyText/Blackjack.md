@@ -25,6 +25,10 @@ Two discrete actions:
 | 1     | `Discrete(11)` | Dealer's showing card (1-10, where 1 is Ace) |
 | 2     | `Discrete(2)` | 0/1 indicating if the player has a usable Ace |
 
+## Starting State
+
+The player and the dealer are each dealt two cards, so the player's sum starts between 4 and 21.
+
 ## Rewards
 
 - Win: `+1`

@@ -48,9 +48,6 @@ public struct BlackjackValueEnvironment: ValueEnvironment {
         }
         dealer = [drawCard(using: &generator), drawCard(using: &generator)]
         player = [drawCard(using: &generator), drawCard(using: &generator)]
-        while Self.sum(player) < 12 {
-            player.append(drawCard(using: &generator))
-        }
         self.generator = generator
         return ValueReset(observation: observation)
     }
