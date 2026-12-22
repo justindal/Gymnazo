@@ -217,6 +217,10 @@ public struct ReplayBuffer: Buffer {
         if position == 0 { isBufferFull = true }
     }
 
+    func finishPendingWrites() {
+        eval([observations, actions, rewards, dones, timeouts] + [nextObservations].compactMap(\.self))
+    }
+
     public mutating func sample(_ batchSize: Int) throws -> Sample {
         precondition(batchSize > 0)
         precondition(count >= batchSize)
