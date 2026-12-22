@@ -36,8 +36,35 @@ private struct CountingValueEnvironment: ValueEnvironment {
     mutating func close() {}
 }
 
+extension DQN {
+    fileprivate func storedObservations() -> (current: [Float], next: [Float]) {
+        (buffer?.observations.asArray(Float.self) ?? [],
+            buffer?.nextObservations?.asArray(Float.self) ?? [])
+    }
+}
+
 @Suite("Batched training", .serialized)
 struct ValueTrainingTests {
+    @Test
+    @MainActor
+    func vectorTrainingStoresObservationsAcrossEpisodeEnds() async throws {
+        let model = try DQN(
+            observationSpace: Box(low: 0, high: 100, shape: [1]), actionSpace: Discrete(n: 2),
+            policyConfig: DQNPolicyConfig(netArch: [8], featuresExtractor: .flatten),
+            config: DQNConfig(bufferSize: 10, learningStarts: 10, batchSize: 1), seed: 43
+        )
+        try await model.learn(
+            environments: [
+                try CountingValueEnvironment(length: 2), try CountingValueEnvironment(length: 4),
+            ], totalTimesteps: 10
+        )
+
+        // Each pair holds one frame of both environments.
+        let stored = await model.storedObservations()
+        #expect(stored.current == [0, 0, 1, 1, 0, 2, 1, 3, 0, 0])
+        #expect(stored.next == [1, 1, 2, 2, 1, 3, 2, 4, 1, 1])
+    }
+
     @Test
     @MainActor
     func ppoTrainsAcrossVectorTruncations() async throws {
