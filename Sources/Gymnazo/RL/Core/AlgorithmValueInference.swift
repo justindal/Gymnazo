@@ -1,3 +1,5 @@
+import MLX
+
 extension DQN {
     /// Selects an action from a typed tensor observation.
     ///
@@ -10,6 +12,27 @@ extension DQN {
         deterministic: Bool = true
     ) -> PolicyAction {
         act(observation: observation.elements, deterministic: deterministic)
+    }
+
+    /// Selects an action for an ``Env`` observation.
+    ///
+    /// A materialized array is evaluated and immutable, so it can cross into the agent without a
+    /// copy, and it keeps its shape and dtype. The result can be passed to ``Env/step(_:)``.
+    ///
+    /// ```swift
+    /// let action = await agent.act(observation: reset.obs.materialized())
+    /// let step = try env.step(action)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - observation: One evaluated observation.
+    ///   - deterministic: Whether to disable policy sampling.
+    /// - Returns: The selected action.
+    public func act(
+        observation: MaterializedArray,
+        deterministic: Bool = true
+    ) -> MaterializedArray {
+        inferenceAction(observation: observation, deterministic: deterministic).materialized()
     }
 }
 
@@ -26,6 +49,27 @@ extension PPO {
     ) -> PolicyAction {
         act(observation: observation.elements, deterministic: deterministic)
     }
+
+    /// Selects an action for an ``Env`` observation.
+    ///
+    /// A materialized array is evaluated and immutable, so it can cross into the agent without a
+    /// copy, and it keeps its shape and dtype. The result can be passed to ``Env/step(_:)``.
+    ///
+    /// ```swift
+    /// let action = await agent.act(observation: reset.obs.materialized())
+    /// let step = try env.step(action)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - observation: One evaluated observation.
+    ///   - deterministic: Whether to disable policy sampling.
+    /// - Returns: The selected action.
+    public func act(
+        observation: MaterializedArray,
+        deterministic: Bool = true
+    ) -> MaterializedArray {
+        inferenceAction(observation: observation, deterministic: deterministic).materialized()
+    }
 }
 
 extension SAC {
@@ -41,6 +85,27 @@ extension SAC {
     ) -> PolicyAction {
         act(observation: observation.elements, deterministic: deterministic)
     }
+
+    /// Selects an action for an ``Env`` observation.
+    ///
+    /// A materialized array is evaluated and immutable, so it can cross into the agent without a
+    /// copy, and it keeps its shape and dtype. The result can be passed to ``Env/step(_:)``.
+    ///
+    /// ```swift
+    /// let action = await agent.act(observation: reset.obs.materialized())
+    /// let step = try env.step(action)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - observation: One evaluated observation.
+    ///   - deterministic: Whether to disable policy sampling.
+    /// - Returns: The selected action.
+    public func act(
+        observation: MaterializedArray,
+        deterministic: Bool = true
+    ) -> MaterializedArray {
+        inferenceAction(observation: observation, deterministic: deterministic).materialized()
+    }
 }
 
 extension TD3 {
@@ -55,6 +120,27 @@ extension TD3 {
         deterministic: Bool = true
     ) -> PolicyAction {
         act(observation: observation.elements, deterministic: deterministic)
+    }
+
+    /// Selects an action for an ``Env`` observation.
+    ///
+    /// A materialized array is evaluated and immutable, so it can cross into the agent without a
+    /// copy, and it keeps its shape and dtype. The result can be passed to ``Env/step(_:)``.
+    ///
+    /// ```swift
+    /// let action = await agent.act(observation: reset.obs.materialized())
+    /// let step = try env.step(action)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - observation: One evaluated observation.
+    ///   - deterministic: Whether to disable policy sampling.
+    /// - Returns: The selected action.
+    public func act(
+        observation: MaterializedArray,
+        deterministic: Bool = true
+    ) -> MaterializedArray {
+        inferenceAction(observation: observation, deterministic: deterministic).materialized()
     }
 }
 
