@@ -93,6 +93,32 @@ struct TrainingStatePersistenceTests {
         }
     }
 
+    @Test
+    func optimizerStateOfFrozenParametersIsIgnored() throws {
+        let directories = Directories()
+        defer { directories.remove() }
+        try FileManager.default.createDirectory(
+            at: directories.first, withIntermediateDirectories: true)
+
+        let model = Linear(3, 2)
+        let optimizer = OptimizerConfig.adam().makeScheduled(learningRate: 0.05)
+        optimizer.update(
+            model: model, gradients: model.trainableParameters().mapValues { MLX.ones(like: $0) })
+        eval(model, optimizer)
+        try OptimizerCheckpoint.save(
+            [OptimizerSlot("policy", optimizer, model)], to: directories.first)
+
+        let frozen = Linear(3, 2)
+        frozen.freeze(recursive: false, keys: ["bias"])
+        let restored = OptimizerConfig.adam().makeScheduled(learningRate: 0.05)
+        try OptimizerCheckpoint.restore(
+            [OptimizerSlot("policy", restored, frozen)], from: directories.first)
+
+        let names = Set(restored.state().flattened(prefix: "policy").map(\.0))
+        #expect(names.contains { $0.hasPrefix("policy.weight.") })
+        #expect(!names.contains { $0.hasPrefix("policy.bias.") })
+    }
+
     @Test @MainActor
     func dqnRestoresOptimizerState() async throws {
         let directories = Directories()

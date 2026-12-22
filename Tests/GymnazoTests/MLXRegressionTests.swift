@@ -98,6 +98,51 @@ struct MLXRegressionTests {
         #expect(floats(policy.actionDist.mode()) == before)
     }
 
+    @Test(arguments: [false, true])
+    func everyTrainedSACActorParameterGetsAGradient(useSDE: Bool) throws {
+        let actor = try SACActor(
+            observationSpace: vectorSpace, actionSpace: torque, netArch: .shared([16]),
+            useSDE: useSDE, initializationKey: MLX.key(3)
+        )
+        let gradient = valueAndGrad(model: actor) {
+            (model: SACActor, args: [MLXArray]) -> [MLXArray] in
+            let (actions, logProb) = model.sampleActionLogProb(obs: args[0], key: args[1])
+            return [actions.sum() + logProb.sum()]
+        }
+        let obs = MLXArray([0.5, -0.25, 0.75, -0.5, 0.25, 1] as [Float], [2, 3])
+        let gradients = gradient(actor, [obs, MLX.key(4)]).1.flattened()
+
+        #expect(gradients.contains { $0.0 == "sdeLogStd" } == useSDE)
+        for (name, value) in gradients {
+            #expect(MLX.abs(value).max().item(Float.self) > 0, "\(name) is never used")
+        }
+    }
+
+    @Test(arguments: [(true, false), (true, true), (false, false)])
+    func everyTrainedPPOParameterGetsAGradient(continuous: Bool, useSDE: Bool) throws {
+        let policy = try PPOPolicy(
+            observationSpace: vectorSpace, actionSpace: continuous ? torque : Discrete(n: 2),
+            netArch: .shared([8]), useSDE: useSDE, initializationKey: MLX.key(5)
+        )
+        let gradient = valueAndGrad(model: policy) {
+            (model: PPOPolicy, args: [MLXArray]) -> [MLXArray] in
+            let (values, logProb, _) = model.evaluateActions(obs: args[0], actions: args[1])
+            return [values.sum() + logProb.sum()]
+        }
+        let obs = MLXArray([0.5, -0.25, 0.75, -0.5, 0.25, 1] as [Float], [2, 3])
+        let actions =
+            continuous
+            ? MLXArray([0.5, -0.5, 1, 0.25] as [Float], [2, 2]) : MLXArray([0, 0] as [Int32])
+        let gradients = gradient(policy, [obs, actions]).1.flattened()
+
+        let names = Set(gradients.map(\.0))
+        #expect(names.contains("diagLogStd") == (continuous && !useSDE))
+        #expect(names.contains("sdeLogStd") == useSDE)
+        for (name, value) in gradients {
+            #expect(MLX.abs(value).max().item(Float.self) > 0, "\(name) is never used")
+        }
+    }
+
     // MARK: Policies and distributions
 
     @Test(arguments: [false, true])
