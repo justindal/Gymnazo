@@ -34,10 +34,12 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     @ModuleInfo private var mlpExtractorModule: MLPExtractor
     @ModuleInfo private var actionLinear: Linear
     @ModuleInfo private var valueLinear: Linear
-    @ModuleInfo private var diagLogStd: MLXArray
-    @ModuleInfo private var sdeLogStd: MLXArray
+    @ParameterInfo private var diagLogStd: MLXArray
+    @ParameterInfo private var sdeLogStd: MLXArray
 
-    /// The action distribution for the action space.
+    /// The action distribution of the latest forward pass.
+    ///
+    /// ``evaluateActions(obs:actions:)`` leaves it alone, so training never changes it.
     public let actionDist: any Distribution
 
     /// Whether layers use orthogonal initialization.
@@ -56,18 +58,21 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     public var valueNet: Linear { valueLinear }
 
     /// The log standard deviation of continuous actions, or `nil` for discrete action spaces.
+    ///
+    /// A new value must have the shape of the current one. Setting it on a policy with a discrete
+    /// action space does nothing.
     public var logStd: MLXArray? {
         get {
             guard case .box = actionSpaceKind else { return nil }
             return useSDE ? sdeLogStd : diagLogStd
         }
         set {
-            guard case .box = actionSpaceKind, let newValue else { return }
-            if useSDE {
-                sdeLogStd = newValue
-            } else {
-                diagLogStd = newValue
-            }
+            guard let current = logStd, let newValue else { return }
+            precondition(
+                newValue.shape == current.shape,
+                "logStd must have shape \(current.shape), got \(newValue.shape)")
+            let name = useSDE ? "sdeLogStd" : "diagLogStd"
+            update(parameters: ModuleParameters.unflattened([name: newValue.asType(current.dtype)]))
         }
     }
 
@@ -261,7 +266,13 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     public func evaluateActions(obs: MLXArray, actions: MLXArray) -> (MLXArray, MLXArray, MLXArray?)
     {
         let (latentPi, latentVf) = latentFeatures(obs: obs)
-        let distribution = prepareDistribution(latentPi: latentPi)
+        let distribution = Self.makeDistribution(
+            kind: actionSpaceKind,
+            useSDE: useSDE,
+            fullStd: fullStd,
+            latentSDEDim: mlpExtractorModule.latentDimPi
+        )
+        prepare(distribution, latentPi: latentPi)
         let preparedActions = prepareActionsForDistribution(actions)
         let values = valueLinear(latentVf)
         let logProb = distribution.logProb(preparedActions)
@@ -275,7 +286,8 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     /// - Returns: The parameterized action distribution.
     public func getDistribution(obs: MLXArray) -> any Distribution {
         let (latentPi, _) = latentFeatures(obs: obs)
-        return prepareDistribution(latentPi: latentPi)
+        prepare(actionDist, latentPi: latentPi)
+        return actionDist
     }
 
     /// Predicts the estimated state value for the given observation without computing actions.
@@ -319,10 +331,10 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
         key: MLXArray? = nil
     ) -> ActorCriticOutput {
         let (latentPi, latentVf) = latentFeatures(obs: obs)
-        let distribution = prepareDistribution(latentPi: latentPi)
-        let actions = distribution.getActions(deterministic: deterministic, key: key)
+        prepare(actionDist, latentPi: latentPi)
+        let actions = actionDist.getActions(deterministic: deterministic, key: key)
         let preparedActions = prepareActionsForDistribution(actions)
-        let logProb = distribution.logProb(preparedActions)
+        let logProb = actionDist.logProb(preparedActions)
         let values = valueLinear(latentVf)
         return ActorCriticOutput(actions: actions, values: values, logProb: logProb)
     }
@@ -339,12 +351,12 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
         }
     }
 
-    private func prepareDistribution(latentPi: MLXArray) -> any Distribution {
+    private func prepare(_ distribution: any Distribution, latentPi: MLXArray) {
         switch actionSpaceKind {
         case .box:
             let meanActions = actionLinear(latentPi)
             if useSDE {
-                guard let sde = actionDist as? StateDependentNoiseDistribution else {
+                guard let sde = distribution as? StateDependentNoiseDistribution else {
                     preconditionFailure("Expected StateDependentNoiseDistribution.")
                 }
                 sde.probaDistribution(
@@ -352,31 +364,27 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
                     logStd: sdeLogStd,
                     latentSDE: latentPi
                 )
-                return sde
+                return
             }
-            guard let gaussian = actionDist as? DiagGaussianDistribution else {
+            guard let gaussian = distribution as? DiagGaussianDistribution else {
                 preconditionFailure("Expected DiagGaussianDistribution.")
             }
             gaussian.probaDistribution(meanActions: meanActions, logStd: diagLogStd)
-            return gaussian
         case .discrete:
-            guard let categorical = actionDist as? CategoricalDistribution else {
+            guard let categorical = distribution as? CategoricalDistribution else {
                 preconditionFailure("Expected CategoricalDistribution.")
             }
             categorical.probaDistribution(actionLogits: actionLinear(latentPi))
-            return categorical
         case .multiDiscrete:
-            guard let multiCategorical = actionDist as? MultiCategoricalDistribution else {
+            guard let multiCategorical = distribution as? MultiCategoricalDistribution else {
                 preconditionFailure("Expected MultiCategoricalDistribution.")
             }
             multiCategorical.probaDistribution(actionLogits: actionLinear(latentPi))
-            return multiCategorical
         case .multiBinary:
-            guard let bernoulli = actionDist as? BernoulliDistribution else {
+            guard let bernoulli = distribution as? BernoulliDistribution else {
                 preconditionFailure("Expected BernoulliDistribution.")
             }
             bernoulli.probaDistribution(actionLogits: actionLinear(latentPi))
-            return bernoulli
         }
     }
 

@@ -5,7 +5,7 @@ import MLXNN
 ///
 /// This lets us use an optimizer.
 final class LogEntropyCoefModule: Module {
-    @ModuleInfo var logEntCoef: MLXArray
+    @ParameterInfo var logEntCoef: MLXArray
 
     init(initialValue: Float) {
         self.logEntCoef = MLX.log(MLXArray(initialValue))

@@ -73,7 +73,6 @@ final class TD3OrnsteinUhlenbeckActionNoise: TD3ActionNoise {
             + drift * (MLX.zeros(like: prev) - prev)
             + sigma * gaussian
         let nextNoise = MLX.stopGradient(noise)
-        eval(nextNoise)
         previousNoise = nextNoise
         return nextNoise
     }

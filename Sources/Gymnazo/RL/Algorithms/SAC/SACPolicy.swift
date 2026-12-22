@@ -26,10 +26,9 @@ public final class SACActor: Module, Policy {
     @ModuleInfo private var latentPi: Sequential
     @ModuleInfo private var mu: Linear
     @ModuleInfo private var logStdLayer: Linear
-    @ModuleInfo private var sdeLogStd: MLXArray
+    @ParameterInfo private var sdeLogStd: MLXArray
 
-    private var squashedDiagGaussian = SquashedDiagGaussianDistribution()
-    private var sdeDist: StateDependentNoiseDistribution
+    private let sdeDist: StateDependentNoiseDistribution
 
     /// Creates the SAC actor.
     ///
@@ -94,13 +93,8 @@ public final class SACActor: Module, Policy {
 
         self.logStdLayer = Linear(lastLayerDim, actionDim)
 
-        self.sdeDist = StateDependentNoiseDistribution(
-            actionDim: actionDim,
-            fullStd: fullStd,
-            squashOutput: true,
-            learnFeatures: true,
-            latentSDEDim: lastLayerDim
-        )
+        self.sdeDist = Self.makeSDEDistribution(
+            actionDim: actionDim, latentDim: lastLayerDim, fullStd: fullStd)
 
         let logStdShape: [Int] = fullStd ? [lastLayerDim, actionDim] : [lastLayerDim, 1]
         self.sdeLogStd = MLX.zeros(logStdShape) + logStdInit
@@ -201,10 +195,39 @@ public final class SACActor: Module, Policy {
         return actionLogProbFromFeatures(features, deterministic: deterministic, key: key)
     }
 
+    /// Samples actions and their log probabilities for a loss.
+    ///
+    /// With gSDE every call draws its own noise matrix from `key`, so gradients reach the noise
+    /// scale and two passes of one update never share noise. The matrix used for rollouts is left
+    /// alone.
+    func sampleActionLogProb(obs: MLXArray, key: MLXArray) -> (MLXArray, MLXArray) {
+        let features = extractFeatures(obs: obs, featuresExtractor: featuresExtractor)
+        return actionLogProbFromFeatures(
+            features,
+            deterministic: false,
+            key: key,
+            sdeDistribution: Self.makeSDEDistribution(
+                actionDim: actionDim, latentDim: sdeLogStd.dim(0), fullStd: fullStd)
+        )
+    }
+
+    private static func makeSDEDistribution(
+        actionDim: Int, latentDim: Int, fullStd: Bool
+    ) -> StateDependentNoiseDistribution {
+        StateDependentNoiseDistribution(
+            actionDim: actionDim,
+            fullStd: fullStd,
+            squashOutput: true,
+            learnFeatures: true,
+            latentSDEDim: latentDim
+        )
+    }
+
     private func actionLogProbFromFeatures(
         _ features: MLXArray,
         deterministic: Bool,
-        key: MLXArray? = nil
+        key: MLXArray? = nil,
+        sdeDistribution: StateDependentNoiseDistribution? = nil
     ) -> (MLXArray, MLXArray) {
         let latent = latentPi(features)
 
@@ -214,21 +237,20 @@ public final class SACActor: Module, Policy {
             if clipMean > 0 {
                 meanActions = MLX.clip(meanActions, min: -clipMean, max: clipMean)
             }
-            sdeDist.probaDistribution(
+            let distribution = sdeDistribution ?? sdeDist
+            distribution.probaDistribution(
                 meanActions: meanActions, logStd: sdeLogStd, latentSDE: latent)
-            let actions = sdeDist.getActions(deterministic: deterministic, key: key)
-            let logProb = sdeDist.logProb(actions)
+            let actions = distribution.getActions(deterministic: deterministic, key: key)
+            let logProb = distribution.logProb(actions)
             return (actions, logProb)
         }
 
         var logStd = logStdLayer(latent)
         logStd = MLX.clip(logStd, min: logStdMin, max: logStdMax)
 
-        squashedDiagGaussian.probaDistribution(meanActions: meanActions, logStd: logStd)
-        if deterministic {
-            return squashedDiagGaussian.modeAndLogProb()
-        } else {
-            return squashedDiagGaussian.sampleAndLogProb(key: key)
-        }
+        let distribution = SquashedDiagGaussianDistribution()
+            .probaDistribution(meanActions: meanActions, logStd: logStd)
+        return deterministic
+            ? distribution.modeAndLogProb() : distribution.sampleAndLogProb(key: key)
     }
 }

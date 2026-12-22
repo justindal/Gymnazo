@@ -644,13 +644,7 @@ public actor DQN {
             return values
         }
 
-        let step: ([MLXArray]) -> [MLXArray]
-        if supportsCompilation(p.featuresExtractor) {
-            step = compile(inputs: [p, t, opt], outputs: [p, opt], stepBody)
-        } else {
-            step = stepBody
-        }
-
+        let step = compile(inputs: [p, t, opt], outputs: [p, opt], stepBody)
         compiledStep = step
         return step
     }
