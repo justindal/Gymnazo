@@ -271,7 +271,6 @@ private func encodeDType(_ dtype: DType) throws -> String {
     if dtype == .float32 { return "float32" }
     if dtype == .float16 { return "float16" }
     if dtype == .bfloat16 { return "bfloat16" }
-    if dtype == .float64 { return "float64" }
     if dtype == .int32 { return "int32" }
     if dtype == .int64 { return "int64" }
     if dtype == .uint8 { return "uint8" }
@@ -284,7 +283,6 @@ private func decodeDType(_ rawValue: String) throws -> DType {
     case "float16": return .float16
     case "bfloat16": return .bfloat16
     case "float32": return .float32
-    case "float64": return .float64
     case "int32": return .int32
     case "int64": return .int64
     case "uint8": return .uint8
