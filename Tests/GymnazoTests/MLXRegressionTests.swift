@@ -166,6 +166,33 @@ struct MLXRegressionTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func compiledPPOSamplingMatchesForward(continuous: Bool) throws {
+        let policy = try PPOPolicy(
+            observationSpace: vectorSpace, actionSpace: continuous ? torque : Discrete(n: 3),
+            netArch: .shared([8]), initializationKey: MLX.key(5)
+        )
+        let obs = MLXArray([0.5, -0.25, 0.75, -0.5, 0.25, 1] as [Float], [2, 3])
+        let expected = policy.forward(obs: obs, key: MLX.key(4))
+        let mode = floats(policy.actionDist.mode())
+
+        let sample = compile(inputs: [policy]) { (args: [MLXArray]) -> [MLXArray] in
+            let output = policy.sample(obs: args[0], key: args[1])
+            return [output.actions, output.values, output.logProb]
+        }
+        let output = sample([obs * 2, MLX.key(6)])
+        let repeated = sample([obs, MLX.key(4)])
+        eval(output + repeated)
+
+        for (value, expected) in zip(
+            repeated, [expected.actions, expected.values, expected.logProb])
+        {
+            #expect(value.shape == expected.shape)
+            #expect(MLX.allClose(value, expected).item(Bool.self))
+        }
+        #expect(floats(policy.actionDist.mode()) == mode)
+    }
+
     // MARK: Policies and distributions
 
     @Test(arguments: [false, true])

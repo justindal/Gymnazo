@@ -47,6 +47,7 @@ public actor PPO: QueuedAgent {
     var key: MLXArray
     private var batchGenerator: SeededGenerator
     private var compiledTrainStep: (([MLXArray]) -> [MLXArray])?
+    private var compiledSampleStep: (([MLXArray]) -> [MLXArray])?
 
     /// Creates a PPO agent bound to an environment.
     ///
@@ -221,11 +222,7 @@ public actor PPO: QueuedAgent {
                 policy.ensureTrainingMode(false)
                 let (actionKey, nextKey) = MLX.split(key: key)
                 key = nextKey
-                let output = policy.forward(
-                    obs: lastObs,
-                    deterministic: false,
-                    key: actionKey
-                )
+                let output = sampleActions(obs: lastObs, key: actionKey)
 
                 let envAction = actionForEnvironment(output.actions)
                 try MLXEval.evaluate(envAction, output.actions, output.values, output.logProb)
@@ -416,6 +413,28 @@ public actor PPO: QueuedAgent {
         let actions = environmentActions(raw, count: observations.count)
         eval(actions)
         return try policyActions(actions, count: observations.count)
+    }
+
+    /// Samples actions for training, with their values and log probabilities.
+    func sampleActions(obs: MLXArray, key: MLXArray) -> ActorCriticOutput {
+        // With gSDE the noise matrix lives outside the policy's parameters.
+        guard !config.useSDE else { return policy.forward(obs: obs, key: key) }
+        let output = buildSampleStep()([obs, key])
+        return ActorCriticOutput(actions: output[0], values: output[1], logProb: output[2])
+    }
+
+    private func buildSampleStep() -> ([MLXArray]) -> [MLXArray] {
+        if let step = compiledSampleStep {
+            return step
+        }
+
+        let p = policy
+        let step = compile(inputs: [p]) { (args: [MLXArray]) -> [MLXArray] in
+            let output = p.sample(obs: args[0], key: args[1])
+            return [output.actions, output.values, output.logProb]
+        }
+        compiledSampleStep = step
+        return step
     }
 
     /// Converts a batch of policy output to the actions that environments take.
