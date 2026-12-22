@@ -103,6 +103,7 @@ public final class SACActor: Module, Policy {
         if var initializationKey {
             try initializeModuleWeights(self, key: &initializationKey)
         }
+        try freezeUnusedParameters()
     }
 
     /// Creates the SAC actor from a configuration.
@@ -130,6 +131,16 @@ public final class SACActor: Module, Policy {
             clipMean: config.clipMean,
             initializationKey: initializationKey
         )
+    }
+
+    /// Keeps the log standard deviation that the actor never reads out of training, because MLX
+    /// would compute zero gradients for it at every update.
+    private func freezeUnusedParameters() throws {
+        if useSDE {
+            logStdLayer.freeze()
+        } else {
+            try freeze(recursive: false, keys: ["sdeLogStd"], strict: true)
+        }
     }
 
     public func makeFeatureExtractor() -> any FeaturesExtractor {

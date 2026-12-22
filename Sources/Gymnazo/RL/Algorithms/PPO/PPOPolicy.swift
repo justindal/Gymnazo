@@ -212,6 +212,7 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
         } else if var initializationKey {
             try initializeModuleWeights(self, key: &initializationKey)
         }
+        try freezeUnusedParameters()
     }
 
     /// Creates the policy from a configuration.
@@ -236,6 +237,18 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
             fullStd: config.fullStd,
             initializationKey: initializationKey
         )
+    }
+
+    /// Keeps the log standard deviations that the policy never reads out of training, because MLX
+    /// would compute zero gradients for them at every update.
+    private func freezeUnusedParameters() throws {
+        let unused: [String]
+        if case .box = actionSpaceKind {
+            unused = [useSDE ? "diagLogStd" : "sdeLogStd"]
+        } else {
+            unused = ["diagLogStd", "sdeLogStd"]
+        }
+        try freeze(recursive: false, keys: unused, strict: true)
     }
 
     public func makeFeatureExtractor() -> any FeaturesExtractor {
