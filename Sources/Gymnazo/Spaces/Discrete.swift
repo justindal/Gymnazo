@@ -34,6 +34,15 @@ public struct Discrete: Space {
         mask: MLXArray? = nil,
         probability: MLXArray? = nil
     ) -> MLXArray {
+        // The draw is read back at once, so a GPU round trip would cost more than the work.
+        Device.withDefaultDevice(.cpu) {
+            sampleOnDefaultDevice(key: key, mask: mask, probability: probability)
+        }
+    }
+
+    private func sampleOnDefaultDevice(
+        key: MLXArray, mask: MLXArray?, probability: MLXArray?
+    ) -> MLXArray {
         if mask != nil && probability != nil {
             fatalError("only one of either mask or probability can be provided")
         }
