@@ -124,6 +124,30 @@ struct DQNTests {
 
     @Test
     @MainActor
+    func seededExplorationRepeatsAndReachesEveryAction() async throws {
+        let observations = [TensorValue<Float>](
+            repeating: try TensorValue([0, 0, 0, 0], shape: [4]), count: 64)
+        func exploredActions(seed: UInt64) async throws -> [PolicyAction] {
+            let model = try DQN(
+                observationSpace: Box(low: -1, high: 1, shape: [4]),
+                actionSpace: Discrete(n: 3),
+                policyConfig: DQNPolicyConfig(netArch: [16], featuresExtractor: .flatten),
+                config: DQNConfig(explorationInitialEps: 1),
+                seed: seed
+            )
+            return try await model.act(observations: observations, deterministic: false)
+        }
+
+        let actions = try await exploredActions(seed: 3)
+        #expect(try await exploredActions(seed: 3) == actions)
+        #expect(try await exploredActions(seed: 4) != actions)
+        for action in 0..<3 {
+            #expect(actions.contains(.discrete(action)))
+        }
+    }
+
+    @Test
+    @MainActor
     func concurrentSessionIsRejected() async throws {
         let env = try await Gymnazo.make("CartPole")
         let dqn = try DQN(
