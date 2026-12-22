@@ -112,7 +112,7 @@ public struct RescaleObservation: Wrapper {
     private static func outputDType(_ space: Box) -> DType {
         let dtype = space.dtype ?? .float32
         switch dtype {
-        case .float16, .bfloat16, .float32, .float64:
+        case .float16, .bfloat16, .float32:
             return dtype
         default:
             return .float32

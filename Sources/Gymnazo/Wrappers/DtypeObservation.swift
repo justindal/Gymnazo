@@ -30,8 +30,15 @@ public struct DtypeObservation: Wrapper {
     /// ``Discrete`` becomes a scalar `[start, start + n - 1]` box, ``MultiDiscrete`` becomes
     /// `[start, start + nvec - 1]`, and ``MultiBinary`` becomes `[0, 1]`.
     ///
-    /// - Throws: ``GymnazoError/invalidObservationSpace`` for any other space.
+    /// - Throws: ``GymnazoError/invalidObservationSpace`` for any other space, and
+    ///   ``GymnazoError/invalidConfiguration(_:)`` for `float64`, which MLX cannot compute with on
+    ///   the GPU.
     public static func transformedSpace(_ space: any Space, dtype: DType) throws -> Box {
+        guard dtype != .float64 else {
+            throw GymnazoError.invalidConfiguration(
+                "Observations cannot be cast to float64, which MLX cannot compute with on the "
+                    + "GPU. Use float32.")
+        }
         switch space {
         case let box as Box:
             return Box(low: box.low, high: box.high, dtype: dtype)
