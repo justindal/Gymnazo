@@ -44,12 +44,11 @@ extension TD3: ValueOffPolicyTraining {
     func resetValueNoise(dones: [Bool]) {
         actionNoise?.reset(indices: dones)
     }
-    func valueActions(observations: [TensorValue<Float>], frame: Int) throws -> ValueActionBatch {
-        let batch = try MLXValueCodec.encodeBatch(observations)
+    func valueActions(obs: MLXArray, count: Int, frame: Int) throws -> ValueActionBatch {
         let replay: MLXArray
         let actions: MLXArray
         if timesteps < offPolicyConfig.learningStarts {
-            let samples = try observations.map { _ in
+            let samples = try (0..<count).map { _ in
                 try actionToMLXArray(
                     policy.actionSpace.sample(
                         key: nextKey(for: &key, stream: .cpu), mask: nil, probability: nil
@@ -60,9 +59,9 @@ extension TD3: ValueOffPolicyTraining {
             replay = try policy.scaleAction(actions)
         } else {
             replay = selectAction(
-                obs: batch, key: nextKey(for: &key, stream: .cpu), deterministic: false)
+                obs: obs, key: nextKey(for: &key, stream: .cpu), deterministic: false)
             actions = try policy.unscaleAction(replay)
         }
-        return continuousValueActions(actions, replay: replay, count: observations.count)
+        return continuousValueActions(actions, replay: replay, count: count)
     }
 }

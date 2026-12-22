@@ -48,12 +48,11 @@ extension SAC: ValueOffPolicyTraining {
             policy.resetNoise(batchSize: dones.count, key: nextKey(for: &key, stream: .cpu))
         }
     }
-    func valueActions(observations: [TensorValue<Float>], frame: Int) throws -> ValueActionBatch {
-        let batch = try MLXValueCodec.encodeBatch(observations)
+    func valueActions(obs: MLXArray, count: Int, frame: Int) throws -> ValueActionBatch {
         let replay: MLXArray
         let actions: MLXArray
         if timesteps < offPolicyConfig.learningStarts && !offPolicyConfig.useSDEAtWarmup {
-            let samples = try observations.map { _ in
+            let samples = try (0..<count).map { _ in
                 try actionToMLXArray(
                     policy.actionSpace.sample(
                         key: nextKey(for: &key, stream: .cpu), mask: nil, probability: nil
@@ -67,11 +66,11 @@ extension SAC: ValueOffPolicyTraining {
                 && frame.isMultiple(of: offPolicyConfig.sdeSampleFreq)
             {
                 policy.resetNoise(
-                    batchSize: observations.count, key: nextKey(for: &key, stream: .cpu))
+                    batchSize: count, key: nextKey(for: &key, stream: .cpu))
             }
-            replay = selectAction(obs: batch, key: nextKey(for: &key, stream: .cpu))
+            replay = selectAction(obs: obs, key: nextKey(for: &key, stream: .cpu))
             actions = try policy.unscaleAction(replay)
         }
-        return continuousValueActions(actions, replay: replay, count: observations.count)
+        return continuousValueActions(actions, replay: replay, count: count)
     }
 }

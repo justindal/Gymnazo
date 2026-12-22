@@ -20,7 +20,8 @@ protocol ValueOffPolicyTraining: QueuedAgent {
     func endSession()
     func setupBuffer(numEnvs: Int) throws
     func prepareValueCollection(numEnvs: Int) throws
-    func valueActions(observations: [TensorValue<Float>], frame: Int) throws -> ValueActionBatch
+    /// Chooses one action for each of the `count` rows of `obs`.
+    func valueActions(obs: MLXArray, count: Int, frame: Int) throws -> ValueActionBatch
     func resetValueNoise(dones: [Bool])
     /// Called after each frame, before any training, with the number of new transitions.
     func collectedTransitions(_ count: Int) throws
@@ -62,8 +63,12 @@ extension ValueOffPolicyTraining {
         if let info = buffer?.allocationInfo, info.wasCapped {
             await callbacks?.onBufferAllocated?(info)
         }
-        var observations = try vector.reset(seed: environmentSeed(randomSeed, timesteps: timesteps))
-            .observations
+        func encode(_ observations: [TensorValue<Float>]) throws -> MLXArray {
+            try validateTrainingObservations(observations, shape: valueObservationShape)
+            return try MLXValueCodec.encodeBatch(observations)
+        }
+        var obs = try encode(
+            vector.reset(seed: environmentSeed(randomSeed, timesteps: timesteps)).observations)
         var episodeRewards = [Double](repeating: 0, count: vector.numEnvs)
         var episodeLengths = [Int](repeating: 0, count: vector.numEnvs)
         var frames = 0
@@ -73,24 +78,23 @@ extension ValueOffPolicyTraining {
             try Task.checkCancellation()
             await runWaitingCalls()
             guard shouldContinue else { break }
-            try validateTrainingObservations(observations, shape: valueObservationShape)
-            let actions = try valueActions(observations: observations, frame: frames)
+            let actions = try valueActions(obs: obs, count: vector.numEnvs, frame: frames)
             let typedActions = try actions.actions.map(Environment.Action.policyValue)
             let result = try vector.step(typedActions)
-            let nextObservations = result.observations.indices.map {
-                result.finalObservations[$0] ?? result.observations[$0]
-            }
-            try validateTrainingObservations(nextObservations, shape: valueObservationShape)
+            let nextObs = try encode(
+                result.observations.indices.map {
+                    result.finalObservations[$0] ?? result.observations[$0]
+                })
             try buffer?.addBatch(
-                obs: MLXValueCodec.encodeBatch(observations),
+                obs: obs,
                 actions: actions.replay.reshaped([vector.numEnvs, -1]),
                 rewards: MLXArray(result.rewards.map(Float.init)),
-                nextObs: MLXValueCodec.encodeBatch(nextObservations),
+                nextObs: nextObs,
                 terminations: result.terminations,
                 truncations: result.truncations
             )
             let dones = zip(result.terminations, result.truncations).map { $0 || $1 }
-            for index in observations.indices {
+            for index in dones.indices {
                 episodeRewards[index] += result.rewards[index]
                 episodeLengths[index] += 1
                 if dones[index] {
@@ -103,7 +107,8 @@ extension ValueOffPolicyTraining {
                 }
             }
             resetValueNoise(dones: dones)
-            observations = result.observations
+            // The next frame starts where this one ended, except in environments that were reset.
+            obs = dones.contains(true) ? try encode(result.observations) : nextObs
             let previousTimesteps = timesteps
             timesteps += vector.numEnvs
             try collectedTransitions(vector.numEnvs)
