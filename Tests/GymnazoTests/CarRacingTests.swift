@@ -193,9 +193,11 @@ struct CarRacingTests {
         _ = try env.reset(seed: 42)
 
         let action = MLXArray([0.0, 0.0, 0.0] as [Float32])
+        let first = try env.step(action)
         let result = try env.step(action)
 
-        #expect(result.reward <= 0)
+        #expect(first.reward > 0)
+        #expect(abs(result.reward + 0.1) < 1e-4)
     }
 
     @Test
@@ -203,9 +205,11 @@ struct CarRacingTests {
         var env = try await makeCarRacingDiscrete()
         _ = try env.reset(seed: 42)
 
+        let first = try env.step(MLXArray(Int32(0)))
         let result = try env.step(MLXArray(Int32(0)))
 
-        #expect(result.reward <= 0)
+        #expect(first.reward > 0)
+        #expect(abs(result.reward + 0.1) < 1e-4)
     }
 
     @Test
