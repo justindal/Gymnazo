@@ -104,6 +104,55 @@ private struct SeedRecordingValueEnvironment: ValueEnvironment {
     mutating func close() { base.close() }
 }
 
+/// Evaluates on its own normalized environment and records which statistics that used.
+private final class NormalizedEvaluationCallback: Callback {
+    struct Outcome: Sendable {
+        var training: NormalizationStatistics
+        var evaluation: NormalizationStatistics
+        var updatesAfterwards: Bool
+    }
+
+    final class Store: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value: [Outcome] = []
+        var outcomes: [Outcome] { lock.withLock { value } }
+        func append(_ outcome: Outcome) { lock.withLock { value.append(outcome) } }
+    }
+
+    private let store: Store
+    private let folder: URL
+    private var agent: TrainingAgent?
+    private var env: any Env
+
+    init(_ store: Store, folder: URL) throws {
+        self.store = store
+        self.folder = folder
+        self.env = try NormalizeObservation(env: SeededDiscreteTrainingEnvironment())
+            .timeLimited(10)
+    }
+
+    func onAttach(to agent: TrainingAgent) { self.agent = agent }
+
+    func onStep(locals: CallbackLocals) -> Bool {
+        guard locals.numTimesteps % 4 == 0, let agent else { return true }
+        do {
+            _ = try agent.evaluate(on: &env, episodes: 2)
+            try agent.save(to: folder)
+            let training = try NormalizeObservation(env: SeededDiscreteTrainingEnvironment())
+            try NormalizationCheckpoint.restore(training, from: folder)
+            if let evaluation = env.wrapper(of: NormalizeObservation.self) {
+                store.append(
+                    Outcome(
+                        training: training.statistics, evaluation: evaluation.statistics,
+                        updatesAfterwards: evaluation.updateRunningMean))
+            }
+        } catch {
+            Issue.record(error)
+        }
+        return true
+    }
+}
+
 @Suite("Callbacks during learn", .serialized)
 struct LearnCallbackTests {
     private func makeDQN() throws -> DQN {
@@ -299,6 +348,31 @@ struct LearnCallbackTests {
                 totalTimesteps: timesteps, callbacks: nil, resetProgress: resetProgress)
         }
         #expect(offPolicyStore.seeds == [43, 47])
+    }
+
+    @Test
+    @MainActor
+    func evaluationUsesTrainingNormalizationStatistics() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
+            UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = NormalizedEvaluationCallback.Store()
+        let model = try PPO(
+            env: try NormalizeObservation(env: SeededDiscreteTrainingEnvironment()),
+            policyConfig: PPOPolicyConfig(netArch: .shared([16]), featuresExtractor: .flatten),
+            config: PPOConfig(nSteps: 4, batchSize: 2, nEpochs: 1), seed: 43)
+        try await model.learn(
+            totalTimesteps: 8,
+            callbacks: [try NormalizedEvaluationCallback(store, folder: folder)])
+
+        let outcomes = store.outcomes
+        #expect(outcomes.count == 2)
+        for outcome in outcomes {
+            #expect(outcome.training.count > 0)
+            #expect(outcome.evaluation == outcome.training)
+            #expect(outcome.updatesAfterwards)
+        }
+        #expect(outcomes.first?.training != outcomes.last?.training)
     }
 
     @Test

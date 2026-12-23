@@ -21,7 +21,7 @@ extension DQN: CallbackTraining {
     ) async throws {
         try startCallbacks(
             callbacks, logger: logger, logInterval: logInterval,
-            totalTimesteps: totalTimesteps, resetProgress: resetProgress)
+            totalTimesteps: totalTimesteps, resetProgress: resetProgress, environment: env)
         defer { finishCallbacks() }
         try await learn(
             totalTimesteps: totalTimesteps, callbacks: events, resetProgress: resetProgress)
@@ -83,7 +83,7 @@ extension PPO: CallbackTraining {
     ) async throws {
         try startCallbacks(
             callbacks, logger: logger, logInterval: logInterval,
-            totalTimesteps: totalTimesteps, resetProgress: resetProgress)
+            totalTimesteps: totalTimesteps, resetProgress: resetProgress, environment: env)
         defer { finishCallbacks() }
         try await learn(
             totalTimesteps: totalTimesteps, callbacks: events, resetProgress: resetProgress)
@@ -145,7 +145,7 @@ extension SAC: CallbackTraining {
     ) async throws {
         try startCallbacks(
             callbacks, logger: logger, logInterval: logInterval,
-            totalTimesteps: totalTimesteps, resetProgress: resetProgress)
+            totalTimesteps: totalTimesteps, resetProgress: resetProgress, environment: env)
         defer { finishCallbacks() }
         try await learn(
             totalTimesteps: totalTimesteps, callbacks: events, resetProgress: resetProgress)
@@ -207,7 +207,7 @@ extension TD3: CallbackTraining {
     ) async throws {
         try startCallbacks(
             callbacks, logger: logger, logInterval: logInterval,
-            totalTimesteps: totalTimesteps, resetProgress: resetProgress)
+            totalTimesteps: totalTimesteps, resetProgress: resetProgress, environment: env)
         defer { finishCallbacks() }
         try await learn(
             totalTimesteps: totalTimesteps, callbacks: events, resetProgress: resetProgress)
@@ -269,7 +269,7 @@ extension TabularAgent: CallbackTraining {
     ) async throws {
         try startCallbacks(
             callbacks, logger: logger, logInterval: logInterval,
-            totalTimesteps: totalTimesteps, resetProgress: resetProgress)
+            totalTimesteps: totalTimesteps, resetProgress: resetProgress, environment: env)
         defer { finishCallbacks() }
         try await learn(
             totalTimesteps: totalTimesteps, callbacks: events, resetProgress: resetProgress)
