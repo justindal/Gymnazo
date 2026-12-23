@@ -42,6 +42,9 @@ public struct EvalCallbackConfig: Sendable {
 /// Evaluates the current policy on a separate evaluation environment and optionally
 /// saves the best model based on mean reward.
 ///
+/// If the training environment normalizes observations, wrap `evalEnv` in
+/// ``NormalizeObservation`` too. Each evaluation then uses the training statistics.
+///
 /// Pass it to an algorithm's `learn` to evaluate the agent being trained:
 ///
 /// ```swift

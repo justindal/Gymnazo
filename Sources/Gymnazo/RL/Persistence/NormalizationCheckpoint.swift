@@ -8,6 +8,7 @@ import Foundation
 /// A wrapper whose running statistics belong in a checkpoint.
 protocol NormalizationWrapper {
     var statistics: NormalizationStatistics { get }
+    var updateRunningMean: Bool { get set }
     func setStatistics(_ statistics: NormalizationStatistics) throws
 }
 
@@ -23,10 +24,8 @@ enum NormalizationCheckpoint {
 
     static func save(_ env: (any Env)?, to directory: URL) throws {
         let url = directory.appendingPathComponent(CheckpointFiles.normalization)
-        let entries = env.map { wrappers(of: $0) }?.map {
-            Entry(wrapper: name(of: $0), statistics: $0.statistics)
-        }
-        guard let entries, !entries.isEmpty else {
+        let entries = env.map { collectEntries(of: $0) } ?? []
+        guard !entries.isEmpty else {
             if FileManager.default.fileExists(atPath: url.path) {
                 try FileManager.default.removeItem(at: url)
             }
@@ -51,14 +50,67 @@ enum NormalizationCheckpoint {
             positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
         var entries = try decoder.decode([Entry].self, from: Data(contentsOf: url))
         for wrapper in wrappers(of: env) {
-            guard let index = entries.firstIndex(where: { $0.wrapper == name(of: wrapper) })
-            else { continue }
-            try wrapper.setStatistics(entries.remove(at: index).statistics)
+            try apply(&entries, to: wrapper)
         }
+    }
+
+    /// Runs `body` on an environment that normalizes the way the training environment does.
+    ///
+    /// Wrappers with a counterpart in `training` take its statistics, and keep them fixed until
+    /// `body` returns.
+    static func withStatistics<Result>(
+        of training: (any Env)?,
+        on env: inout any Env,
+        _ body: (inout any Env) throws -> Result
+    ) throws -> Result {
+        var entries = training.map { collectEntries(of: $0) } ?? []
+        guard !entries.isEmpty else { return try body(&env) }
+
+        var updates: [Bool] = []
+        var prepared = env
+        try updateWrappers(of: &prepared) { wrapper in
+            updates.append(wrapper.updateRunningMean)
+            if try apply(&entries, to: wrapper) { wrapper.updateRunningMean = false }
+        }
+        env = prepared
+        defer {
+            updateWrappers(of: &env) { $0.updateRunningMean = updates.removeFirst() }
+        }
+        return try body(&env)
+    }
+
+    private static func collectEntries(of env: any Env) -> [Entry] {
+        wrappers(of: env).map { Entry(wrapper: name(of: $0), statistics: $0.statistics) }
     }
 
     private static func wrappers(of env: any Env) -> [any NormalizationWrapper] {
         env.wrapperStack.compactMap { $0 as? any NormalizationWrapper }
+    }
+
+    /// Moves the first matching entry into the wrapper. Returns `false` if there is none.
+    @discardableResult
+    private static func apply(
+        _ entries: inout [Entry], to wrapper: any NormalizationWrapper
+    ) throws -> Bool {
+        guard let index = entries.firstIndex(where: { $0.wrapper == name(of: wrapper) })
+        else { return false }
+        try wrapper.setStatistics(entries.remove(at: index).statistics)
+        return true
+    }
+
+    /// Changes every normalization wrapper in place, from the outside in.
+    private static func updateWrappers(
+        of env: inout any Env, _ body: (inout any NormalizationWrapper) throws -> Void
+    ) rethrows {
+        if var normalization = env as? any NormalizationWrapper {
+            try body(&normalization)
+            if let updated = normalization as? any Env { env = updated }
+        }
+        guard var wrapper = env as? any Wrapper else { return }
+        var inner = wrapper.env
+        try updateWrappers(of: &inner, body)
+        wrapper.env = inner
+        env = wrapper
     }
 
     private static func name(of wrapper: any NormalizationWrapper) -> String {

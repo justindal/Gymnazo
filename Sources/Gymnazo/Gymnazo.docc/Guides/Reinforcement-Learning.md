@@ -285,6 +285,8 @@ let env = try await Gymnazo.make("Pendulum").observationsNormalized()
 let model = try await SAC.load(from: saveURL, env: env)
 ```
 
+``EvalCallback`` and ``TrainingAgent`` evaluate with the statistics of the training environment, as long as the evaluation environment has the same wrappers. The statistics stay fixed during the evaluation.
+
 An environment set later with `setEnv(_:)` keeps its own statistics. Vectors passed to `learn(environments:)` are not part of the checkpoint, so copy their statistics yourself. ``NormalizationStatistics`` is `Codable`, so you can also store them:
 
 ```swift

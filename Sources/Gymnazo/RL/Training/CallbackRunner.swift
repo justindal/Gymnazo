@@ -126,7 +126,7 @@ protocol CallbackTraining: Actor {
 extension CallbackTraining {
     func startCallbacks(
         _ callbacks: [any Callback], logger: (any Logger)?, logInterval: Int,
-        totalTimesteps: Int, resetProgress: Bool
+        totalTimesteps: Int, resetProgress: Bool, environment: (any Env)? = nil
     ) throws {
         guard !isSessionRunning, callbackRunner == nil else {
             throw GymnazoError.invalidState("Training or evaluation is already running.")
@@ -134,6 +134,7 @@ extension CallbackTraining {
         let agent = TrainingAgent(
             logger: logger,
             episodes: EpisodeMonitor(),
+            environment: environment,
             predict: { self.inferenceAction(observation: $0, deterministic: $1) },
             save: { try self.writeCheckpoint(to: $0, includeBuffer: false) }
         )

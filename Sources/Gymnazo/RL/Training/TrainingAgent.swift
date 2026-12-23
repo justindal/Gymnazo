@@ -12,17 +12,20 @@ public final class TrainingAgent {
     /// Rewards and lengths of recently finished training episodes.
     public let episodes: EpisodeMonitor
 
+    private let environment: (any Env)?
     private let predictAction: (MLXArray, Bool) -> MLXArray
     private let saveCheckpoint: (URL) throws -> Void
 
     init(
         logger: (any Logger)?,
         episodes: EpisodeMonitor,
+        environment: (any Env)?,
         predict: @escaping (MLXArray, Bool) -> MLXArray,
         save: @escaping (URL) throws -> Void
     ) {
         self.logger = logger
         self.episodes = episodes
+        self.environment = environment
         self.predictAction = predict
         self.saveCheckpoint = save
     }
@@ -38,6 +41,10 @@ public final class TrainingAgent {
 
     /// Runs the current policy on a separate environment.
     ///
+    /// ``NormalizeObservation`` and ``NormalizeReward`` wrappers around `env` take the statistics
+    /// of the matching wrappers around the training environment, and don't update them during the
+    /// evaluation. Training on `environments` has no statistics to copy.
+    ///
     /// - Parameters:
     ///   - env: The environment to evaluate on.
     ///   - episodes: Number of episodes to run.
@@ -50,8 +57,10 @@ public final class TrainingAgent {
         deterministic: Bool = true,
         render: Bool = false
     ) throws -> EvaluationResult {
-        try runEvaluation(env: &env, episodes: episodes, render: render) {
-            predictAction($0, deterministic)
+        try NormalizationCheckpoint.withStatistics(of: environment, on: &env) { env in
+            try runEvaluation(env: &env, episodes: episodes, render: render) {
+                predictAction($0, deterministic)
+            }
         }
     }
 
