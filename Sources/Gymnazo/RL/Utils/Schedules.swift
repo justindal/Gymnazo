@@ -103,7 +103,7 @@ public struct CosineAnnealingSchedule: LearningRateSchedule, Codable, Sendable {
 
 /// Warmup learning rate schedule that linearly increases then follows another schedule.
 public struct WarmupSchedule: LearningRateSchedule {
-    /// The schedule followed after warmup.
+    /// The schedule followed after warmup. It starts from its initial value when warmup ends.
     public let baseSchedule: any LearningRateSchedule
     /// The fraction of training spent warming up.
     public let warmupFraction: Double
@@ -131,10 +131,11 @@ public struct WarmupSchedule: LearningRateSchedule {
 
         if progressDone < warmupFraction {
             let warmupProgress = progressDone / warmupFraction
-            let targetValue = baseSchedule.value(at: 1.0 - warmupFraction)
+            let targetValue = baseSchedule.value(at: 1.0)
             return warmupInitialValue + warmupProgress * (targetValue - warmupInitialValue)
         }
 
+        guard warmupFraction < 1.0 else { return baseSchedule.value(at: 1.0) }
         let adjustedProgress = (progressDone - warmupFraction) / (1.0 - warmupFraction)
         return baseSchedule.value(at: 1.0 - adjustedProgress)
     }
