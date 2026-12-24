@@ -46,7 +46,20 @@ public actor PPO: QueuedAgent {
     var callbackRunner: CallbackRunner?
     var key: MLXArray
     private var batchGenerator: SeededGenerator
-    private var compiledTrainStep: (([MLXArray]) -> [MLXArray])?
+    private var compiledTrainStep: TrainStep?
+
+    /// The compiled parts of one minibatch update.
+    private struct TrainStep {
+        /// Returns the metrics of a minibatch. Without ``update`` it also updates the policy, and
+        /// with it the gradients follow the metrics.
+        let run: ([MLXArray]) -> [MLXArray]
+        /// Updates the policy with the gradients, or `nil` without a KL limit. With a limit, the KL
+        /// has to be known before the update.
+        let update: (([MLXArray]) -> [MLXArray])?
+    }
+    /// The number of values `PPOMath.losses` returns.
+    private static let metricCount = 6
+    private static let approxKLIndex = 4
     private var compiledSampleStep: (([MLXArray]) -> [MLXArray])?
 
     /// Creates a PPO agent bound to an environment.
@@ -588,28 +601,25 @@ public actor PPO: QueuedAgent {
         var continueTraining = true
         for _ in 0..<config.nEpochs {
             for batch in rollout.batches(batchSize: config.batchSize, generator: &batchGenerator) {
-                let values = step(
+                let outputs = step.run(
                     [
                         batch.observations, batch.actions, batch.values,
                         batch.logProbs, batch.advantages, batch.returns,
                     ]
                 )
-                let metrics = MLX.stacked(values)
-                if config.targetKL != nil {
-                    try checkedEval(metrics, values[4], policy, optimizer)
-                } else {
-                    try checkedEval(metrics, policy, optimizer)
-                }
+                let metrics = MLX.stacked(Array(outputs.prefix(Self.metricCount)))
                 metricRows.append(metrics)
 
-                if let targetKL = config.targetKL,
-                    PPOMath.shouldStop(
-                        approxKL: values[4].scalarValue(Float.self), targetKL: targetKL
-                    )
-                {
-                    continueTraining = false
-                    break
+                if let targetKL = config.targetKL, let update = step.update {
+                    try checkedEval(metrics, outputs)
+                    let approxKL = outputs[Self.approxKLIndex].scalarValue(Float.self)
+                    if PPOMath.shouldStop(approxKL: approxKL, targetKL: targetKL) {
+                        continueTraining = false
+                        break
+                    }
+                    _ = update(Array(outputs.dropFirst(Self.metricCount)))
                 }
+                try checkedEval(metrics, policy, optimizer)
             }
             updates += 1
             if !continueTraining { break }
@@ -647,7 +657,7 @@ public actor PPO: QueuedAgent {
         callbackRunner?.trained(metrics)
     }
 
-    private func buildTrainStep() -> ([MLXArray]) -> [MLXArray] {
+    private func buildTrainStep() -> TrainStep {
         if let step = compiledTrainStep {
             return step
         }
@@ -694,16 +704,37 @@ public actor PPO: QueuedAgent {
             return [losses[0]] + losses.dropFirst().map { MLX.stopGradient($0) }
         }
 
-        let stepBody: ([MLXArray]) -> [MLXArray] = { (args: [MLXArray]) -> [MLXArray] in
-            var (values, gradients) = vg(p, args)
-            if maxGradNorm > 0.0 {
-                gradients = Self.clipGradients(gradients, maxNorm: maxGradNorm)
-            }
-            opt.update(model: p, gradients: gradients)
-            return values
+        let clippedGradients: ([MLXArray]) -> ([MLXArray], ModuleParameters) = { args in
+            let (values, gradients) = vg(p, args)
+            guard maxGradNorm > 0.0 else { return (values, gradients) }
+            return (values, Self.clipGradients(gradients, maxNorm: maxGradNorm))
         }
 
-        let step = compile(inputs: [p, opt], outputs: [p, opt], stepBody)
+        let step: TrainStep
+        if config.targetKL == nil {
+            let run: ([MLXArray]) -> [MLXArray] = { args in
+                let (values, gradients) = clippedGradients(args)
+                opt.update(model: p, gradients: gradients)
+                return values
+            }
+            step = TrainStep(
+                run: compile(inputs: [p, opt], outputs: [p, opt], run), update: nil)
+        } else {
+            let gradientKeys = p.trainableParameters().flattened().map(\.0).sorted()
+            let run: ([MLXArray]) -> [MLXArray] = { args in
+                let (values, gradients) = clippedGradients(args)
+                let gradientsByKey = Dictionary(uniqueKeysWithValues: gradients.flattened())
+                return values + gradientKeys.map { gradientsByKey[$0]! }
+            }
+            let update: ([MLXArray]) -> [MLXArray] = { args in
+                let gradients = Dictionary(uniqueKeysWithValues: zip(gradientKeys, args))
+                opt.update(model: p, gradients: ModuleParameters.unflattened(gradients))
+                return []
+            }
+            step = TrainStep(
+                run: compile(inputs: [p], outputs: [p], run),
+                update: compile(inputs: [p, opt], outputs: [p, opt], update))
+        }
         compiledTrainStep = step
         return step
     }
