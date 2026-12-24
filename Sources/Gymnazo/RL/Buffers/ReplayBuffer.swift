@@ -404,49 +404,23 @@ public struct ReplayBuffer: Buffer {
 
         if let mask = padMask {
             let maskShape = [batchCount * stackSize] + Array(repeating: 1, count: frameShape.count)
-            let maskArr = MLXArray(mask).reshaped(maskShape)
+            // The mask takes the frames' type, because models only divide uint8 images by 255.
+            let maskArr = MLXArray(mask).reshaped(maskShape).asType(allFrames.dtype)
             allFrames = allFrames * maskArr
         }
 
         let batchedFrames = allFrames.reshaped([batchCount, stackSize] + frameShape)
-        let obsBatch: MLXArray
-        if resolvedStackAxis == 0 {
-            obsBatch = batchedFrames
-        } else {
-            var perm = [0]
-            let frameDims = Array(2..<(2 + frameShape.count))
-            for (offset, dim) in frameDims.enumerated() {
-                if offset == resolvedStackAxis {
-                    perm.append(1)
-                }
-                perm.append(dim)
-            }
-            if perm.count < batchedFrames.ndim {
-                perm.append(1)
-            }
-            obsBatch = batchedFrames.transposed(axes: perm)
-        }
-
         let nextIndicesArr = MLXArray(nextFrameIndices)
-        let nextFrames: MLXArray
-        if config.optimizeMemoryUsage {
-            nextFrames = observations[nextIndicesArr]
-        } else {
-            nextFrames = nextObservations![nextIndicesArr]
-        }
+        let nextFrames =
+            config.optimizeMemoryUsage
+            ? observations[nextIndicesArr] : nextObservations![nextIndicesArr]
+        let nextBatchedFrames = MLX.concatenated(
+            [batchedFrames[0..., 1..<stackSize], nextFrames.expandedDimensions(axis: 1)], axis: 1)
 
-        let nextObsBatch: MLXArray
-        if resolvedStackAxis == 0 {
-            let tail = obsBatch[0..., 1..<stackSize]
-            let newFrame = nextFrames.expandedDimensions(axis: 1)
-            nextObsBatch = MLX.concatenated([tail, newFrame], axis: 1)
-        } else {
-            let moved = obsBatch.swappedAxes(1, resolvedStackAxis + 1)
-            let tail = moved[0..., 1..<stackSize]
-            let newFrame = nextFrames.expandedDimensions(axis: 1)
-            let shifted = MLX.concatenated([tail, newFrame], axis: 1)
-            nextObsBatch = shifted.swappedAxes(1, resolvedStackAxis + 1)
-        }
+        // Moving the axis, unlike swapping it, keeps the frame's own axes in order.
+        let obsBatch = batchedFrames.movedAxis(source: 1, destination: resolvedStackAxis + 1)
+        let nextObsBatch = nextBatchedFrames.movedAxis(
+            source: 1, destination: resolvedStackAxis + 1)
 
         return (obsBatch, nextObsBatch)
     }
@@ -564,11 +538,7 @@ public struct ReplayBuffer: Buffer {
 
     private func toStoredObservation(_ obs: MLXArray) -> MLXArray {
         guard let frameStack = config.frameStack else { return obs }
-        let lastIdx = frameStack.size - 1
-        if resolvedStackAxis == 0 {
-            return obs[lastIdx]
-        }
-        return obs.swappedAxes(0, resolvedStackAxis)[lastIdx]
+        return obs.take(MLXArray(Int32(frameStack.size - 1)), axis: resolvedStackAxis)
     }
 
     private func previousIndex(_ index: Int) -> Int {
