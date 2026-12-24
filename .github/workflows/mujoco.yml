@@ -1,0 +1,51 @@
+name: MuJoCo Tests
+
+on:
+  push:
+    branches: [main]
+    paths: ["MuJoCo/**", "Sources/**", "Package.swift", ".github/workflows/mujoco.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["MuJoCo/**", "Sources/**", "Package.swift", ".github/workflows/mujoco.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: macos-26
+    timeout-minutes: 30
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: select xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: cache mujoco
+        id: mujoco
+        uses: actions/cache@v6
+        with:
+          path: MuJoCo/Frameworks
+          key: mujoco-${{ runner.os }}-${{ hashFiles('MuJoCo/Scripts/**') }}
+
+      - name: build mujoco
+        if: steps.mujoco.outputs.cache-hit != 'true'
+        run: MuJoCo/Scripts/build-mujoco.sh
+
+      - name: build and test with xcodebuild (macOS)
+        working-directory: MuJoCo
+        run: |
+          xcodebuild test \
+            -scheme GymnazoMuJoCo \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$PWD/DerivedData" \
+            -skipPackagePluginValidation \
+            -parallel-testing-enabled NO
