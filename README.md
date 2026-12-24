@@ -194,6 +194,8 @@ Gymnazo currently contains the following environments:
 | **Box2D**           | `LunarLander`, `LunarLanderContinuous`, `CarRacing`, `CarRacingDiscrete`     |
 | **ToyText**         | `FrozenLake`, `Taxi`, `CliffWalking`, `Blackjack`, `KeyDoor`                 |
 
+An optional package in [`MuJoCo`](MuJoCo/README.md) adds `InvertedPendulum`, simulated by MuJoCo.
+
 ### Gymnasium IDs and options
 
 Unversioned IDs keep Gymnazo's defaults. Gymnasium's versioned IDs are also registered, with Gymnasium's registered options, episode limits, and reward thresholds, so ported code behaves the same:
