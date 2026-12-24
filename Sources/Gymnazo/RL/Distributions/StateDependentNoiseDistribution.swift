@@ -208,7 +208,9 @@ public final class StateDependentNoiseDistribution: Distribution {
         }
 
         let std = getStd()
-        let variance = MLX.matmul(latentSDE * latentSDE, std * std)
+        // Without fullStd the actions share one variance, and each still adds its own entropy.
+        let variance = MLX.broadcast(
+            MLX.matmul(latentSDE * latentSDE, std * std), to: mean.shape)
         let entropy = 0.5 * MLX.sum(MLX.log(2.0 * Float.pi * (variance + epsilon)) + 1.0, axis: -1)
         return entropy
     }
