@@ -5,6 +5,9 @@ public struct PPOConfig: Sendable, Codable, Equatable {
     /// Number of environment steps to collect per rollout before each update.
     public let nSteps: Int
     /// Mini-batch size used when iterating over the rollout buffer.
+    ///
+    /// A rollout holds ``nSteps`` transitions per environment. A larger batch size uses all of them
+    /// in one batch.
     public let batchSize: Int
     /// Number of optimization epochs per rollout.
     public let nEpochs: Int
@@ -50,13 +53,8 @@ public struct PPOConfig: Sendable, Codable, Equatable {
     ) {
         let safeNSteps = max(1, nSteps)
         var safeBatchSize = max(1, batchSize)
-        var safeNormalizeAdvantage = normalizeAdvantage
-        if safeNormalizeAdvantage && safeBatchSize < 2 {
+        if normalizeAdvantage && safeBatchSize < 2 {
             safeBatchSize = 2
-        }
-        safeBatchSize = min(safeBatchSize, safeNSteps)
-        if safeNormalizeAdvantage && safeBatchSize < 2 {
-            safeNormalizeAdvantage = false
         }
 
         self.nSteps = safeNSteps
@@ -70,7 +68,7 @@ public struct PPOConfig: Sendable, Codable, Equatable {
         } else {
             self.clipRangeVf = nil
         }
-        self.normalizeAdvantage = safeNormalizeAdvantage
+        self.normalizeAdvantage = normalizeAdvantage
         self.entCoef = max(0.0, entCoef)
         self.vfCoef = max(0.0, vfCoef)
         self.maxGradNorm = max(0.0, maxGradNorm)
