@@ -884,6 +884,7 @@ public actor TD3: QueuedAgent {
             targetUpdateInterval: 1,
             optimizeMemoryUsage: config.optimizeMemoryUsage,
             handleTimeoutTermination: config.handleTimeoutTermination,
+            replayFrameStack: config.replayFrameStack,
             useSDEAtWarmup: false,
             sdeSampleFreq: -1,
             sdeSupported: false
