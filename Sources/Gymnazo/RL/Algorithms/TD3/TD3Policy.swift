@@ -76,6 +76,7 @@ public final class TD3Policy: Module, Policy {
         criticOptimizer: OptimizerConfig = .adam(),
         initializationSeed: UInt64? = nil
     ) throws {
+        try requireFiniteActionBounds(actionSpace)
         let resolvedNetArch =
             netArch
             ?? Self.defaultNetArch(
