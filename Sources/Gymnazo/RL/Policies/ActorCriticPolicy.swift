@@ -112,6 +112,14 @@ extension ActorCriticPolicy {
         return getDistribution(obs: observation).getActions(deterministic: deterministic)
     }
 
+    /// Returns actions for an observation, clipped to a ``Box`` action space.
+    ///
+    /// Unlike other policies, an actor-critic policy extracts the features itself when called.
+    public func predict(observation: MLXArray, deterministic: Bool = false) -> MLXArray {
+        setTrainingMode(false)
+        return actionsInSpace(self(observation, deterministic: deterministic))
+    }
+
     /// Resamples the gSDE noise for `nEnvs` environments. Does nothing when gSDE is off.
     public func resetNoise(nEnvs: Int) {
         guard useSDE, let sdeDist = actionDist as? StateDependentNoiseDistribution else {

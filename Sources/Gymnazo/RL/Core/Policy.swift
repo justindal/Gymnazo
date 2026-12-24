@@ -30,23 +30,12 @@ extension Policy {
             featuresExtractor: featuresExtractor
         )
 
-        var actions = self(
+        let actions = self(
             features,
             deterministic: deterministic
         )
 
-        if let box = boxSpace(from: actionSpace) {
-            if squashOutput {
-                let low = box.low
-                let high = box.high
-                let unscaled = low + (0.5 * (actions + 1.0) * (high - low))
-                actions = MLX.clip(unscaled, min: low, max: high)
-            } else {
-                actions = MLX.clip(actions, min: box.low, max: box.high)
-            }
-        }
-
-        return actions
+        return actionsInSpace(actions)
     }
 
     public func predict(
@@ -65,23 +54,20 @@ extension Policy {
             featuresExtractor: dictExtractor
         )
 
-        var actions = self(
+        let actions = self(
             features,
             deterministic: deterministic
         )
 
-        if let box = boxSpace(from: actionSpace) {
-            if squashOutput {
-                let low = box.low
-                let high = box.high
-                let unscaled = low + (0.5 * (actions + 1.0) * (high - low))
-                actions = MLX.clip(unscaled, min: low, max: high)
-            } else {
-                actions = MLX.clip(actions, min: box.low, max: box.high)
-            }
-        }
+        return actionsInSpace(actions)
+    }
 
-        return actions
+    /// Rescales squashed actions to a ``Box`` action space, and clips all actions to it.
+    func actionsInSpace(_ actions: MLXArray) -> MLXArray {
+        guard let box = boxSpace(from: actionSpace) else { return actions }
+        guard squashOutput else { return MLX.clip(actions, min: box.low, max: box.high) }
+        let unscaled = box.low + (0.5 * (actions + 1.0) * (box.high - box.low))
+        return MLX.clip(unscaled, min: box.low, max: box.high)
     }
 
     /// Rescale the action from [low, high] to [-1, 1].
