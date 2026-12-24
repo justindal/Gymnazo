@@ -15,31 +15,33 @@ public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
     case combined(featuresDim: Int = 256, cnnOutputDim: Int = 256)
 
     /// Builds the features extractor for `observationSpace`.
+    ///
+    /// The extractor never divides images by 255. The model that owns it does, when its
+    /// ``Model/normalizeImages`` is `true`.
     public func make(observationSpace: any Space, normalizeImages: Bool) throws
         -> any FeaturesExtractor
     {
-        let normalizedImage = normalizeImages
         if let dict = observationSpace as? Dict {
             switch self {
             case .auto:
                 return CombinedExtractor(
                     observationSpace: dict,
                     featuresDim: 256,
-                    normalizedImage: normalizedImage,
+                    normalizedImage: true,
                     cnnOutputDim: 256
                 )
             case .combined(let featuresDim, let cnnOutputDim):
                 return CombinedExtractor(
                     observationSpace: dict,
                     featuresDim: featuresDim,
-                    normalizedImage: normalizedImage,
+                    normalizedImage: true,
                     cnnOutputDim: cnnOutputDim
                 )
             case .flatten:
                 return CombinedExtractor(
                     observationSpace: dict,
                     featuresDim: 256,
-                    normalizedImage: normalizedImage,
+                    normalizedImage: true,
                     cnnOutputDim: 256
                 )
             case .natureCNN:
@@ -58,7 +60,7 @@ public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
                     return NatureCNN(
                         observationSpace: box,
                         featuresDim: 512,
-                        normalizedImage: normalizedImage
+                        normalizedImage: true
                     )
                 }
                 return FlattenExtractor(featuresDim: box.shape?.reduce(1, *) ?? 1)
@@ -74,7 +76,7 @@ public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
                 return NatureCNN(
                     observationSpace: box,
                     featuresDim: featuresDim,
-                    normalizedImage: normalizedImage
+                    normalizedImage: true
                 )
             case .combined:
                 throw GymnazoError.invalidFeatureExtractorConfiguration(
