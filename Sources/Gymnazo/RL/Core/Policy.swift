@@ -111,6 +111,17 @@ extension Policy {
     }
 }
 
+/// Throws when a ``Box`` action space has an infinite bound.
+///
+/// Policies that squash actions to `[-1, 1]` rescale them with the bounds, which would give NaN.
+func requireFiniteActionBounds(_ actionSpace: any Space) throws {
+    guard let box = boxSpace(from: actionSpace) else { return }
+    let bounds = [box.low, box.high].flatMap { $0.asType(.float32).asArray(Float.self) }
+    guard bounds.allSatisfy(\.isFinite) else {
+        throw GymnazoError.invalidConfiguration("The action space must have finite bounds.")
+    }
+}
+
 /// Orthogonal weight initialization (used in PPO and A2C).
 ///
 /// Initializes Linear and Conv2d layers with orthogonal weights.

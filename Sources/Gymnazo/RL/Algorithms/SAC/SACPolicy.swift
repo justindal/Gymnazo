@@ -58,6 +58,7 @@ public final class SACActor: Module, Policy {
         clipMean: Float = 2.0,
         initializationKey: MLXArray? = nil
     ) throws {
+        try requireFiniteActionBounds(actionSpace)
         self.observationSpace = observationSpace
         self._actionSpace = actionSpace
         self.netArch = netArch
