@@ -85,6 +85,8 @@ public struct ReplayBuffer: Buffer {
         public let timeouts: MLXArray
         /// The actions that each next state allows, or `nil` when no transition came with a mask.
         let nextActionMasks: MLXArray?
+        /// The discount of the value of each next state, or `nil` for the usual one-step discount.
+        let discounts: MLXArray?
     }
 
     /// The buffer settings.
@@ -297,6 +299,20 @@ public struct ReplayBuffer: Buffer {
         return sample(indices: rawIndices)
     }
 
+    /// Samples transitions that reach up to `steps` steps ahead.
+    ///
+    /// `rewards` holds the discounted sum of the rewards on the way, and the next observations,
+    /// flags and masks are those of the last step. A transition reaches less far when its episode
+    /// ends or was only stored up to there.
+    mutating func sample(_ batchSize: Int, steps: Int, gamma: Float) throws -> Sample {
+        guard steps > 1 else { return try sample(batchSize) }
+        precondition(batchSize > 0)
+        precondition(count >= batchSize)
+        let indices = try sampleIndices(batchSize: batchSize, generator: &randomGenerator)
+        let returns = indices.map { nStepReturn(from: $0, steps: steps, gamma: gamma) }
+        return sample(indices: indices, returns: returns)
+    }
+
     public mutating func sample(_ batchSize: Int, key: MLXArray) throws -> Sample {
         precondition(batchSize > 0)
         precondition(count >= batchSize)
@@ -313,11 +329,12 @@ public struct ReplayBuffer: Buffer {
         return sample(indices: rawIndices)
     }
 
-    private func sample(indices: [Int]) -> Sample {
+    private func sample(indices: [Int], returns: [NStepReturn]? = nil) -> Sample {
         let batchShape = [indices.count]
+        let lastIndices = returns?.map(\.lastIndex) ?? indices
         let nextObsColumn = nextObservationColumn ?? observationColumn
         let nextIndices =
-            config.optimizeMemoryUsage ? indices.map { ($0 + 1) % bufferSize } : indices
+            config.optimizeMemoryUsage ? lastIndices.map { ($0 + 1) % bufferSize } : lastIndices
 
         let obsBatch: MLXArray
         let nextObsBatch: MLXArray
@@ -325,8 +342,11 @@ public struct ReplayBuffer: Buffer {
             let stackShape = [indices.count, frameStack.size]
             let frames = indices.map { stackedFrames(endingAt: $0, frameStack: frameStack) }
             let stacks = observationColumn.gather(frames.flatMap(\.self), leadingShape: stackShape)
+            let lastFrames =
+                returns == nil
+                ? frames : lastIndices.map { stackedFrames(endingAt: $0, frameStack: frameStack) }
             let recentFrames = observationColumn.gather(
-                frames.flatMap { $0.dropFirst() },
+                lastFrames.flatMap { $0.dropFirst() },
                 leadingShape: [indices.count, frameStack.size - 1])
             let nextFrames = nextObsColumn.gather(nextIndices, leadingShape: [indices.count, 1])
             let nextStacks = MLX.concatenated([recentFrames, nextFrames], axis: 1)
@@ -341,15 +361,40 @@ public struct ReplayBuffer: Buffer {
         return Sample(
             obs: obsBatch,
             actions: actionColumn.gather(indices, leadingShape: batchShape),
-            rewards: MLXArray(indices.map { rewardValues[$0] }),
+            rewards: MLXArray(returns?.map(\.reward) ?? indices.map { rewardValues[$0] }),
             nextObs: nextObsBatch,
             dones: Self.flags(
-                indices.map {
+                lastIndices.map {
                     doneValues[$0] && !(config.handleTimeoutTermination && timeoutValues[$0])
                 }),
-            timeouts: Self.flags(indices.map { timeoutValues[$0] }),
-            nextActionMasks: nextActionMasks?.gather(indices)
+            timeouts: Self.flags(lastIndices.map { timeoutValues[$0] }),
+            nextActionMasks: nextActionMasks?.gather(lastIndices),
+            discounts: returns.map { MLXArray($0.map(\.discount)) }
         )
+    }
+
+    private struct NStepReturn {
+        /// The row of the last step.
+        var lastIndex: Int
+        /// The discounted sum of the rewards up to the last step.
+        var reward: Float
+        /// The discount of the value of the state after the last step.
+        var discount: Float
+    }
+
+    private func nStepReturn(from index: Int, steps: Int, gamma: Float) -> NStepReturn {
+        let first = transition(at: index)
+        let run = runs.run(of: first)
+        var result = NStepReturn(lastIndex: index, reward: rewardValues[index], discount: gamma)
+        for step in 1..<steps {
+            guard !doneValues[result.lastIndex],
+                first + step * run.numEnvs < run.transitions.upperBound
+            else { break }
+            result.lastIndex = (result.lastIndex + run.numEnvs) % bufferSize
+            result.reward += result.discount * rewardValues[result.lastIndex]
+            result.discount *= gamma
+        }
+        return result
     }
 
     /// Returns the rows of the frame stack that ends at `index`, oldest first, with `nil` for a

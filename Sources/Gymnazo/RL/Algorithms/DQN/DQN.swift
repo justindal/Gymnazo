@@ -567,9 +567,11 @@ public actor DQN: QueuedAgent {
 
         for _ in 0..<gradientSteps {
             try Task.checkCancellation()
-            let batch = try buf.sample(batchSize)
+            let batch = try buf.sample(
+                batchSize, steps: config.nSteps, gamma: Float(config.gamma))
 
             var inputs = [batch.obs, batch.actions, batch.nextObs, batch.rewards, batch.dones]
+            if let discounts = batch.discounts { inputs.append(discounts) }
             if config.usesActionMasks, let masks = batch.nextActionMasks { inputs.append(masks) }
             let values = step(inputs)
             try gradientRounds.start([values, policy, optimizer], loss: values[0])
@@ -604,6 +606,7 @@ public actor DQN: QueuedAgent {
         let gamma = Float(config.gamma)
         let maxGradNorm = config.maxGradNorm.map { Float($0) }
         let doubleQ = config.doubleQ
+        let hasDiscounts = config.nSteps > 1
         let p = policy
         let t = targetPolicy
         let opt = optimizer
@@ -625,11 +628,14 @@ public actor DQN: QueuedAgent {
             let nextObs = args[2]
             let rewards = args[3]
             let dones = args[4]
+            var optional = args.dropFirst(5)
+            let discounts = hasDiscounts ? optional.popFirst() : nil
+            let nextActionMasks = optional.popFirst()
 
             let targetQValues = DQN.computeTargetQ(
                 target: t, online: doubleQ ? p : nil, nextObs: nextObs,
-                nextActionMasks: args.count > 5 ? args[5] : nil, rewards: rewards, dones: dones,
-                gamma: gamma
+                nextActionMasks: nextActionMasks, rewards: rewards, dones: dones, gamma: gamma,
+                discounts: discounts
             )
             let detachedTargetQ = MLX.stopGradient(targetQValues)
 
@@ -653,6 +659,7 @@ public actor DQN: QueuedAgent {
     /// - Parameters:
     ///   - online: The network that picks the next action, or `nil` for `target` itself.
     ///   - nextActionMasks: The actions that each next state allows, or `nil` for all of them.
+    ///   - discounts: The discount of each next state, or `nil` for `gamma`.
     static func computeTargetQ(
         target: DQNPolicy,
         online: DQNPolicy?,
@@ -660,7 +667,8 @@ public actor DQN: QueuedAgent {
         nextActionMasks: MLXArray? = nil,
         rewards: MLXArray,
         dones: MLXArray,
-        gamma: Float
+        gamma: Float,
+        discounts: MLXArray? = nil
     ) -> MLXArray {
         let nextQ = DQNMath.nextQ(
             targetValues: target(obs: nextObs),
@@ -670,7 +678,8 @@ public actor DQN: QueuedAgent {
             rewards: rewards,
             dones: dones,
             nextQ: nextQ,
-            gamma: gamma
+            gamma: gamma,
+            discounts: discounts
         )
     }
 
