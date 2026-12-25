@@ -37,7 +37,7 @@ extension SAC: ValueOffPolicyTraining {
 
     var valueConfig: OffPolicyConfig { offPolicyConfig }
     var valueExplorationRate: Double { 0 }
-    var valueObservationShape: [Int]? { policy.observationSpace.shape }
+    var valueObservationSpace: any Space { policy.observationSpace }
     func prepareValueCollection(numEnvs: Int) throws {
         if policy.useSDE {
             policy.resetNoise(batchSize: numEnvs, key: nextKey(for: &key, stream: .cpu))

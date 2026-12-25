@@ -60,8 +60,7 @@ extension PPO {
                     policy.resetNoise(nEnvs: vector.numEnvs, key: nextKey(for: &key))
                 }
                 policy.ensureTrainingMode(false)
-                try validateTrainingObservations(observations, shape: policy.observationSpace.shape)
-                let obs = try MLXValueCodec.encodeBatch(observations)
+                let obs = try trainingInput(observations, for: policy.observationSpace)
                 let output = sampleActions(obs: obs, key: nextKey(for: &key))
                 let batchActions = environmentActions(output.actions, count: vector.numEnvs)
                 try MLXEval.evaluate(
@@ -69,8 +68,6 @@ extension PPO {
                 let actions = try policyActions(batchActions, count: vector.numEnvs)
                     .map(Environment.Action.policyValue)
                 let result = try vector.step(actions)
-                try validateTrainingObservations(
-                    result.observations, shape: policy.observationSpace.shape)
                 var rewards = result.rewards.map(Float.init)
                 let bootstrapTruncations = zip(result.terminations, result.truncations).map {
                     PPOMath.shouldBootstrap(terminated: $0, truncated: $1)
@@ -79,9 +76,9 @@ extension PPO {
                     let final = result.observations.indices.map {
                         result.finalObservations[$0] ?? result.observations[$0]
                     }
-                    try validateTrainingObservations(final, shape: policy.observationSpace.shape)
-                    let values = policy.predictValues(obs: try MLXValueCodec.encodeBatch(final))
-                        .asArray(Float.self)
+                    let values = policy.predictValues(
+                        obs: try trainingInput(final, for: policy.observationSpace)
+                    ).asArray(Float.self)
                     for index in rewards.indices {
                         rewards[index] = PPOMath.reward(
                             rewards[index], terminated: result.terminations[index],
@@ -119,7 +116,8 @@ extension PPO {
             }
             guard shouldContinue, rollout.count > 0 else { break }
             rollout.computeReturnsAndAdvantages(
-                lastValues: policy.predictValues(obs: try MLXValueCodec.encodeBatch(observations)),
+                lastValues: policy.predictValues(
+                    obs: try trainingInput(observations, for: policy.observationSpace)),
                 dones: episodeStarts, gamma: config.gamma, gaeLambda: config.gaeLambda
             )
             try await train(rolloutBuffer: rollout, callbacks: callbacks)
