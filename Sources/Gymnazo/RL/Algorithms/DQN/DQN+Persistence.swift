@@ -34,6 +34,8 @@ extension DQN {
             dqnConfig: config,
             dqnPolicyConfig: policyConfig,
             dqnOptimizerConfig: optimizerConfig,
+            dqnObservationSpace: try SpaceDescriptor.from(space: qNet.observationSpace),
+            dqnActionSpace: try SpaceDescriptor.from(space: qNet.actionSpace),
             explorationRate: explorationRate,
             numGradientSteps: gradientSteps,
             seed: randomSeed
@@ -54,6 +56,9 @@ extension DQN {
     /// Optimizer state is restored when the checkpoint has it. Policy architecture is retained.
     /// Statistics saved from normalization wrappers replace those of the matching wrappers in `env`.
     /// Restoring replay data requires unchanged capacity, storage mode and frame stacking.
+    ///
+    /// Without `env`, the agent can choose actions but not train or evaluate until `setEnv(_:)`.
+    /// Checkpoints from v0.16 and earlier don't contain the agent's spaces and need `env`.
     public static func load(
         from directory: URL,
         env: sending (any Env)? = nil,
@@ -84,20 +89,13 @@ extension DQN {
         let policyConfig = checkpoint.dqnPolicyConfig ?? DQNPolicyConfig()
         let optimizerConfig = checkpoint.dqnOptimizerConfig ?? DQNOptimizerConfig()
 
-        guard let environment = env else {
-            throw PersistenceError.invalidCheckpoint(
-                "DQN.load requires an environment to reconstruct network architecture")
-        }
-
-        let observationSpace =
-            try SpaceDescriptor
-            .from(space: environment.observationSpace)
-            .makeSpace()
-        guard
-            let discrete = try SpaceDescriptor
-                .from(space: environment.actionSpace)
-                .makeSpace() as? Discrete
-        else {
+        let spaces = try SpaceDescriptor.resolve(
+            storedObservation: checkpoint.dqnObservationSpace,
+            storedAction: checkpoint.dqnActionSpace,
+            env: env
+        )
+        let observationSpace = try spaces.observation.makeSpace()
+        guard let discrete = try spaces.action.makeSpace() as? Discrete else {
             throw PersistenceError.invalidCheckpoint("DQN requires a Discrete action space")
         }
 
@@ -167,7 +165,9 @@ extension DQN {
             env: nil
         )
 
-        try await agent.setEnv(environment)
+        if let env {
+            try await agent.setEnv(env)
+        }
 
         try await agent.restoreTrainingState(from: directory)
 

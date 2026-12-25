@@ -275,6 +275,15 @@ Loading a ``TabularAgent`` doesn't need `await`:
 let agent = try TabularAgent.load(from: saveURL, env: env)
 ```
 
+The environment is optional for the deep RL algorithms. An agent loaded without one can choose actions, and `setEnv(_:)` adds an environment for training later:
+
+```swift
+let model = try await DQN.load(from: saveURL)
+let action = try await model.act(observation: [0.01, -0.02, 0.03, 0.04])
+```
+
+DQN and TD3 checkpoints saved by v0.16 and earlier don't contain the agent's spaces, so loading them still takes an environment.
+
 Loading throws ``PersistenceError`` when the checkpoint does not fit `env`, such as when a wrapper that changes the observation shape is missing. Different space bounds are allowed.
 
 ### Resuming Training

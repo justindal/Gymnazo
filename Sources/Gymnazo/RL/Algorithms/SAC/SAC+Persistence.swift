@@ -107,38 +107,15 @@ extension SAC {
         let networksConfig = checkpoint.sacNetworksConfig ?? SACNetworksConfig()
         let optimizerConfig = checkpoint.sacOptimizerConfig ?? SACOptimizerConfig()
 
-        let observationSpace: any Space
-        let actionSpace: any Space
-        if let env {
-            let observationDescriptor = try SpaceDescriptor.from(space: env.observationSpace)
-            let actionDescriptor = try SpaceDescriptor.from(space: env.actionSpace)
-            try SpaceDescriptor.requireCompatible(
-                stored: checkpoint.sacObservationSpace,
-                environment: observationDescriptor,
-                role: "observation"
-            )
-            try SpaceDescriptor.requireCompatible(
-                stored: checkpoint.sacActionSpace,
-                environment: actionDescriptor,
-                role: "action"
-            )
-            observationSpace = try observationDescriptor.makeSpace()
-            actionSpace = try actionDescriptor.makeSpace()
-        } else {
-            guard let observationDescriptor = checkpoint.sacObservationSpace,
-                let actionDescriptor = checkpoint.sacActionSpace
-            else {
-                throw PersistenceError.invalidCheckpoint(
-                    "SAC.load without env requires checkpointed observation/action spaces"
-                )
-            }
-            observationSpace = try observationDescriptor.makeSpace()
-            actionSpace = try actionDescriptor.makeSpace()
-        }
+        let spaces = try SpaceDescriptor.resolve(
+            storedObservation: checkpoint.sacObservationSpace,
+            storedAction: checkpoint.sacActionSpace,
+            env: env
+        )
 
         let agent = try SAC(
-            observationSpace: observationSpace,
-            actionSpace: actionSpace,
+            observationSpace: spaces.observation.makeSpace(),
+            actionSpace: spaces.action.makeSpace(),
             env: env,
             learningRate: schedule,
             networksConfig: networksConfig,

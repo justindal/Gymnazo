@@ -34,10 +34,18 @@ public struct AlgorithmCheckpoint: Codable, Sendable {
     public let dqnPolicyConfig: DQNPolicyConfig?
     /// DQN optimizer settings.
     public let dqnOptimizerConfig: DQNOptimizerConfig?
+    /// DQN's observation space.
+    public let dqnObservationSpace: SpaceDescriptor?
+    /// DQN's action space.
+    public let dqnActionSpace: SpaceDescriptor?
     /// TD3 network settings.
     public let td3PolicyConfig: TD3PolicyConfig?
     /// TD3 hyperparameters.
     public let td3AlgorithmConfig: TD3AlgorithmConfig?
+    /// TD3's observation space.
+    public let td3ObservationSpace: SpaceDescriptor?
+    /// TD3's action space.
+    public let td3ActionSpace: SpaceDescriptor?
     /// PPO hyperparameters.
     public let ppoConfig: PPOConfig?
     /// PPO network settings.
@@ -88,8 +96,12 @@ public struct AlgorithmCheckpoint: Codable, Sendable {
         dqnConfig: DQNConfig? = nil,
         dqnPolicyConfig: DQNPolicyConfig? = nil,
         dqnOptimizerConfig: DQNOptimizerConfig? = nil,
+        dqnObservationSpace: SpaceDescriptor? = nil,
+        dqnActionSpace: SpaceDescriptor? = nil,
         td3PolicyConfig: TD3PolicyConfig? = nil,
         td3AlgorithmConfig: TD3AlgorithmConfig? = nil,
+        td3ObservationSpace: SpaceDescriptor? = nil,
+        td3ActionSpace: SpaceDescriptor? = nil,
         ppoConfig: PPOConfig? = nil,
         ppoPolicyConfig: PPOPolicyConfig? = nil,
         ppoObservationSpace: SpaceDescriptor? = nil,
@@ -118,8 +130,12 @@ public struct AlgorithmCheckpoint: Codable, Sendable {
         self.dqnConfig = dqnConfig
         self.dqnPolicyConfig = dqnPolicyConfig
         self.dqnOptimizerConfig = dqnOptimizerConfig
+        self.dqnObservationSpace = dqnObservationSpace
+        self.dqnActionSpace = dqnActionSpace
         self.td3PolicyConfig = td3PolicyConfig
         self.td3AlgorithmConfig = td3AlgorithmConfig
+        self.td3ObservationSpace = td3ObservationSpace
+        self.td3ActionSpace = td3ActionSpace
         self.ppoConfig = ppoConfig
         self.ppoPolicyConfig = ppoPolicyConfig
         self.ppoObservationSpace = ppoObservationSpace
@@ -145,6 +161,9 @@ public struct AlgorithmCheckpoint: Codable, Sendable {
     public func write(to directory: URL) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        // The bounds of a space can be infinite.
+        encoder.nonConformingFloatEncodingStrategy = .convertToString(
+            positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
         let data = try encoder.encode(self)
         try data.write(to: directory.appendingPathComponent(Self.metadataFilename))
     }
@@ -152,6 +171,9 @@ public struct AlgorithmCheckpoint: Codable, Sendable {
     /// Reads the `metadata.json` in `directory`.
     public static func read(from directory: URL) throws -> AlgorithmCheckpoint {
         let data = try Data(contentsOf: directory.appendingPathComponent(metadataFilename))
-        return try JSONDecoder().decode(AlgorithmCheckpoint.self, from: data)
+        let decoder = JSONDecoder()
+        decoder.nonConformingFloatDecodingStrategy = .convertFromString(
+            positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+        return try decoder.decode(AlgorithmCheckpoint.self, from: data)
     }
 }
