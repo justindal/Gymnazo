@@ -715,6 +715,9 @@ public actor PPO: QueuedAgent {
                 clipped = (try? policy.unscaleAction(clipped)) ?? clipped
             }
             clipped = MLX.clip(clipped, min: box.low, max: box.high)
+            if let shape = box.shape, clipped.size == shape.reduce(1, *) {
+                clipped = clipped.reshaped(shape)
+            }
             return clipped
         }
 

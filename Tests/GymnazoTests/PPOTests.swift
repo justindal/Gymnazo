@@ -223,6 +223,24 @@ struct PPOTests {
         #expect(!actionValues.isEmpty)
     }
 
+    @Test(arguments: ["Pendulum", "MountainCarContinuous", "LunarLanderContinuous"])
+    @MainActor
+    func continuousActionsPassTheEnvironmentChecker(id: String) async throws {
+        let ppo = try PPO(
+            env: try await Gymnazo.make(id, maxEpisodeSteps: 20),
+            policyConfig: PPOPolicyConfig(netArch: .shared([8])),
+            config: PPOConfig(nSteps: 16, batchSize: 8, nEpochs: 1),
+            seed: 7
+        )
+
+        try await ppo.learn(totalTimesteps: 32, callbacks: nil as LearnCallbacks?)
+        #expect(await ppo.numTimesteps == 32)
+
+        let result = try await ppo.evaluate(
+            on: try await Gymnazo.make(id, maxEpisodeSteps: 20), episodes: 1)
+        #expect(result.meanEpisodeLength > 0)
+    }
+
     @Test
     @MainActor
     func learnBootstrapsTruncatedStepsWithoutFinalObservation() async throws {
