@@ -9,6 +9,9 @@ import MLX
 /// let agent = try TabularAgent(env: try await Gymnazo.make("FrozenLake"), updateRule: .qLearning)
 /// try await agent.learn(totalTimesteps: 100_000, callbacks: nil)
 /// ```
+///
+/// When the environment reports an ``EnvInfoKey/actionMask``, the agent only chooses and learns from
+/// allowed actions. Turn that off with ``TabularConfig/usesActionMasks``.
 public actor TabularAgent: QueuedAgent {
     nonisolated let queue = DispatchSerialQueue(label: "Gymnazo.TabularAgent")
     var nextWaitingCalls = DispatchTime.now()
@@ -198,11 +201,11 @@ public actor TabularAgent: QueuedAgent {
             )
         }
 
-        var state = try stateIndex(
-            for: environment.reset(
-                seed: environmentSeed(randomSeed, timesteps: timesteps), options: nil
-            ).obs)
-        var action = selectAction(state: state)
+        let start = try environment.reset(
+            seed: environmentSeed(randomSeed, timesteps: timesteps), options: nil)
+        var state = try stateIndex(for: start.obs)
+        var mask = try actionMask(in: start.info)
+        var action = selectAction(state: state, actionMask: mask)
         var episodeReward: Double = 0
         var episodeLength: Int = 0
 
@@ -212,12 +215,13 @@ public actor TabularAgent: QueuedAgent {
             guard shouldContinue else { break }
 
             if updateRule == .qLearning {
-                action = selectAction(state: state)
+                action = selectAction(state: state, actionMask: mask)
             }
 
             let step = try environment.step(MLXArray(Int32(action)))
             let reward = step.reward
             let nextState = try stateIndex(for: step.obs)
+            let nextMask = try actionMask(in: step.info, terminated: step.terminated)
             let terminated = step.terminated
             let truncated = step.truncated
 
@@ -231,9 +235,10 @@ public actor TabularAgent: QueuedAgent {
             case (true, _):
                 futureQ = 0
             case (false, .qLearning):
-                futureQ = qValues[cell(nextState, greedyAction(state: nextState))]
+                let best = greedyAction(state: nextState, actionMask: nextMask)
+                futureQ = qValues[cell(nextState, best)]
             case (false, .sarsa):
-                let nextA = selectAction(state: nextState)
+                let nextA = selectAction(state: nextState, actionMask: nextMask)
                 futureQ = qValues[cell(nextState, nextA)]
                 nextAction = nextA
             }
@@ -250,10 +255,13 @@ public actor TabularAgent: QueuedAgent {
                 episodeReward = 0
                 episodeLength = 0
 
-                state = try stateIndex(for: environment.reset().obs)
-                action = selectAction(state: state)
+                let reset = try environment.reset()
+                state = try stateIndex(for: reset.obs)
+                mask = try actionMask(in: reset.info)
+                action = selectAction(state: state, actionMask: mask)
             } else {
                 state = nextState
+                mask = nextMask
                 if let nextA = nextAction {
                     action = nextA
                 }
@@ -299,27 +307,52 @@ public actor TabularAgent: QueuedAgent {
 
     /// Returns the greedy action for `state`, or an epsilon-greedy one when `deterministic` is `false`.
     public func predict(state: Int32, deterministic: Bool = true) -> Int32 {
-        let state = Int(state)
-        return Int32(deterministic ? greedyAction(state: state) : selectAction(state: state))
+        Int32(chooseAction(state: Int(state), actionMask: nil, deterministic: deterministic))
     }
 
-    func evaluationAction(observation: MLXArray, deterministic: Bool) throws -> MLXArray {
-        let state = Int32(try stateIndex(for: observation))
-        return MLXArray(predict(state: state, deterministic: deterministic))
+    var maskedActionCount: Int? { config.usesActionMasks ? numActions : nil }
+
+    func evaluationAction(
+        observation: MLXArray, actionMask: [Bool]?, deterministic: Bool
+    ) throws -> MLXArray {
+        let state = try stateIndex(for: observation)
+        return MLXArray(
+            Int32(chooseAction(state: state, actionMask: actionMask, deterministic: deterministic)))
     }
 
     func inferenceAction(observation: MLXArray, deterministic: Bool) -> MLXArray {
-        let state = Int32(flatIndex(for: observation))
-        return MLXArray(predict(state: state, deterministic: deterministic))
+        inferenceAction(observation: observation, actionMask: nil, deterministic: deterministic)
+    }
+
+    func inferenceAction(
+        observation: MLXArray, actionMask: [Bool]?, deterministic: Bool
+    ) -> MLXArray {
+        let state = flatIndex(for: observation)
+        return MLXArray(
+            Int32(chooseAction(state: state, actionMask: actionMask, deterministic: deterministic)))
     }
 
     /// Returns the action for a typed observation.
+    ///
+    /// ```swift
+    /// let action = try await agent.act(observation: .discrete(state), actionMask: step.actionMask)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - observation: The observation.
+    ///   - actionMask: Which actions are allowed, one flag per action, or `nil` for all of them.
+    ///   - deterministic: Whether to return the best known action instead of exploring.
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation is outside the table, or the
+    ///   mask has the wrong length or allows no action.
     public func act(
         observation: SpaceValue,
+        actionMask: [Bool]? = nil,
         deterministic: Bool = true
     ) throws -> PolicyAction {
         let state = try stateIndex(for: observation)
-        return .discrete(Int(predict(state: Int32(state), deterministic: deterministic)))
+        let mask = try actionMask.map { try checkedActionMask($0, count: numActions) }
+        return .discrete(
+            chooseAction(state: state, actionMask: mask, deterministic: deterministic))
     }
 
     /// Stops training or evaluation shortly after the current step.
@@ -394,25 +427,43 @@ public actor TabularAgent: QueuedAgent {
         state * numActions + action
     }
 
-    /// The best known action, or the first of several equally good ones.
-    private func greedyAction(state: Int) -> Int {
+    /// The mask to follow, or `nil` when the environment reports none or the agent ignores masks.
+    private func actionMask(in info: Info, terminated: Bool = false) throws -> [Bool]? {
+        try maskedActionCount.flatMap { try info.actionMask(count: $0, terminated: terminated) }
+    }
+
+    private func chooseAction(state: Int, actionMask: [Bool]?, deterministic: Bool) -> Int {
+        deterministic
+            ? greedyAction(state: state, actionMask: actionMask)
+            : selectAction(state: state, actionMask: actionMask)
+    }
+
+    /// The best known action that the mask allows, or the first of several equally good ones.
+    private func greedyAction(state: Int, actionMask: [Bool]?) -> Int {
         precondition((0..<numStates).contains(state), "State \(state) is outside the table.")
-        var best = 0
-        for action in 1..<max(1, numActions)
-        where qValues[cell(state, action)] > qValues[cell(state, best)] {
+        var best = actionMask?.firstIndex(of: true) ?? 0
+        for action in (best + 1)..<max(best + 1, numActions)
+        where actionMask?[action] != false
+            && qValues[cell(state, action)] > qValues[cell(state, best)]
+        {
             best = action
         }
         return best
     }
 
-    private func selectAction(state: Int) -> Int {
+    private func selectAction(state: Int, actionMask: [Bool]?) -> Int {
         var k = nextKey(for: &key, stream: .cpu)
         let random = MLX.uniform(0.0..<1.0, key: k, stream: .cpu)
         if Double(random.scalarValue(Float.self)) < explorationRate {
             k = nextKey(for: &key, stream: .cpu)
-            return Int(actionSpace.sample(key: k).singletonValue(Int32.self))
+            guard let actionMask else {
+                return Int(actionSpace.sample(key: k).singletonValue(Int32.self))
+            }
+            let allowed = actionMask.indices.filter { actionMask[$0] }
+            let choice = Discrete(n: allowed.count).sample(key: k)
+            return allowed[Int(choice.singletonValue(Int32.self))]
         }
-        return greedyAction(state: state)
+        return greedyAction(state: state, actionMask: actionMask)
     }
 
     private func flatIndex(for obs: MLXArray) -> Int {

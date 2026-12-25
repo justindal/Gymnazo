@@ -38,6 +38,7 @@ public struct TwentyFortyEightValueEnvironment: ValueEnvironment {
                 "score": .discrete(snapshot.score),
                 "max_tile": .discrete(snapshot.maxTile),
                 "game_over": .bool(snapshot.isGameOver),
+                EnvInfoKey.actionMask: .multiBinary(model.actionMask),
             ]
         )
     }
@@ -61,6 +62,7 @@ public struct TwentyFortyEightValueEnvironment: ValueEnvironment {
                 "score": .discrete(result.score),
                 "max_tile": .discrete(result.maxTile),
                 "game_over": .bool(result.terminated),
+                EnvInfoKey.actionMask: .multiBinary(model.actionMask),
             ]
         )
     }

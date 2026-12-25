@@ -25,6 +25,8 @@ extension Gymnazo {
     ///   same observations, rewards and flags (skipped when `spec.nondeterministic`);
     /// - an observation the environment already returned isn't changed by a later
     ///   reset or step, so callers can keep it;
+    /// - an ``EnvInfoKey/actionMask`` in the info has a flag for each action and allows at least one
+    ///   until the episode terminates;
     /// - the render mode is one the spec's metadata lists, and `render()` returns the
     ///   kind of output the mode promises;
     /// - `close()` can be called twice.
@@ -136,6 +138,7 @@ struct EnvAPIChecker {
 
         let first = try env.step(action)
         try requireStep(first)
+        try checkActionMasks(reset: start, step: first)
         guard snapshot(start.obs) == kept else {
             throw EnvCheckError(
                 "step changed the observation that reset returned; return a fresh array each time."
@@ -159,6 +162,27 @@ struct EnvAPIChecker {
         else {
             throw EnvCheckError(
                 "The same seed and action gave a different reward or episode flags; step must be deterministic."
+            )
+        }
+    }
+
+    private mutating func checkActionMasks(reset: Reset, step: Step) throws {
+        let resetHasMask = reset.info[EnvInfoKey.actionMask] != nil
+        let stepHasMask = step.info[EnvInfoKey.actionMask] != nil
+        guard resetHasMask || stepHasMask else { return }
+        guard let actions = env.actionSpace as? Discrete else {
+            warnings.append("Agents only follow the action mask of a Discrete action space.")
+            return
+        }
+        do {
+            _ = try reset.info.actionMask(count: actions.n)
+            _ = try step.info.actionMask(count: actions.n, terminated: step.terminated)
+        } catch let error as GymnazoError {
+            throw EnvCheckError(error.errorDescription ?? "The action mask is invalid.")
+        }
+        if resetHasMask != stepHasMask, !step.terminated {
+            warnings.append(
+                "Only one of reset and step reports an action mask, so agents miss it after the other."
             )
         }
     }

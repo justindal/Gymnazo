@@ -21,7 +21,11 @@ extension PPO {
     ) async throws
     where Environment.Observation == TensorValue<Float>, Environment.Action: PolicyActionValue {
         try await learn(
-            on: { try TypedTrainingVector(environments, space: policy.observationSpace) },
+            on: {
+                try TypedTrainingVector(
+                    environments, space: policy.observationSpace,
+                    maskedActionCount: maskedActionCount)
+            },
             totalTimesteps: totalTimesteps, callbacks: callbacks, resetProgress: resetProgress)
     }
 }
@@ -39,7 +43,8 @@ extension PPO: VectorLearner {
         progressRemaining = max(0, 1 - Double(timesteps) / Double(totalTimesteps))
         shouldContinue = true
         var obs = try await vector.reset(
-            seed: environmentSeed(randomSeed, timesteps: timesteps), isolation: self)
+            seed: environmentSeed(randomSeed, timesteps: timesteps), isolation: self
+        ).observations
         var episodeStarts = [Float](repeating: 1, count: vector.count)
         var episodeRewards = [Double](repeating: 0, count: vector.count)
         var episodeLengths = [Int](repeating: 0, count: vector.count)

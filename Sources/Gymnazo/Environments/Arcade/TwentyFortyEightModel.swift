@@ -63,6 +63,16 @@ struct TwentyFortyEightModel: Sendable {
         )
     }
 
+    /// Whether each direction would change the board.
+    var actionMask: [Bool] {
+        Direction.allCases.map { direction in
+            (0..<Self.boardSize).contains { fixed in
+                let values = lineIndices(fixed: fixed, direction: direction).map { tiles[$0] }
+                return collapse(values).values != values
+            }
+        }
+    }
+
     private var observation: [Float] {
         tiles.map { tile in
             guard tile > 0 else { return 0 }
@@ -171,7 +181,7 @@ struct TwentyFortyEightModel: Sendable {
         let maxTile: Int
     }
 
-    private enum Direction: Int, Sendable {
+    private enum Direction: Int, CaseIterable, Sendable {
         case up
         case right
         case down

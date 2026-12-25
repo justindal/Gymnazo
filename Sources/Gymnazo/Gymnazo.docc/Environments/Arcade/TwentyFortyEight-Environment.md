@@ -17,7 +17,7 @@ Four discrete actions:
 | 2      | Down  |
 | 3      | Left  |
 
-A move that changes nothing is allowed. It earns no reward and adds no tile.
+A move that changes nothing is accepted. It earns no reward and adds no tile, and `action_mask` marks it as not allowed.
 
 ## Observation Space
 
@@ -30,7 +30,7 @@ A `Box` of shape `[16]` with values in `[0, 1]`, one per cell, row by row. An em
 
 ## Episode Termination
 
-Terminates when no move can change the board. The registered environment truncates after 10,000 steps. `info` holds `score`, `max_tile` and `game_over`.
+Terminates when no move can change the board. The registered environment truncates after 10,000 steps. `info` holds `score`, `max_tile`, `game_over` and `action_mask`, which says for each action whether it would change the board.
 
 ## Arguments
 

@@ -55,7 +55,8 @@ extension VectorLearner {
             try checkSpaces(of: environment)
             environments.append(environment)
         }
-        return EnvTrainingVector(environments, space: space)
+        return EnvTrainingVector(
+            environments, space: space, maskedActionCount: maskedActionCount)
     }
 
     func erasedVector(
@@ -69,7 +70,8 @@ extension VectorLearner {
             try requireMatchingSpace(actions, agent: actionSpace, role: "action")
             try requireActionsFromZero(actions)
         }
-        return try ErasedTrainingVector(environments, space: observationSpace)
+        return try ErasedTrainingVector(
+            environments, space: observationSpace, maskedActionCount: maskedActionCount)
     }
 }
 
