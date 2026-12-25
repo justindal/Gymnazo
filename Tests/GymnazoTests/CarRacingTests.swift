@@ -1,3 +1,4 @@
+import CoreGraphics
 import MLX
 import Testing
 
@@ -465,5 +466,24 @@ struct CarRacingTests {
             return try env.render()?.image?.width
         }.value
         #expect(width == (mode == .rgbArray ? 600 : 96))
+    }
+
+    @Test
+    func onlyPolygonsOutsideTheViewAreSkipped() {
+        let size = CGSize(width: 600, height: 400)
+        func square(_ x: CGFloat, _ y: CGFloat, side: CGFloat) -> [CGPoint] {
+            [(0, 0), (side, 0), (side, side), (0, side)].map { CGPoint(x: x + $0.0, y: y + $0.1) }
+        }
+
+        #expect(CarRacingRenderer.mayBeVisible(square(300, 200, side: 10), in: size))
+        #expect(CarRacingRenderer.mayBeVisible(square(-5, -5, side: 10), in: size))
+        #expect(CarRacingRenderer.mayBeVisible(square(-10, 200, side: 10), in: size))
+        // Covers the whole view, with every corner outside it.
+        #expect(CarRacingRenderer.mayBeVisible(square(-500, -500, side: 2_000), in: size))
+
+        #expect(!CarRacingRenderer.mayBeVisible(square(-20, 200, side: 10), in: size))
+        #expect(!CarRacingRenderer.mayBeVisible(square(610, 200, side: 10), in: size))
+        #expect(!CarRacingRenderer.mayBeVisible(square(300, -20, side: 10), in: size))
+        #expect(!CarRacingRenderer.mayBeVisible(square(300, 410, side: 10), in: size))
     }
 }
