@@ -21,10 +21,9 @@ extension DQN {
         resetProgress: Bool = true
     ) async throws
     where Environment.Observation == TensorValue<Float>, Environment.Action: PolicyActionValue {
-        try await learnValues(
-            environments: environments, totalTimesteps: totalTimesteps,
-            callbacks: callbacks, resetProgress: resetProgress
-        )
+        try await learn(
+            on: { try TypedTrainingVector(environments, space: qNet.observationSpace) },
+            totalTimesteps: totalTimesteps, callbacks: callbacks, resetProgress: resetProgress)
     }
 }
 

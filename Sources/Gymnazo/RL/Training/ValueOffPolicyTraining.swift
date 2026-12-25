@@ -5,20 +5,15 @@ struct ValueActionBatch {
     let replay: MLXArray
 }
 
-protocol ValueOffPolicyTraining: QueuedAgent {
+protocol ValueOffPolicyTraining: VectorLearner {
     var timesteps: Int { get set }
     var totalTimesteps: Int { get set }
     var progressRemaining: Double { get set }
-    var shouldContinue: Bool { get set }
     var buffer: ReplayBuffer? { get set }
     var randomSeed: UInt64? { get }
-    var callbackRunner: CallbackRunner? { get }
     var gradientRounds: GradientRounds { get set }
     var valueConfig: OffPolicyConfig { get }
     var valueExplorationRate: Double { get }
-    var valueObservationSpace: any Space { get }
-    func beginSession() throws
-    func endSession()
     func setupBuffer(numEnvs: Int) throws
     func prepareValueCollection(numEnvs: Int) throws
     /// Chooses one action for each of the `count` rows of `obs`.
@@ -44,44 +39,30 @@ extension ValueOffPolicyTraining {
         await reportTraining(try gradientRounds.finish(), callbacks: callbacks)
     }
 
-    func learnValues<Environment: ValueEnvironment>(
-        environments: [Environment],
-        totalTimesteps: Int,
-        callbacks: LearnCallbacks?,
+    func train<Vector: TrainingVector>(
+        on vector: inout Vector, totalTimesteps: Int, callbacks: LearnCallbacks?,
         resetProgress: Bool
-    ) async throws
-    where Environment.Observation == TensorValue<Float>, Environment.Action: PolicyActionValue {
-        try beginSession()
-        defer { endSession() }
-        var vector = try SyncValueVectorEnvironment(
-            environments: environments, autoresetMode: .sameStep)
-        defer { vector.close() }
+    ) async throws {
         let config = valueConfig
-        guard vector.numEnvs == 1 || (!config.optimizeMemoryUsage && config.replayFrameStack == nil)
+        guard vector.count == 1 || (!config.optimizeMemoryUsage && config.replayFrameStack == nil)
         else {
             throw GymnazoError.invalidConfiguration(
                 "Vector training requires independent replay observations without frame compression."
             )
         }
-        guard totalTimesteps > 0 else {
-            throw GymnazoError.invalidConfiguration("Training timesteps must be positive.")
-        }
         self.totalTimesteps = totalTimesteps
         if resetProgress { timesteps = 0 }
         progressRemaining = max(0, 1 - Double(timesteps) / Double(totalTimesteps))
         shouldContinue = true
-        try setupBuffer(numEnvs: vector.numEnvs)
-        try prepareValueCollection(numEnvs: vector.numEnvs)
+        try setupBuffer(numEnvs: vector.count)
+        try prepareValueCollection(numEnvs: vector.count)
         if let info = buffer?.allocationInfo, info.wasCapped {
             await callbacks?.onBufferAllocated?(info)
         }
-        func encode(_ observations: [TensorValue<Float>]) throws -> MLXArray {
-            try trainingInput(observations, for: valueObservationSpace)
-        }
-        var obs = try encode(
-            vector.reset(seed: environmentSeed(randomSeed, timesteps: timesteps)).observations)
-        var episodeRewards = [Double](repeating: 0, count: vector.numEnvs)
-        var episodeLengths = [Int](repeating: 0, count: vector.numEnvs)
+        var obs = try await vector.reset(
+            seed: environmentSeed(randomSeed, timesteps: timesteps), isolation: self)
+        var episodeRewards = [Double](repeating: 0, count: vector.count)
+        var episodeLengths = [Int](repeating: 0, count: vector.count)
         var frames = 0
         var episodesSinceTrain = 0
         var stepsSinceTrain = 0
@@ -89,22 +70,17 @@ extension ValueOffPolicyTraining {
             try Task.checkCancellation()
             await runWaitingCalls()
             guard shouldContinue else { break }
-            let actions = try valueActions(obs: obs, count: vector.numEnvs, frame: frames)
-            let typedActions = try actions.actions.map(Environment.Action.policyValue)
-            let result = try vector.step(typedActions)
-            let nextObs = try encode(
-                result.observations.indices.map {
-                    result.finalObservations[$0] ?? result.observations[$0]
-                })
+            let actions = try valueActions(obs: obs, count: vector.count, frame: frames)
+            let result = try await vector.step(actions.actions, isolation: self)
             try buffer?.addBatch(
                 obs: obs,
-                actions: actions.replay.reshaped([vector.numEnvs, -1], stream: .cpu),
+                actions: actions.replay.reshaped([vector.count, -1], stream: .cpu),
                 rewards: MLXArray(result.rewards.map(Float.init)),
-                nextObs: nextObs,
+                nextObs: result.nextObservations,
                 terminations: result.terminations,
                 truncations: result.truncations
             )
-            let dones = zip(result.terminations, result.truncations).map { $0 || $1 }
+            let dones = result.dones
             for index in dones.indices {
                 episodeRewards[index] += result.rewards[index]
                 episodeLengths[index] += 1
@@ -118,11 +94,10 @@ extension ValueOffPolicyTraining {
                 }
             }
             resetValueNoise(dones: dones)
-            // The next frame starts where this one ended, except in environments that were reset.
-            obs = dones.contains(true) ? try encode(result.observations) : nextObs
+            obs = result.observations
             let previousTimesteps = timesteps
-            timesteps += vector.numEnvs
-            try collectedTransitions(vector.numEnvs)
+            timesteps += vector.count
+            try collectedTransitions(vector.count)
             stepsSinceTrain += max(0, timesteps - max(previousTimesteps, config.learningStarts))
             frames += 1
             progressRemaining = max(0, 1 - Double(timesteps) / Double(totalTimesteps))
@@ -153,15 +128,6 @@ extension ValueOffPolicyTraining {
         }
         try await finishGradientRounds(callbacks: callbacks)
     }
-}
-
-/// Encodes one observation per environment the way the policy sees them everywhere else.
-func trainingInput(_ observations: [TensorValue<Float>], for space: any Space) throws -> MLXArray {
-    guard observations.allSatisfy({ $0.shape == space.shape }) else {
-        throw GymnazoError.invalidState(
-            "Training observations must match the policy observation shape.")
-    }
-    return try policyInput(observations, for: space)
 }
 
 func continuousValueActions(_ actions: MLXArray, replay: MLXArray, count: Int) -> ValueActionBatch {
