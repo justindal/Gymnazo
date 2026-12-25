@@ -51,3 +51,6 @@ jobs:
             -onlyUsePackageVersionsFromResolvedFile \
             -skipPackagePluginValidation \
             -parallel-testing-enabled NO
+
+      - name: compile the documented examples
+        run: python3 Tools/check_examples.py "$PWD/DerivedData"

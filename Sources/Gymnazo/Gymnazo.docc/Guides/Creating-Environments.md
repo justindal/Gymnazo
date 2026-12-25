@@ -70,6 +70,9 @@ Note: All observations and actions are `MLXArray`. For discrete actions, use `.i
 
 ``Gymnazo/checkEnv(_:skipRenderCheck:skipCloseCheck:)`` runs the same kind of checks as Gymnasium's `check_env`. It resets and steps the environment, so pass a fresh instance. A failed check throws ``EnvCheckError``, and allowed but questionable behavior comes back as warnings:
 
+<!-- example
+typealias MyEnv = CartPole
+-->
 ```swift
 let warnings = try Gymnazo.checkEnv(MyEnv())
 for warning in warnings {

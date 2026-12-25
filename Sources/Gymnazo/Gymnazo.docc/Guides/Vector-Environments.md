@@ -81,6 +81,9 @@ let envs = try await Gymnazo.makeVec(envFns: [
 
 Reset returns batched observations from all environments:
 
+<!-- example
+let syncEnv = try await Gymnazo.makeVec("CartPole", numEnvs: 4)
+-->
 ```swift
 let reset = try syncEnv.reset(seed: 42)
 let observations = reset.observations
@@ -94,6 +97,10 @@ let infos = reset.infos
 
 Step takes an array of actions, one `MLXArray` per environment, and returns batched results:
 
+<!-- example
+import Gymnazo
+let syncEnv = try await Gymnazo.makeVec("CartPole", numEnvs: 4)
+-->
 ```swift
 import MLX
 
@@ -116,6 +123,10 @@ When a sub-environment terminates, vector environments can handle the reset auto
 
 The environment resets on the _next_ step call. The final observation is preserved in the info dictionary:
 
+<!-- example
+let envFactories: [() -> any Env] = [{ CartPole() }, { CartPole() }]
+let actions = [1, 0].map { MLXArray(Int32($0)) }
+-->
 ```swift
 let env = try SyncVectorEnv(
     envFns: envFactories,
@@ -137,6 +148,9 @@ for (index, info) in result.infos.enumerated() {
 
 The environment resets immediately in the same step. The returned observation is from the new episode:
 
+<!-- example
+let envFactories: [() -> any Env] = [{ CartPole() }, { CartPole() }]
+-->
 ```swift
 let env = try SyncVectorEnv(
     envFns: envFactories,
@@ -148,6 +162,9 @@ let env = try SyncVectorEnv(
 
 No automatic reset. You must manually call `reset(seed:options:)` when environments terminate:
 
+<!-- example
+let envFactories: [() -> any Env] = [{ CartPole() }, { CartPole() }]
+-->
 ```swift
 let env = try SyncVectorEnv(
     envFns: envFactories,
@@ -159,6 +176,9 @@ let env = try SyncVectorEnv(
 
 Wrap a ``VectorEnv`` to change its observations, actions, or rewards across every sub-environment at once. The wrappers live in ``VectorWrappers`` and use Gymnasium's names, so `VectorWrappers.NormalizeObservation` is the vector counterpart of ``NormalizeObservation``. Each one has a chainable constructor on ``VectorEnv``:
 
+<!-- example
+let actions = (0..<8).map { _ in MLXArray([Float(0)]) }
+-->
 ```swift
 let envs = try await Gymnazo.makeVec("Pendulum", numEnvs: 8)
     .actionsClipped()
@@ -216,6 +236,9 @@ let frames = try envs.render().compactMap { $0?.image }  // 4 CGImages
 
 `VectorWrappers.RecordVideo` mirrors Gymnasium's vector `RecordVideo`. Each video frame tiles every slot into a grid whose shape is as close as possible to `videoAspectRatio` (only grids that use every cell are considered), or holds only the first slot with `recordFirstOnly: true`. Episodes are counted on the first slot, so `episodeTrigger` sees the first slot's episode index; `stepTrigger` sees the vector step index. Under ``AutoresetMode/sameStep`` the first slot's final frame is never rendered, so it is missing from the video. Call `close()` to finish the last file.
 
+<!-- example
+let videosURL = URL.temporaryDirectory.appending(path: "videos")
+-->
 ```swift
 let envs = try await Gymnazo.makeVec(
     "CartPole-v1", numEnvs: 6, options: ["render_mode": "rgb_array"]
@@ -228,6 +251,9 @@ let envs = try await Gymnazo.makeVec(
 
 Gymnasium's `call`, `get_attr` and `set_attr` reach into each sub-environment by name. Gymnazo uses closures and key paths instead, so the compiler checks every name and type:
 
+<!-- example
+let envs = try await Gymnazo.makeVec("CartPole", numEnvs: 4)
+-->
 ```swift
 // call: run any code on every sub-environment, mutating it in place.
 let observations = try envs.call { env in try env.reset(seed: 7, options: nil).obs }
@@ -346,6 +372,9 @@ Use `AsyncVectorEnv` when an existing compatibility `Env` integration requires i
 
 Both vector environments expose useful properties:
 
+<!-- example
+let env = try await Gymnazo.makeVec("CartPole", numEnvs: 4)
+-->
 ```swift
 env.numEnvs                  // Number of sub-environments
 env.singleObservationSpace   // Observation space of one env

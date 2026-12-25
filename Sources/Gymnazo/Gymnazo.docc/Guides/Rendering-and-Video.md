@@ -49,6 +49,9 @@ To write frames you already collected, use ``saveVideo(frames:videoFolder:fps:fo
 
 ``HumanRendering`` turns an `rgb_array` environment into a `human` one. It publishes each frame to a ``FrameStream``, and ``FrameStreamView`` displays that stream in SwiftUI. This is Gymnazo's counterpart to Gymnasium's pygame window.
 
+<!-- example
+import SwiftUI
+-->
 ```swift
 let stream = FrameStream()
 var env = try CartPole(renderMode: .rgbArray).humanRendered(stream: stream)
@@ -71,6 +74,7 @@ The separate `GymnazoRealityKit` library has live 3D views of two environments, 
 
 Add the library to your target beside `Gymnazo`:
 
+<!-- example: skip -->
 ```swift
 .product(name: "GymnazoRealityKit", package: "Gymnazo")
 ```

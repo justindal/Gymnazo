@@ -32,6 +32,9 @@ try await model.learn(totalTimesteps: 50_000, callbacks: nil)
 
 Configure DQN with ``DQNConfig``:
 
+<!-- example
+var env = try await Gymnazo.make("CartPole")
+-->
 ```swift
 let model = try DQN(
     env: env,
@@ -76,6 +79,9 @@ try await model.learn(totalTimesteps: 100_000, callbacks: nil)
 
 Configure SAC with ``OffPolicyConfig`` and ``SACNetworksConfig``:
 
+<!-- example
+var env = try await Gymnazo.make("Pendulum")
+-->
 ```swift
 let model = try SAC(
     env: env,
@@ -131,6 +137,9 @@ try await model.learn(totalTimesteps: 100_000, callbacks: nil)
 
 Configure TD3 with ``OffPolicyConfig``, ``TD3PolicyConfig``, and ``TD3AlgorithmConfig``:
 
+<!-- example
+var env = try await Gymnazo.make("Pendulum")
+-->
 ```swift
 let model = try TD3(
     env: env,
@@ -181,6 +190,9 @@ try await agent.learn(totalTimesteps: 100_000, callbacks: nil)
 
 All algorithms accept ``LearnCallbacks`` for monitoring training progress and controlling execution. This is useful for updating UI during training.
 
+<!-- example
+let model = try DQN(env: try await Gymnazo.make("CartPole"))
+-->
 ```swift
 let callbacks = LearnCallbacks(
     onStep: { currentTimestep, totalTimesteps, _ in
@@ -204,6 +216,10 @@ try await model.learn(totalTimesteps: 50_000, callbacks: callbacks)
 
 `learn` also accepts ``Callback`` objects and a ``Logger``. Callbacks run on the agent between steps, so they can evaluate or save it while it trains:
 
+<!-- example
+let folder = URL.temporaryDirectory.appending(path: "logs")
+let model = try DQN(env: try await Gymnazo.make("CartPole"))
+-->
 ```swift
 let evaluation = EvalCallback(
     evalEnv: try await Gymnazo.make("CartPole"),
@@ -231,6 +247,9 @@ To write your own, implement ``Callback`` and keep the ``TrainingAgent`` from `o
 
 `evaluate()` returns an ``EvaluationResult`` with the mean reward, spread and episode lengths:
 
+<!-- example
+let model = try DQN(env: try await Gymnazo.make("CartPole"))
+-->
 ```swift
 let result = try await model.evaluate(episodes: 10)
 print(result.meanReward)
@@ -238,6 +257,9 @@ print(result.meanReward)
 
 ``EvaluateCallbacks`` can be used with the `evaluate()` method. Note that its `onStep` closure takes no arguments:
 
+<!-- example
+let model = try DQN(env: try await Gymnazo.make("CartPole"))
+-->
 ```swift
 let evalCallbacks = EvaluateCallbacks(
     onStep: {
@@ -258,6 +280,9 @@ All algorithms support saving and loading checkpoints, including model weights, 
 
 ### Saving
 
+<!-- example
+let model = try DQN(env: try await Gymnazo.make("CartPole"))
+-->
 ```swift
 let saveURL = URL.documentsDirectory.appending(path: "my-agent")
 try await model.save(to: saveURL)
@@ -265,24 +290,38 @@ try await model.save(to: saveURL)
 
 ### Loading
 
+<!-- example
+let saveURL = URL.temporaryDirectory.appending(path: "my-agent")
+var env = try await Gymnazo.make("CartPole")
+-->
 ```swift
 let dqn = try await DQN.load(from: saveURL, env: env)
 ```
 
 ``SAC`` and ``PPO`` checkpoints can be loaded without an environment. Algorithms with a replay buffer can skip it:
 
+<!-- example
+let saveURL = URL.temporaryDirectory.appending(path: "my-agent")
+-->
 ```swift
 let sac = try await SAC.load(from: saveURL, includeBuffer: false)
 ```
 
 Loading a ``TabularAgent`` doesn't need `await`:
 
+<!-- example
+let saveURL = URL.temporaryDirectory.appending(path: "my-agent")
+var env = try await Gymnazo.make("FrozenLake")
+-->
 ```swift
 let agent = try TabularAgent.load(from: saveURL, env: env)
 ```
 
 The environment is optional for the deep RL algorithms. An agent loaded without one can choose actions, and `setEnv(_:)` adds an environment for training later:
 
+<!-- example
+let saveURL = URL.temporaryDirectory.appending(path: "my-agent")
+-->
 ```swift
 let model = try await DQN.load(from: saveURL)
 let action = try await model.act(observation: [0.01, -0.02, 0.03, 0.04])
@@ -294,6 +333,10 @@ Loading throws ``PersistenceError`` when the checkpoint does not fit `env`, such
 
 ### Resuming Training
 
+<!-- example
+let saveURL = URL.temporaryDirectory.appending(path: "my-agent")
+var env = try await Gymnazo.make("CartPole")
+-->
 ```swift
 let model = try await DQN.load(from: saveURL, env: env)
 try await model.learn(totalTimesteps: 50_000, callbacks: nil, resetProgress: false)
@@ -307,6 +350,9 @@ The optimizer continues from its saved moments. Checkpoints from earlier version
 
 A checkpoint includes the running statistics of the ``NormalizeObservation`` and ``NormalizeReward`` wrappers around the agent's environment. Pass an environment with the same wrappers to `load` and they continue with those statistics:
 
+<!-- example
+let saveURL = URL.temporaryDirectory.appending(path: "my-agent")
+-->
 ```swift
 let env = try await Gymnazo.make("Pendulum").observationsNormalized()
 let model = try await SAC.load(from: saveURL, env: env)
@@ -316,6 +362,10 @@ let model = try await SAC.load(from: saveURL, env: env)
 
 An environment set later with `setEnv(_:)` keeps its own statistics. Vectors passed to `learn(environments:)` are not part of the checkpoint, so copy their statistics yourself. ``NormalizationStatistics`` is `Codable`, so you can also store them:
 
+<!-- example
+let trainingEnvs = try await Gymnazo.makeValueVec("Pendulum", numEnvs: 2).observationsNormalized()
+let evaluationEnvs = try await Gymnazo.makeValueVec("Pendulum", numEnvs: 2).observationsNormalized()
+-->
 ```swift
 let statistics = await trainingEnvs.statistics
 try await evaluationEnvs.setStatistics(statistics)

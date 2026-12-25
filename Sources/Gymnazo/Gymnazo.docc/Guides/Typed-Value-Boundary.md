@@ -96,6 +96,10 @@ Use the chainable wrapper helpers `observationsReshaped(to:)`, `maxAndSkip(_:)`,
 
 With the ``Env`` API, materialize an observation to hand it to an agent. A `MaterializedArray` is evaluated, immutable, and `Sendable`, so it crosses into the agent without a copy and keeps its shape and dtype:
 
+<!-- example
+var env = try await Gymnazo.make("CartPole")
+let agent = try DQN(env: try await Gymnazo.make("CartPole"))
+-->
 ```swift
 let reset = try env.reset(seed: 42)
 let action = try await agent.act(observation: reset.obs.materialized())
