@@ -43,6 +43,7 @@ extension Module {
 
     func loadWeights(from url: URL) throws {
         let loaded = try MLX.loadArrays(url: url)
+        try requireCustomExtractorWeights(in: loaded, file: url.lastPathComponent)
         do {
             try self.update(
                 parameters: ModuleParameters.unflattened(loaded),
@@ -53,5 +54,20 @@ extension Module {
                 "\(url.lastPathComponent) does not fit the network for this environment: \(error)")
         }
         eval(self.parameters())
+    }
+
+    /// Throws unless `weights` has every weight of the custom features extractors.
+    ///
+    /// Without this, layers that were added after the agent was saved would keep random weights.
+    private func requireCustomExtractorWeights(
+        in weights: [String: MLXArray], file: String
+    ) throws {
+        for (path, module) in namedModules() where isCustomFeaturesExtractor(module) {
+            for (key, _) in module.parameters().flattened(prefix: path) where weights[key] == nil {
+                throw PersistenceError.invalidCheckpoint(
+                    "\(file) has no weights for \(key). The features extractor has changed since "
+                        + "the agent was saved.")
+            }
+        }
     }
 }

@@ -59,6 +59,7 @@ extension DQN {
     private static func checkFeaturesExtractorWeights(
         of policy: DQNPolicy, in directory: URL
     ) throws {
+        guard !isCustomFeaturesExtractor(policy.featuresExtractor) else { return }
         let saved = try MLX.loadArrays(
             url: directory.appendingPathComponent(CheckpointFiles.policy))
         let hasEveryWeight = policy.parameters().flattened().allSatisfy { key, _ in

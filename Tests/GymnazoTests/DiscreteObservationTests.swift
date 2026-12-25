@@ -6,11 +6,6 @@ import Testing
 
 @Suite("Discrete observations", .serialized)
 struct DiscreteObservationTests {
-    private func features(_ extractor: any FeaturesExtractor, _ obs: MLXArray) throws -> MLXArray {
-        let layer = try #require(extractor as? any UnaryLayer)
-        return layer(obs)
-    }
-
     @Test(arguments: [FeaturesExtractorConfig.auto, .flatten])
     func discreteObservationsAreOneHotEncoded(config: FeaturesExtractorConfig) throws {
         let extractor = try config.make(
@@ -18,15 +13,15 @@ struct DiscreteObservationTests {
         )
         #expect(extractor.featuresDim == 4)
 
-        let single = try features(extractor, MLXArray(Int32(3)))
+        let single = extractor(MLXArray(Int32(3)))
         #expect(single.shape == [1, 4])
         #expect(single.asArray(Float.self) == [0, 1, 0, 0])
 
-        let batch = try features(extractor, MLXArray([Int32(2), 5], [2, 1]))
+        let batch = extractor(MLXArray([Int32(2), 5], [2, 1]))
         #expect(batch.shape == [2, 4])
         #expect(batch.asArray(Float.self) == [1, 0, 0, 0, 0, 0, 0, 1])
 
-        let typed = try features(extractor, MLXArray([Float(4)], [1, 1]))
+        let typed = extractor(MLXArray([Float(4)], [1, 1]))
         #expect(typed.asArray(Float.self) == [0, 0, 1, 0])
     }
 
@@ -37,11 +32,11 @@ struct DiscreteObservationTests {
         )
         #expect(extractor.featuresDim == 5)
 
-        let single = try features(extractor, MLXArray([Int32(1), 3]))
+        let single = extractor(MLXArray([Int32(1), 3]))
         #expect(single.shape == [1, 5])
         #expect(single.asArray(Float.self) == [0, 1, 0, 0, 1])
 
-        let batch = try features(extractor, MLXArray([Int32(1), 2, 0, 1], [2, 2]))
+        let batch = extractor(MLXArray([Int32(1), 2, 0, 1], [2, 2]))
         #expect(batch.shape == [2, 5])
         #expect(batch.asArray(Float.self) == [0, 1, 0, 1, 0, 1, 0, 1, 0, 0])
     }

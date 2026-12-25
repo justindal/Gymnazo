@@ -17,7 +17,7 @@ private func convOut(
 /// Nature 518.7540 (2015)
 /// `NatureCNN` is a convolutional feature extractor intended for image observations.
 /// It maps an input image tensor to a fixed-size latent feature vector.
-public final class NatureCNN: Module, UnaryLayer, FeaturesExtractor {
+public final class NatureCNN: Module, FeaturesExtractor {
     public let featuresDim: Int
     private let normalizedImage: Bool
     private let expectedShape: [Int]

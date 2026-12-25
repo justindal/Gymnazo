@@ -7,7 +7,7 @@ public protocol FlattenableSpace {
 }
 
 /// Flattens the input, used as a placeholder when feature extraction is not needed.
-public class FlattenExtractor: Module, UnaryLayer, FeaturesExtractor {
+public class FlattenExtractor: Module, FeaturesExtractor {
     public let featuresDim: Int
 
     /// Creates an extractor that outputs `featuresDim` features.
