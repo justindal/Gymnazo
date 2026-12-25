@@ -37,6 +37,7 @@ Create any of them by id with ``Gymnazo/make(_:renderMode:maxEpisodeSteps:autore
 - <doc:FlappyBird-Environment>
 - <doc:Snake-Environment>
 - <doc:TwentyFortyEight-Environment>
+- <doc:FallingBlocks-Environment>
 - <doc:MetroRunner-Environment>
 
 ### Environment Types
@@ -63,5 +64,6 @@ Create any of them by id with ``Gymnazo/make(_:renderMode:maxEpisodeSteps:autore
 - ``FlappyBird``
 - ``Snake``
 - ``TwentyFortyEight``
+- ``FallingBlocks``
 - ``MetroRunner``
 - ``MetroRunnerValueEnvironment``

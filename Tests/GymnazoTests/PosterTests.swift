@@ -45,6 +45,7 @@ struct PosterTests {
         let bird = try await Self.snapshot("FlappyBird", FlappyBirdSnapshot.self)
         let bricks = try await Self.snapshot("BrickBreaker", BrickBreakerSnapshot.self)
         let tiles = try await Self.snapshot("2048", TwentyFortyEightSnapshot.self)
+        let blocks = try await Self.snapshot("FallingBlocks", FallingBlocksSnapshot.self)
         let lake = try await Self.snapshot("FrozenLake8x8", FrozenLakeRenderSnapshot.self)
         let cards = try await Self.snapshot("Blackjack", BlackjackRenderSnapshot.self)
         let cliff = try await Self.snapshot("CliffWalking", CliffWalkingRenderSnapshot.self)
@@ -63,6 +64,7 @@ struct PosterTests {
             ("FlappyBird", Poster.wide, { Poster.draw(flappyBird: bird, on: $0) }),
             ("BrickBreaker", Poster.wide, { Poster.draw(brickBreaker: bricks, on: $0) }),
             ("2048", Poster.square, { Poster.draw(twentyFortyEight: tiles, on: $0) }),
+            ("FallingBlocks", Poster.square, { Poster.draw(fallingBlocks: blocks, on: $0) }),
             (
                 "FrozenLake", Poster.frozenLakeSize(rows: lake.rows, cols: lake.cols),
                 { Poster.draw(frozenLake: lake, on: $0) }
