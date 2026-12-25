@@ -272,23 +272,53 @@ Gymnazo includes common reinforcement learning algorithm implementations inspire
 An agent takes ownership of its environment, so make a new one for each agent:
 
 ```swift
-import Foundation
 import Gymnazo
-
-let model = try DQN(env: try await Gymnazo.make("CartPole"))
-try await model.learn(totalTimesteps: 50_000, callbacks: nil)
 
 let ppo = try PPO(
     env: try await Gymnazo.make("CartPole"),
     config: PPOConfig(nSteps: 128, batchSize: 32, nEpochs: 4)
 )
-try await ppo.learn(totalTimesteps: 50_000, callbacks: nil)
+try await ppo.learn(totalTimesteps: 100_000, callbacks: nil)
 
-// save and load checkpoints
-let url = URL.documentsDirectory.appending(path: "my-agent")
-try await model.save(to: url)
-let loaded = try await DQN.load(from: url, env: try await Gymnazo.make("CartPole"))
+let action = try await ppo.act(observation: [0, 0, 0.05, 0])
 ```
+
+DQN can get worse while it trains, so evaluate it regularly and keep the best agent:
+
+```swift
+import Foundation
+import Gymnazo
+
+let bestURL = URL.documentsDirectory.appending(path: "cartpole")
+let evaluation = EvalCallback(
+    evalEnv: try await Gymnazo.make("CartPole"),
+    config: EvalCallbackConfig(evalFreq: 5_000, nEvalEpisodes: 10),
+    bestModelSavePath: bestURL
+)
+
+let dqn = try DQN(
+    env: try await Gymnazo.make("CartPole"),
+    learningRate: ConstantLearningRate(2.3e-3),
+    policyConfig: DQNPolicyConfig(netArch: [256, 256]),
+    config: DQNConfig(
+        bufferSize: 100_000,
+        learningStarts: 1_000,
+        batchSize: 64,
+        trainFrequency: TrainFrequency(frequency: 256, unit: .step),
+        gradientSteps: .fixed(128),
+        targetUpdateInterval: 10,
+        explorationFraction: 0.16,
+        explorationFinalEps: 0.04
+    )
+)
+try await dqn.learn(totalTimesteps: 50_000, callbacks: [evaluation])
+
+let best = try await DQN.load(from: bestURL)
+```
+
+Both reach 500 out of 500, the best score, on every seed tried: five for PPO, and ten for DQN. On an M4 Pro, PPO takes about 50 seconds and DQN about 30 in a Release build. The guide linked below has scores for SAC and TD3.
+
+Save an agent at any time with `save(to:)`, and load it with `load(from:)`.
 
 Checkpoint loaders accept replacement learning settings while preserving learned
 weights, policy architecture, and step counters. Continue toward a new total step

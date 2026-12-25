@@ -33,6 +33,7 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 - image agents scale pixels given to `act` as `[Float]`
 - dqn, sac and td3 take 17% to 21% less time per step, and more when `onTrain` is used
 - every documented example compiles
+- the dqn and ppo examples in the readme reach the best score on CartPole, and the reinforcement learning guide lists scores and training times
 
 ## [v0.16.2](https://github.com/justindal/Gymnazo/compare/v0.16.1...v0.16.2) (2026-12-25)
 
