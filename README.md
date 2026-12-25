@@ -18,7 +18,7 @@ Gymnazo is a reinforcement learning toolkit written in Swift for Apple platforms
 - Apple Silicon (M-series or A-series chips)
 - Swift 6.0+
 
-MLX doesn't run in the iOS Simulator, so run environments and agents that use `MLXArray` on a Mac or a device. Typed environments such as `CartPoleValueEnvironment` also run in the Simulator.
+MLX doesn't run in the iOS Simulator, so run environments and agents that use `MLXArray` on a Mac or a device. In the Simulator, `Gymnazo.make` and the agents throw `GymnazoError.unsupportedPlatform`, but creating a `Box` yourself stops the process. Typed environments such as `CartPoleValueEnvironment` also run in the Simulator.
 
 ## Installation
 

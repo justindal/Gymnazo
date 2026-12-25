@@ -85,6 +85,7 @@ extension DQN {
         config overrideConfig: DQNConfig? = nil,
         learningRate overrideLearningRate: (any LearningRateSchedule)? = nil
     ) async throws -> DQN {
+        try requireMLX()
         let checkpoint = try AlgorithmCheckpoint.read(from: directory)
 
         guard checkpoint.algorithmKind == .dqn else {

@@ -79,6 +79,7 @@ extension SAC {
         config overrideConfig: OffPolicyConfig? = nil,
         learningRate overrideLearningRate: (any LearningRateSchedule)? = nil
     ) async throws -> SAC {
+        try requireMLX()
         let checkpoint = try AlgorithmCheckpoint.read(from: directory)
 
         guard checkpoint.algorithmKind == .sac else {

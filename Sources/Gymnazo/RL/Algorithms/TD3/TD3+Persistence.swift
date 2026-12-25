@@ -71,6 +71,7 @@ extension TD3 {
         config overrideConfig: OffPolicyConfig? = nil,
         learningRate overrideLearningRate: (any LearningRateSchedule)? = nil
     ) async throws -> TD3 {
+        try requireMLX()
         let checkpoint = try AlgorithmCheckpoint.read(from: directory)
 
         guard checkpoint.algorithmKind == .td3 else {
