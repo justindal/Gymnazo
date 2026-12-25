@@ -82,6 +82,8 @@ public struct Graph<NodeSpace: TensorSpace, EdgeSpace: TensorSpace>: Space, AnyG
     ///   - maxEdges: Maximum number of edges in padded samples.
     ///   - allowSelfLoops: Whether sampled edges may connect a node to itself.
     ///   - directed: Whether edges are directed.
+    /// - Precondition: `maxNodes` and `maxEdges` are not negative, and `maxEdges` is 0 when `maxNodes`
+    ///   is 0.
     public init(
         nodeSpace: NodeSpace,
         edgeSpace: EdgeSpace,

@@ -25,6 +25,10 @@ let ok = space.contains(action)
 let actionInt = action.item(Int.self)  // 0, 1, or 2
 ```
 
+## Invalid spaces
+
+Creating a space with invalid bounds, such as `Discrete(n: 0)` or a ``Box`` whose `high` is below its `low`, stops the process instead of throwing, because the bounds are usually written in the code. Check bounds that come from a file or from user input before you create the space.
+
 ## Common space types
 
 - ``Discrete``: discrete actions (sampled as scalar `MLXArray`)

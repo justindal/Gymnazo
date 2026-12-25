@@ -42,6 +42,21 @@ All environments use `MLXArray` for observations and actions. Actions from discr
 
 See <doc:Environments> to learn more about the included environments.
 
+### Names That Clash
+
+Gymnazo's types have short names such as `Env`, `Dict` and `Tuple`. When your code or another package has a type with the same name, write the module's name and two colons in front of it. This needs Swift 6.3 or later:
+
+```swift
+import Gymnazo
+
+struct Tuple {}
+
+let mine = Tuple()
+let space = Gymnazo::Tuple(Gymnazo::Discrete(n: 2), Gymnazo::Discrete(n: 3))
+```
+
+`Gymnazo.Tuple` with a dot doesn't work, because the module also contains a type named `Gymnazo`.
+
 ## The Environment Loop
 
 Interact with environments using the standard `reset()` and `step(_:)` methods:

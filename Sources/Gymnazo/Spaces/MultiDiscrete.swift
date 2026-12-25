@@ -19,6 +19,8 @@ public struct MultiDiscrete: Space {
     private let starts: [Int]
 
     /// Creates a space with `nvec[i]` values for element `i`, starting at `start[i]` (default 0).
+    ///
+    /// - Precondition: `nvec` is not empty, its counts are positive, and `start` has its shape.
     public init(_ nvec: [Int], start: [Int]? = nil) {
         let starts = start ?? [Int](repeating: 0, count: nvec.count)
         precondition(!nvec.isEmpty, "MultiDiscrete requires at least one dimension")
@@ -36,6 +38,8 @@ public struct MultiDiscrete: Space {
     }
 
     /// Creates a space with `nvec[i]` values for element `i`, starting at `start[i]` (default 0).
+    ///
+    /// - Precondition: `nvec` is not empty, its counts are positive, and `start` has its shape.
     public init(_ nvec: MLXArray, start: MLXArray? = nil) {
         let counts = nvec.asType(.int32).asArray(Int32.self).map(Int.init)
         let starts = (start ?? MLX.zeros(nvec.shape, dtype: .int32))
