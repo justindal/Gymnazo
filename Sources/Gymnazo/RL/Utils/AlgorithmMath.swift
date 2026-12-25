@@ -23,6 +23,16 @@ enum DQNMath {
             + (1 - dones.expandedDimensions(axis: -1)) * gamma * nextQ
     }
 
+    /// The value of the best next action, with shape `[batch, 1]`.
+    ///
+    /// With `onlineValues`, the action is the best one there, as in Double DQN.
+    static func nextQ(targetValues: MLXArray, onlineValues: MLXArray? = nil) -> MLXArray {
+        guard let onlineValues else {
+            return MLX.max(targetValues, axis: -1, keepDims: true)
+        }
+        return selectedQ(targetValues, actions: MLX.argMax(onlineValues, axis: -1))
+    }
+
     static func selectedQ(_ values: MLXArray, actions: MLXArray) -> MLXArray {
         let batch = actions.shape[0]
         let indices = MLXArray(Array(0..<Int32(batch)))

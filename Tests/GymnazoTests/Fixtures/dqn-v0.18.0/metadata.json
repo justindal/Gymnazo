@@ -1,0 +1,83 @@
+{
+  "algorithmKind" : "dqn",
+  "currentProgressRemaining" : 0,
+  "dqnActionSpace" : {
+    "kind" : "discrete",
+    "n" : 2,
+    "start" : 0
+  },
+  "dqnConfig" : {
+    "batchSize" : 4,
+    "bufferSize" : 16,
+    "explorationFinalEps" : 1,
+    "explorationFraction" : 0.1,
+    "explorationInitialEps" : 1,
+    "gamma" : 0.99,
+    "gradientSteps" : {
+      "fixed" : {
+        "_0" : 1
+      }
+    },
+    "handleTimeoutTermination" : true,
+    "learningStarts" : 4,
+    "maxGradNorm" : 10,
+    "optimizeMemoryUsage" : false,
+    "targetUpdateInterval" : 5,
+    "tau" : 1,
+    "trainFrequency" : {
+      "frequency" : 1,
+      "unit" : "step"
+    }
+  },
+  "dqnObservationSpace" : {
+    "dtype" : "float32",
+    "high" : [
+      1,
+      1,
+      1,
+      1
+    ],
+    "kind" : "box",
+    "low" : [
+      -1,
+      -1,
+      -1,
+      -1
+    ],
+    "shape" : [
+      4
+    ]
+  },
+  "dqnOptimizerConfig" : {
+    "optimizer" : {
+      "adam" : {
+        "beta1" : 0.9,
+        "beta2" : 0.999,
+        "eps" : 1e-08
+      }
+    }
+  },
+  "dqnPolicyConfig" : {
+    "activation" : "relu",
+    "featuresExtractor" : {
+      "flatten" : {
+
+      }
+    },
+    "netArch" : [
+      4
+    ],
+    "normalizeImages" : true
+  },
+  "explorationRate" : 1,
+  "learningRateSchedule" : {
+    "constant" : {
+      "value" : 0.01
+    }
+  },
+  "numGradientSteps" : 21,
+  "numTimesteps" : 24,
+  "seed" : 43,
+  "totalTimesteps" : 24,
+  "version" : "1.0"
+}

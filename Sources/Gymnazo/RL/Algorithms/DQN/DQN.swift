@@ -544,6 +544,7 @@ public actor DQN: QueuedAgent {
 
         let gamma = Float(config.gamma)
         let maxGradNorm = config.maxGradNorm.map { Float($0) }
+        let doubleQ = config.doubleQ
         let p = policy
         let t = targetPolicy
         let opt = optimizer
@@ -567,7 +568,8 @@ public actor DQN: QueuedAgent {
             let dones = args[4]
 
             let targetQValues = DQN.computeTargetQ(
-                target: t, nextObs: nextObs, rewards: rewards, dones: dones, gamma: gamma
+                target: t, online: doubleQ ? p : nil, nextObs: nextObs, rewards: rewards,
+                dones: dones, gamma: gamma
             )
             let detachedTargetQ = MLX.stopGradient(targetQValues)
 
@@ -586,21 +588,34 @@ public actor DQN: QueuedAgent {
         return step
     }
 
-    private static func computeTargetQ(
+    /// The learning target of each transition, with shape `[batch, 1]`.
+    ///
+    /// - Parameter online: The network that picks the next action, or `nil` for `target` itself.
+    static func computeTargetQ(
         target: DQNPolicy,
+        online: DQNPolicy?,
         nextObs: MLXArray,
         rewards: MLXArray,
         dones: MLXArray,
         gamma: Float
     ) -> MLXArray {
-        let nextQValues = target(obs: nextObs)
-        let nextQMax = MLX.max(nextQValues, axis: -1, keepDims: true)
+        let nextQ = DQNMath.nextQ(
+            targetValues: target(obs: nextObs),
+            onlineValues: online.map { valuesInEvaluationMode(of: $0, obs: nextObs) })
         return DQNMath.target(
             rewards: rewards,
             dones: dones,
-            nextQ: nextQMax,
+            nextQ: nextQ,
             gamma: gamma
         )
+    }
+
+    /// Computes Q-values without dropout, and leaves the network in the mode it was in.
+    private static func valuesInEvaluationMode(of policy: DQNPolicy, obs: MLXArray) -> MLXArray {
+        let wasTraining = policy.training
+        policy.setTrainingMode(false)
+        defer { policy.setTrainingMode(wasTraining) }
+        return policy(obs: obs)
     }
 
     private static func qNetLossAndMetrics(

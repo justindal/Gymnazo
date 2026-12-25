@@ -12,18 +12,38 @@ public struct DQNPolicyConfig: Sendable, Codable, Equatable {
     public var activation: ActivationConfig
     /// Whether image observations are divided by 255.
     public var normalizeImages: Bool
+    /// Whether the network estimates the value of a state and the advantage of each action apart.
+    ///
+    /// The two estimates share the hidden layers and add up to the Q-values, as in
+    /// [dueling networks](https://arxiv.org/abs/1511.06581).
+    public var dueling: Bool
 
     /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
         netArch: [Int] = [64, 64],
         featuresExtractor: FeaturesExtractorConfig = .auto,
         activation: ActivationConfig = .relu,
-        normalizeImages: Bool = true
+        normalizeImages: Bool = true,
+        dueling: Bool = false
     ) {
         self.netArch = netArch
         self.featuresExtractor = featuresExtractor
         self.activation = activation
         self.normalizeImages = normalizeImages
+        self.dueling = dueling
+    }
+
+    /// Decodes a configuration. Settings that an older checkpoint lacks get their default.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            netArch: try container.decode([Int].self, forKey: .netArch),
+            featuresExtractor: try container.decode(
+                FeaturesExtractorConfig.self, forKey: .featuresExtractor),
+            activation: try container.decode(ActivationConfig.self, forKey: .activation),
+            normalizeImages: try container.decode(Bool.self, forKey: .normalizeImages),
+            dueling: try container.decodeIfPresent(Bool.self, forKey: .dueling) ?? false
+        )
     }
 }
 
@@ -63,6 +83,11 @@ public struct DQNConfig: Sendable, Codable {
     public let handleTimeoutTermination: Bool
     /// Frame stacking applied inside the replay buffer, or `nil` for none.
     public let replayFrameStack: ReplayBuffer.Configuration.FrameStackConfig?
+    /// Whether the Q-network picks the next action that the target network scores.
+    ///
+    /// The target network does both by default, which tends to overrate actions. See
+    /// [Double DQN](https://arxiv.org/abs/1509.06461).
+    public let doubleQ: Bool
 
     /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
@@ -80,7 +105,8 @@ public struct DQNConfig: Sendable, Codable {
         maxGradNorm: Double? = 10.0,
         optimizeMemoryUsage: Bool = false,
         handleTimeoutTermination: Bool = true,
-        replayFrameStack: ReplayBuffer.Configuration.FrameStackConfig? = nil
+        replayFrameStack: ReplayBuffer.Configuration.FrameStackConfig? = nil,
+        doubleQ: Bool = false
     ) {
         self.bufferSize = bufferSize
         self.learningStarts = learningStarts
@@ -97,6 +123,33 @@ public struct DQNConfig: Sendable, Codable {
         self.optimizeMemoryUsage = optimizeMemoryUsage
         self.handleTimeoutTermination = handleTimeoutTermination
         self.replayFrameStack = replayFrameStack
+        self.doubleQ = doubleQ
+    }
+
+    /// Decodes a configuration. Settings that an older checkpoint lacks get their default.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            bufferSize: try container.decode(Int.self, forKey: .bufferSize),
+            learningStarts: try container.decode(Int.self, forKey: .learningStarts),
+            batchSize: try container.decode(Int.self, forKey: .batchSize),
+            tau: try container.decode(Double.self, forKey: .tau),
+            gamma: try container.decode(Double.self, forKey: .gamma),
+            trainFrequency: try container.decode(TrainFrequency.self, forKey: .trainFrequency),
+            gradientSteps: try container.decode(GradientSteps.self, forKey: .gradientSteps),
+            targetUpdateInterval: try container.decode(Int.self, forKey: .targetUpdateInterval),
+            explorationFraction: try container.decode(Double.self, forKey: .explorationFraction),
+            explorationInitialEps: try container.decode(
+                Double.self, forKey: .explorationInitialEps),
+            explorationFinalEps: try container.decode(Double.self, forKey: .explorationFinalEps),
+            maxGradNorm: try container.decodeIfPresent(Double.self, forKey: .maxGradNorm),
+            optimizeMemoryUsage: try container.decode(Bool.self, forKey: .optimizeMemoryUsage),
+            handleTimeoutTermination: try container.decode(
+                Bool.self, forKey: .handleTimeoutTermination),
+            replayFrameStack: try container.decodeIfPresent(
+                ReplayBuffer.Configuration.FrameStackConfig.self, forKey: .replayFrameStack),
+            doubleQ: try container.decodeIfPresent(Bool.self, forKey: .doubleQ) ?? false
+        )
     }
 
     /// Throws when a setting would stop the process or keep the agent from training.

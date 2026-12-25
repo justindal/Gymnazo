@@ -6,6 +6,7 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 
 - fix: train and evaluate ppo on continuous-action environments from `make`
 - feat: follow action masks in q-learning and sarsa
+- feat: add double and dueling dqn, both off by default
 - feat: add falling blocks environment
 - feat: add minesweeper environment
 
