@@ -121,13 +121,13 @@ final class MuJoCoFrameRenderer {
 
     private static var shared: MuJoCoFrameRenderer?
 
-    private let renderer: RealityRenderer
+    let renderer: RealityRenderer
     private let stage = MuJoCoStage()
     private let texture: any MTLTexture
     private let finished: any MTLSharedEvent
     private var frame: UInt64 = 0
 
-    private init() throws {
+    init() throws {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .rgba8Unorm_srgb,
             width: Self.width,
@@ -148,7 +148,7 @@ final class MuJoCoFrameRenderer {
         renderer.entities.append(stage.root)
         renderer.activeCamera = stage.camera
         renderer.cameraSettings.colorBackground = .color(
-            CGColor(red: 0.92, green: 0.95, blue: 0.98, alpha: 1))
+            CGColor(srgbRed: 0.92, green: 0.95, blue: 0.98, alpha: 1))
     }
 
     /// Draws a scene on the main thread, waiting for it when called from another one.
@@ -163,7 +163,7 @@ final class MuJoCoFrameRenderer {
         return try Thread.isMainThread ? draw() : DispatchQueue.main.sync(execute: draw)
     }
 
-    private func image(of scene: MuJoCoScene) throws -> CGImage {
+    func image(of scene: MuJoCoScene) throws -> CGImage {
         try stage.show(scene)
         frame += 1
         try renderer.updateAndRender(
@@ -188,7 +188,8 @@ final class MuJoCoFrameRenderer {
                 mipmapLevel: 0
             )
         }
-        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+        // RealityKit writes Display P3 values, whatever the texture's format says.
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.displayP3),
             let provider = CGDataProvider(data: pixels as CFData),
             let image = CGImage(
                 width: Self.width,

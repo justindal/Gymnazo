@@ -159,6 +159,22 @@ struct InvertedPendulumTests {
         try await Task.detached { try Self.expectMovingFrames() }.value
     }
 
+    /// Strong colors differ most between sRGB and the Display P3 values RealityKit writes.
+    @Test(arguments: [[255, 0, 0], [0, 255, 0], [0, 0, 255], [0, 179, 179]])
+    @MainActor
+    func framesKeepTheirColors(_ color: [Int]) throws {
+        let frames = try MuJoCoFrameRenderer()
+        let parts = color.map { CGFloat($0) / 255 }
+        frames.renderer.cameraSettings.colorBackground = .color(
+            CGColor(srgbRed: parts[0], green: parts[1], blue: parts[2], alpha: 1))
+
+        let image = try frames.image(of: MuJoCoScene(capsules: []))
+        let pixel = try #require(image.toMLXArray())[0, 0].asType(.int32).asArray(Int32.self)
+        for (drawn, expected) in zip(pixel, color) {
+            #expect(abs(Int(drawn) - expected) <= 3, "drew \(pixel) for \(color)")
+        }
+    }
+
     /// Draws the cart before and after a push and checks that both frames show different pixels.
     private static func expectMovingFrames() throws {
         var env = try InvertedPendulum(renderMode: .rgbArray)
