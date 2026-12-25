@@ -18,6 +18,25 @@ func requireTrainableObservations(_ space: any Space) throws {
     }
 }
 
+/// Throws unless `space` counts its actions from 0, as the agents do.
+func requireActionsFromZero(_ space: any Space) throws {
+    let base = (space as? AnySpace)?.base ?? space
+    let starts: [Int]
+    if let discrete = base as? Discrete {
+        starts = [discrete.start]
+    } else if let multiDiscrete = base as? MultiDiscrete {
+        starts = multiDiscrete.start.asArray(Int32.self).map(Int.init)
+    } else {
+        return
+    }
+    guard starts.allSatisfy({ $0 == 0 }) else {
+        throw GymnazoError.invalidConfiguration(
+            "Agents count actions from 0, but the action space starts at "
+                + "\(starts.count == 1 ? "\(starts[0])" : "\(starts)"). "
+                + "Use a space that starts at 0 and add the start in the environment's step.")
+    }
+}
+
 /// Throws unless `environment` has the spaces an agent was built for.
 func requireMatchingSpaces(
     of environment: any Env, observationSpace: any Space, actionSpace: any Space
@@ -25,6 +44,7 @@ func requireMatchingSpaces(
     try requireMatchingSpace(
         environment.observationSpace, agent: observationSpace, role: "observation")
     try requireMatchingSpace(environment.actionSpace, agent: actionSpace, role: "action")
+    try requireActionsFromZero(environment.actionSpace)
 }
 
 /// Throws unless both spaces have the same shape and, for ``Discrete``, the same size.
@@ -42,17 +62,20 @@ private func summary(of space: any Space) -> String {
     return "\(type(of: space))\(shape)"
 }
 
-/// Throws unless `observation` holds one observation from `space`.
+/// Returns `observation`, or throws unless it holds one observation from `space`.
 ///
-/// Training checks the first observation of an environment with this, because MLX stops the
-/// process when a network gets the wrong number of values.
-func requireObservation(_ observation: MLXArray, in space: any Space) throws {
+/// Training and evaluation check every observation of an environment with this, because MLX stops
+/// the process when a network gets the wrong number of values. It reads only the shape and the data
+/// type, so it does no GPU work.
+@discardableResult
+func requireObservation(_ observation: MLXArray, in space: any Space) throws -> MLXArray {
     try requireComputable(observation)
     let shape = space.shape ?? []
     guard observation.size == shape.reduce(1, *) else {
         throw GymnazoError.invalidState(
             "Expected an observation with shape \(shape), got \(observation.shape).")
     }
+    return observation
 }
 
 /// Throws for `float64` observations, which MLX can't compute with on the GPU.

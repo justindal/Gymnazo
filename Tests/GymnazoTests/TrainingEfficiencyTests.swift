@@ -161,7 +161,7 @@ struct TrainingEfficiencyTests {
 
     @Test
     func preparedRolloutPreservesSamplesAcrossEpochsAndPartialBatches() throws {
-        var buffer = RolloutBuffer(
+        var buffer = try RolloutBuffer(
             bufferSize: 3, observationSpace: Box(low: -10, high: 10, shape: [1]),
             actionSpace: Discrete(n: 2), numEnvs: 2
         )

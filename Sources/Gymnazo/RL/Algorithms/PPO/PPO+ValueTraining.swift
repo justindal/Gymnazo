@@ -40,7 +40,7 @@ extension PPO {
         var episodeStarts = [Float](repeating: 1, count: vector.numEnvs)
         var episodeRewards = [Double](repeating: 0, count: vector.numEnvs)
         var episodeLengths = [Int](repeating: 0, count: vector.numEnvs)
-        var rollout = RolloutBuffer(
+        var rollout = try RolloutBuffer(
             bufferSize: config.nSteps, observationSpace: policy.observationSpace,
             actionSpace: policy.actionSpace, numEnvs: vector.numEnvs
         )

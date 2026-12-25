@@ -395,10 +395,10 @@ struct BufferTests {
     }
 
     @Test
-    func rolloutFiniteStatsAndBatches() {
+    func rolloutFiniteStatsAndBatches() throws {
         let obsSpace = Box(low: -1.0, high: 1.0, shape: [3])
         let actSpace = Box(low: -1.0, high: 1.0, shape: [1])
-        var buffer = RolloutBuffer(
+        var buffer = try RolloutBuffer(
             bufferSize: 4,
             observationSpace: obsSpace,
             actionSpace: actSpace,
@@ -446,8 +446,8 @@ struct BufferTests {
     }
 
     @Test
-    func rolloutComputesGAEPerEnvironment() {
-        var buffer = RolloutBuffer(
+    func rolloutComputesGAEPerEnvironment() throws {
+        var buffer = try RolloutBuffer(
             bufferSize: 2,
             observationSpace: Box(low: -100, high: 100, shape: [1]),
             actionSpace: Discrete(n: 2),

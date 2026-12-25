@@ -28,14 +28,18 @@ public struct RolloutBuffer: RolloutBuffering {
     ///   - observationSpace: The observation space.
     ///   - actionSpace: The action space.
     ///   - numEnvs: The number of parallel environments.
+    /// - Throws: ``GymnazoError/invalidConfiguration(_:)`` unless `bufferSize` and `numEnvs` are
+    ///   positive.
     public init(
         bufferSize: Int,
         observationSpace: any Space,
         actionSpace: any Space,
         numEnvs: Int = 1
-    ) {
-        precondition(bufferSize > 0, "RolloutBuffer requires bufferSize > 0")
-        precondition(numEnvs > 0, "RolloutBuffer requires numEnvs > 0")
+    ) throws {
+        guard bufferSize > 0, numEnvs > 0 else {
+            throw GymnazoError.invalidConfiguration(
+                "bufferSize and numEnvs must be positive, got \(bufferSize) and \(numEnvs).")
+        }
         self.bufferSize = bufferSize
         self.observationSpace = observationSpace
         self.actionSpace = actionSpace

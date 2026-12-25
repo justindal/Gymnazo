@@ -65,9 +65,14 @@ func runEvaluation(
     render: Bool,
     action selectAction: (MLXArray) -> MLXArray
 ) throws -> EvaluationResult {
+    let space = env.observationSpace
+    func check(_ observation: MLXArray) throws -> MLXArray {
+        // Packed Dict and Tuple observations have no shape to compare with.
+        space.shape == nil ? observation : try requireObservation(observation, in: space)
+    }
     var recorder = EvaluationRecorder()
     for _ in 0..<episodes {
-        var obs = try env.reset().obs
+        var obs = try check(env.reset().obs)
         var done = false
         var reward: Double = 0
         var length = 0
@@ -80,7 +85,7 @@ func runEvaluation(
             reward += step.reward
             length += 1
             done = step.terminated || step.truncated
-            obs = step.obs
+            obs = try check(step.obs)
             success = step.info["is_success"]?.bool ?? success
 
             if render {

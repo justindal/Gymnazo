@@ -111,6 +111,7 @@ public actor PPO: QueuedAgent {
         seed: UInt64? = nil
     ) throws {
         try requireTrainableObservations(observationSpace)
+        try requireActionsFromZero(actionSpace)
         if config.useSDE && boxSpace(from: actionSpace) == nil {
             throw GymnazoError.invalidConfiguration("PPO useSDE requires a Box action space.")
         }
@@ -192,7 +193,7 @@ public actor PPO: QueuedAgent {
             throw GymnazoError.invalidState("PPO.learn requires an environment.")
         }
 
-        var rolloutBuffer = RolloutBuffer(
+        var rolloutBuffer = try RolloutBuffer(
             bufferSize: config.nSteps,
             observationSpace: policy.observationSpace,
             actionSpace: policy.actionSpace,
@@ -247,6 +248,7 @@ public actor PPO: QueuedAgent {
                 if PPOMath.shouldBootstrap(terminated: step.terminated, truncated: step.truncated) {
                     let finalObservation =
                         step.info[EnvInfoKey.finalObservation]?.cast(MLXArray.self) ?? step.obs
+                    try requireObservation(finalObservation, in: policy.observationSpace)
                     let bootstrapValue = policy.predictValues(obs: finalObservation)
                     terminalValue = Self.flatten(bootstrapValue).singletonValue(Float.self)
                 }
@@ -271,10 +273,11 @@ public actor PPO: QueuedAgent {
                     callbackRunner?.episodeEnded(reward: episodeReward, length: episodeLength)
                     episodeReward = 0.0
                     episodeLength = 0
-                    lastObs = try environment.reset().obs
+                    lastObs = try requireObservation(
+                        environment.reset().obs, in: policy.observationSpace)
                     lastEpisodeStart = 1.0
                 } else {
-                    lastObs = step.obs
+                    lastObs = try requireObservation(step.obs, in: policy.observationSpace)
                     lastEpisodeStart = 0.0
                 }
 
@@ -361,7 +364,7 @@ public actor PPO: QueuedAgent {
                 episodeReward += step.reward
                 episodeLength += 1
                 done = step.terminated || step.truncated
-                obs = step.obs
+                obs = try requireObservation(step.obs, in: policy.observationSpace)
                 episodeSuccess = step.info["is_success"]?.bool ?? episodeSuccess
 
                 if let onSnapshot = callbacks?.onSnapshot {
