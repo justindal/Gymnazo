@@ -16,37 +16,57 @@ Five algorithms are supported:
 | ``TD3`` | Twin Delayed DDPG | Continuous | MountainCarContinuous, Pendulum, robotics |
 | ``TabularAgent`` | Q-Learning / SARSA | Discrete (small) | FrozenLake, Taxi, CliffWalking |
 
+## What to expect
+
+These runs show whether your setup works. Each row is the first example of that algorithm in this guide on five seeds, trained in a Release build on an M4 Pro, then scored on 100 episodes. Debug builds are about six times slower.
+
+| Agent | Environment | Steps | Mean score of each seed | Time per run |
+|-------|-------------|-------|-------------------------|--------------|
+| ``DQN``, best agent | CartPole | 50,000 | 500, 500, 500, 500, 500 | 26 to 36 s |
+| ``PPO`` | CartPole | 100,000 | 500, 500, 500, 500, 500 | 47 to 70 s |
+| ``SAC`` | Pendulum | 20,000 | -130, -143, -153, -147, -130 | 51 to 64 s |
+| ``TD3`` | Pendulum | 20,000 | -133, -146, -153, -146, -129 | 32 to 67 s |
+
+500 is the best score in CartPole. In Pendulum, scores are never above 0, and an agent that swings the pendulum up and keeps it there gets about -150.
+
 ## DQN (Deep Q-Network)
 
 ``DQN`` is an off-policy algorithm for discrete action spaces. It uses a replay buffer and a target network for stable training.
 
-```swift
-import Gymnazo
-
-let env = try await Gymnazo.make("CartPole")
-
-let model = try DQN(env: env)
-
-try await model.learn(totalTimesteps: 50_000, callbacks: nil)
-```
-
-Configure DQN with ``DQNConfig``:
-
 <!-- example
-var env = try await Gymnazo.make("CartPole")
+let bestURL = URL.temporaryDirectory.appending(path: "cartpole")
 -->
 ```swift
+import Foundation
+import Gymnazo
+
+let evaluation = EvalCallback(
+    evalEnv: try await Gymnazo.make("CartPole"),
+    config: EvalCallbackConfig(evalFreq: 5_000, nEvalEpisodes: 10),
+    bestModelSavePath: bestURL
+)
+
 let model = try DQN(
-    env: env,
-    learningRate: ConstantLearningRate(1e-4),
+    env: try await Gymnazo.make("CartPole"),
+    learningRate: ConstantLearningRate(2.3e-3),
+    policyConfig: DQNPolicyConfig(netArch: [256, 256]),
     config: DQNConfig(
+        bufferSize: 100_000,
+        learningStarts: 1_000,
         batchSize: 64,
-        gamma: 0.99,
-        explorationFraction: 0.2,
-        explorationFinalEps: 0.05
+        trainFrequency: TrainFrequency(frequency: 256, unit: .step),
+        gradientSteps: .fixed(128),
+        targetUpdateInterval: 10,
+        explorationFraction: 0.16,
+        explorationFinalEps: 0.04
     )
 )
+try await model.learn(totalTimesteps: 50_000, callbacks: [evaluation])
+
+let best = try await DQN.load(from: bestURL)
 ```
+
+DQN can get worse while it trains, so ``EvalCallback`` scores the agent every 5,000 steps and saves the best one. On ten seeds, the last agent scored between 103 and 500, and the best one always 500. The settings come from [RL Baselines3 Zoo](https://github.com/DLR-RM/rl-baselines3-zoo/blob/master/hyperparams/dqn.yml). `DQN(env:)` without settings uses the defaults of Stable-Baselines3, which are made for images and score poorly on CartPole.
 
 `targetUpdateInterval` counts environment steps between target network updates, not gradient steps.
 
@@ -74,7 +94,7 @@ let env = try await Gymnazo.make("Pendulum")
 
 let model = try SAC(env: env)
 
-try await model.learn(totalTimesteps: 100_000, callbacks: nil)
+try await model.learn(totalTimesteps: 20_000, callbacks: nil)
 ```
 
 Configure SAC with ``OffPolicyConfig`` and ``SACNetworksConfig``:
@@ -132,7 +152,7 @@ let env = try await Gymnazo.make("Pendulum")
 
 let model = try TD3(env: env)
 
-try await model.learn(totalTimesteps: 100_000, callbacks: nil)
+try await model.learn(totalTimesteps: 20_000, callbacks: nil)
 ```
 
 Configure TD3 with ``OffPolicyConfig``, ``TD3PolicyConfig``, and ``TD3AlgorithmConfig``:
