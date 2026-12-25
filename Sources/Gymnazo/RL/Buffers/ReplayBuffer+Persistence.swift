@@ -14,6 +14,8 @@ struct ReplayBufferMetadata: Codable {
     let numEnvs: Int
     /// `nil` in files from v0.18 and earlier, which have no masks.
     let hasNextActionMasks: Bool?
+    /// `nil` in files from v0.18 and earlier, which don't say where a run started.
+    let runs: [ReplayRuns.Run]?
 }
 
 extension ReplayBuffer: BufferPersisting {
@@ -54,7 +56,8 @@ extension ReplayBuffer: BufferPersisting {
             isFull: isBufferFull,
             count: n,
             numEnvs: numEnvs,
-            hasNextActionMasks: nextActionMasks != nil
+            hasNextActionMasks: nextActionMasks != nil,
+            runs: runs.saved(count: n)
         )
 
         let encoder = JSONEncoder()
@@ -107,6 +110,8 @@ extension ReplayBuffer: BufferPersisting {
 
         position = meta.position
         isBufferFull = meta.isFull
+        runs = ReplayRuns(
+            runs: meta.runs ?? [.init(start: 0, numEnvs: meta.numEnvs)], count: meta.count)
     }
 
     private func validateMetadata(_ meta: ReplayBufferMetadata) throws {
@@ -124,6 +129,14 @@ extension ReplayBuffer: BufferPersisting {
         }
         guard (0..<bufferSize).contains(meta.position) else {
             throw PersistenceError.invalidCheckpoint("position out of range")
+        }
+        if let runs = meta.runs {
+            let starts = runs.map(\.start)
+            guard starts.first == 0, zip(starts, starts.dropFirst()).allSatisfy(<),
+                starts.allSatisfy({ $0 <= meta.count }), runs.allSatisfy({ $0.numEnvs >= 0 })
+            else {
+                throw PersistenceError.invalidCheckpoint("runs out of order")
+            }
         }
     }
 
