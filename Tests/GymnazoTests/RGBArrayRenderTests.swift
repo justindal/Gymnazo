@@ -32,6 +32,7 @@ struct RGBArrayRenderTests {
         Case(id: "FlappyBird", size: nil),
         Case(id: "Snake", size: nil),
         Case(id: "2048", size: nil),
+        Case(id: "FallingBlocks", size: (390, 420)),
         Case(id: "CarRacing", size: nil),
         Case(id: "CarRacingDiscrete", size: nil),
     ]

@@ -330,6 +330,16 @@ public actor ValueGymnazoRegistry {
         )
         install(
             ValueEnvSpec(
+                id: "FallingBlocks",
+                entryPoint: Self.fallingBlocksEntryPoint(id: "FallingBlocks"),
+                displayName: "Falling Blocks",
+                description: "Place falling pieces so that they fill and clear whole lines.",
+                category: .arcade,
+                maxEpisodeSteps: 1_000
+            )
+        )
+        install(
+            ValueEnvSpec(
                 id: "LunarLander",
                 entryPoint: Self.lunarLanderEntryPoint(
                     id: "LunarLander",
@@ -428,6 +438,23 @@ public actor ValueGymnazoRegistry {
         { options in
             try EnvOptionParser.validate(options, supported: [], environment: "2048")
             return AnyValueEnvironment(id: id, try TwentyFortyEightValueEnvironment())
+        }
+    }
+
+    private static func fallingBlocksEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
+        { options in
+            try EnvOptionParser.validate(
+                options, supported: ["width", "height", "observes_board"],
+                environment: "FallingBlocks")
+            return AnyValueEnvironment(
+                id: id,
+                try FallingBlocksValueEnvironment(
+                    width: try EnvOptionParser.int(options, "width", default: 6),
+                    height: try EnvOptionParser.int(options, "height", default: 12),
+                    observesBoard: try EnvOptionParser.bool(
+                        options, "observes_board", default: false)
+                )
+            )
         }
     }
 

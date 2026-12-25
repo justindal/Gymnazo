@@ -220,5 +220,89 @@
             default: FrameColor(hex: 0x3B2140)
             }
         }
+
+        // MARK: Falling Blocks
+
+        static func draw(fallingBlocks snapshot: FallingBlocksSnapshot, on canvas: FrameCanvas) {
+            let columns = CGFloat(snapshot.width)
+            let rows = CGFloat(snapshot.height)
+            let cell = min(228 / columns, 364 / rows)
+            let board = CGRect(
+                x: 18 + (228 - cell * columns) / 2, y: (canvas.size.height - cell * rows) / 2,
+                width: cell * columns, height: cell * rows)
+            let pale = FrameColor(hex: 0xBFC7EE)
+
+            canvas.background(FrameColor(hex: 0x2E3566))
+            canvas.fill(
+                roundedRect: board.insetBy(dx: -6, dy: -6), radius: 10, FrameColor(hex: 0x1D2247))
+            for column in stride(from: 0, to: snapshot.width, by: 2) {
+                canvas.fill(
+                    CGRect(
+                        x: board.minX + CGFloat(column) * cell, y: board.minY, width: cell,
+                        height: board.height),
+                    FrameColor(hex: 0x232953))
+            }
+            for (index, piece) in snapshot.cells.enumerated() {
+                guard let piece else { continue }
+                let corner = CGPoint(
+                    x: board.minX + CGFloat(index % snapshot.width) * cell,
+                    y: board.minY + CGFloat(index / snapshot.width) * cell)
+                drawBlock(piece, at: corner, side: cell, on: canvas)
+            }
+
+            for (title, piece, y, side) in [
+                ("Now", snapshot.piece, 38, 26), ("Next", snapshot.nextPiece, 168, 20),
+            ] as [(String, FallingBlocksPiece, CGFloat, CGFloat)] {
+                canvas.text(
+                    title, centeredAt: CGPoint(x: 323, y: y), size: 17, pale, bold: true)
+                let shape = piece.turns[0]
+                let corner = CGPoint(
+                    x: 323 - CGFloat(shape.width) * side / 2,
+                    y: y + 50 - CGFloat(shape.height) * side / 2)
+                for block in shape.cells {
+                    drawBlock(
+                        piece,
+                        at: corner.offset(CGFloat(block.column) * side, CGFloat(block.row) * side),
+                        side: side, on: canvas)
+                }
+            }
+            canvas.text(
+                "Score", centeredAt: CGPoint(x: 323, y: 298), size: 17, pale, bold: true)
+            canvas.text(
+                "\(snapshot.score)", centeredAt: CGPoint(x: 323, y: 334), size: 40, .white,
+                bold: true)
+
+            if snapshot.isGameOver {
+                canvas.fill(
+                    roundedRect: board.insetBy(dx: -6, dy: -6), radius: 10,
+                    FrameColor(hex: 0x1D2247, alpha: 0.8))
+                canvas.text(
+                    "Game over", centeredAt: CGPoint(x: board.midX, y: board.midY), size: 26,
+                    .white, bold: true)
+            }
+        }
+
+        private static func drawBlock(
+            _ piece: FallingBlocksPiece, at corner: CGPoint, side: CGFloat, on canvas: FrameCanvas
+        ) {
+            let rect = CGRect(origin: corner, size: CGSize(width: side, height: side))
+                .insetBy(dx: side * 0.04, dy: side * 0.04)
+            canvas.fill(roundedRect: rect, radius: side * 0.2, blockColor(piece))
+            canvas.fill(
+                circle: CGPoint(x: rect.midX, y: rect.midY), radius: side * 0.17,
+                ink.opacity(0.16))
+        }
+
+        private static func blockColor(_ piece: FallingBlocksPiece) -> FrameColor {
+            switch piece {
+            case .i: red
+            case .o: FrameColor(hex: 0x9ED8E8)
+            case .t: yellow
+            case .s: FrameColor(hex: 0xF2A0B5)
+            case .z: FrameColor(hex: 0x7FB069)
+            case .j: FrameColor(hex: 0xF2913D)
+            case .l: FrameColor(hex: 0xFFF3C4)
+            }
+        }
     }
 #endif
