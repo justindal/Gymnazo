@@ -24,8 +24,9 @@ public struct Discrete: Space {
 
     public func contains(_ x: MLXArray) -> Bool {
         guard x.size == 1, x.dtype.isInteger else { return false }
-        let value = x.asType(.int64).singletonValue(Int64.self)
-        guard let val = Int(exactly: value) else { return false }
+        // Converting the array instead would wait for the GPU on every environment step.
+        let value = x.dtype == .uint64 ? Int(exactly: x.item(UInt64.self)) : x.item(Int.self)
+        guard let val = value else { return false }
         return (self.start..<(self.start + self.n)).contains(val)
     }
 
