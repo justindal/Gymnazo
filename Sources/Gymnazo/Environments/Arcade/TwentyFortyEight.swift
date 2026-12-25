@@ -4,7 +4,7 @@ import MLX
 ///
 /// Each action slides the tiles of a 4 × 4 board up, right, down or left, merging equal tiles.
 /// The reward is the sum of the tiles the move creates by merging, minus 1 when no move is left.
-/// See <doc:TwentyFortyEight>.
+/// See <doc:TwentyFortyEight-Environment>.
 public struct TwentyFortyEight: Env {
     public let actionSpace: any Space
     public let observationSpace: any Space

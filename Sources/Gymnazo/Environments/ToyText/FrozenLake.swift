@@ -123,7 +123,7 @@ public struct FrozenLakeRewardSchedule: Sendable, Equatable, Codable {
 ///
 /// The agent moves left, down, right or up on a grid of start (`S`), frozen (`F`), hole (`H`) and
 /// goal (`G`) tiles. On a slippery lake it may move perpendicular to the chosen direction.
-/// See <doc:FrozenLake>.
+/// See <doc:FrozenLake-Environment>.
 public final class FrozenLake: Env {
     private enum Direction: Int, CaseIterable {
         case left = 0

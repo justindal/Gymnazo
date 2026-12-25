@@ -4,7 +4,7 @@ A continuous-action variant of LunarLander (Box2D).
 
 ## Overview
 
-Control a rocket with a 2D continuous action. For discrete actions, see <doc:LunarLander>.
+Control a rocket with a 2D continuous action. For discrete actions, see <doc:LunarLander-Environment>.
 
 ## Action Space
 
