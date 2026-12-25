@@ -659,6 +659,7 @@ public actor SAC: QueuedAgent {
 
         var criticLossArrays: [MLXArray] = []
         var actorLossArrays: [MLXArray] = []
+        var latestEntCoef: MLXArray?
         criticLossArrays.reserveCapacity(gradientSteps)
         actorLossArrays.reserveCapacity(gradientSteps)
 
@@ -690,6 +691,7 @@ public actor SAC: QueuedAgent {
             try checkedEval(state)
             criticLossArrays.append(values[0])
             actorLossArrays.append(values[1])
+            latestEntCoef = values[2]
         }
         self.gradientSteps += gradientSteps
         buffer = buf
@@ -699,33 +701,20 @@ public actor SAC: QueuedAgent {
         guard callbacks?.onTrain != nil || callbackRunner?.recordsMetrics == true else {
             return true
         }
-        let totalCriticLoss = criticLossArrays.reduce(MLXArray(0.0), +)
-        let totalActorLoss = actorLossArrays.reduce(MLXArray(0.0), +)
-        try MLXEval.evaluate(totalCriticLoss, totalActorLoss)
-        let avgCriticLoss = (totalCriticLoss / Float(max(1, criticLossArrays.count))).scalarValue(
-            Float.self)
-        let avgActorLoss = (totalActorLoss / Float(max(1, actorLossArrays.count))).scalarValue(
-            Float.self)
-        let entCoefValue = logEntCoefModule.entCoef.scalarValue(Float.self)
-
-        var metrics: [String: Double] = [
-            "learningRate": Double(lr)
-        ]
-        if avgCriticLoss.isFinite {
-            metrics["loss"] = Double(avgCriticLoss)
-            metrics["criticLoss"] = Double(avgCriticLoss)
+        var metrics = ["learningRate": Double(lr)]
+        if let criticLoss = scalarMean(criticLossArrays), criticLoss.isFinite {
+            metrics["loss"] = criticLoss
+            metrics["criticLoss"] = criticLoss
         }
-        if avgActorLoss.isFinite {
-            metrics["actorLoss"] = Double(avgActorLoss)
+        if let actorLoss = scalarMean(actorLossArrays), actorLoss.isFinite {
+            metrics["actorLoss"] = actorLoss
         }
-        if entCoefValue.isFinite {
-            metrics["entCoef"] = Double(entCoefValue)
+        if let entCoef = latestEntCoef?.scalarValue(Float.self), entCoef.isFinite {
+            metrics["entCoef"] = Double(entCoef)
         }
 
-        if !metrics.isEmpty {
-            await callbacks?.onTrain?(metrics)
-            callbackRunner?.trained(metrics)
-        }
+        await callbacks?.onTrain?(metrics)
+        callbackRunner?.trained(metrics)
         return true
     }
 
@@ -859,7 +848,7 @@ public actor SAC: QueuedAgent {
                 entOpt.update(model: entModule, gradients: entGrads)
             }
 
-            return [criticLossArrays[0], actorValues[0]]
+            return [criticLossArrays[0], actorValues[0], entModule.entCoef]
         }
 
         var trained: [any Updatable] = [p, c, actOpt, critOpt, entModule]

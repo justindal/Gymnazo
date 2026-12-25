@@ -202,4 +202,11 @@ struct AlgorithmFormulaTests {
             #expect(abs(Double(model.weight.item(Float.self)) - expected) < 1e-4)
         }
     }
+
+    @Test
+    func trainingMetricsAverageScalars() {
+        let values = [Float(1), 2, 6].map { MLXArray($0) }
+        #expect(scalarMean(values) == 3)
+        #expect(scalarMean([]) == nil)
+    }
 }

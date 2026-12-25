@@ -558,18 +558,10 @@ public actor DQN: QueuedAgent {
         guard callbacks?.onTrain != nil || callbackRunner?.recordsMetrics == true else {
             return true
         }
-        let totalLoss = lossArrays.reduce(MLXArray(0.0), +)
-        let totalTD = tdArrays.reduce(MLXArray(0.0), +)
-        let totalQ = qArrays.reduce(MLXArray(0.0), +)
-        let steps = Float(gradientSteps)
-        try MLXEval.evaluate(totalLoss, totalTD, totalQ)
-
-        let metrics = [
-            "loss": Double((totalLoss / steps).scalarValue(Float.self)),
-            "tdError": Double((totalTD / steps).scalarValue(Float.self)),
-            "meanQValue": Double((totalQ / steps).scalarValue(Float.self)),
-            "learningRate": Double(lr),
-        ]
+        var metrics = ["learningRate": Double(lr)]
+        metrics["loss"] = scalarMean(lossArrays)
+        metrics["tdError"] = scalarMean(tdArrays)
+        metrics["meanQValue"] = scalarMean(qArrays)
         await callbacks?.onTrain?(metrics)
         callbackRunner?.trained(metrics)
         return true
