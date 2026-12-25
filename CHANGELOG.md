@@ -16,6 +16,7 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 - an example ios app in `Examples/CartPoleTrainer` trains ppo on cartpole and shows it playing while it learns
 - `PPO` answers `act` while it updates its networks, so an app that shows the agent playing during training no longer freezes
 - the api reference is grouped by task, and every public type is on the page of its guide or environment. environment types such as `CartPole` have their own page again, next to the article about them
+- the 3d views draw only when they get a new snapshot, so training on the same gpu runs faster while they are visible
 
 ### Breaking
 
