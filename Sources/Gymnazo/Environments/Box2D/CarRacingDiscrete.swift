@@ -264,7 +264,7 @@ public struct CarRacingDiscrete: Env {
 
         var worldDef = b2DefaultWorldDef()
         worldDef.gravity = b2Vec2(x: 0, y: 0)
-        worldId = b2CreateWorld(&worldDef)
+        worldId = Box2DWorlds.create(worldDef)
 
         reward = 0
         prevReward = 0
@@ -412,9 +412,7 @@ public struct CarRacingDiscrete: Env {
         car?.destroy()
         car = nil
 
-        if let worldId = worldId, b2World_IsValid(worldId) {
-            b2DestroyWorld(worldId)
-        }
+        if let worldId { Box2DWorlds.destroy(worldId) }
         self.worldId = nil
         trackData = nil
     }

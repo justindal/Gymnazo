@@ -25,6 +25,32 @@ struct Box2DValueEnvironmentTests {
         }
     }
 
+    /// Every reset creates a world and destroys the last one, in a table that all worlds share.
+    @Test
+    func worldsCanBeCreatedOnSeveralThreads() async throws {
+        @Sendable func observations(seed: UInt64) throws -> [Float] {
+            var env = try LunarLander()
+            defer { env.close() }
+            var values: [Float] = []
+            for episode in 0..<20 {
+                values += try env.reset(seed: seed + UInt64(episode)).obs.asArray(Float.self)
+                values += try env.step(MLXArray(Int32(2))).obs.asArray(Float.self)
+            }
+            return values
+        }
+        let seeds = (0..<16).map { UInt64($0) * 100 }
+        let expected = try seeds.map { try observations(seed: $0) }
+
+        let results = try await withThrowingTaskGroup(of: (Int, [Float]).self) { group in
+            for (index, seed) in seeds.enumerated() {
+                group.addTask { (index, try observations(seed: seed)) }
+            }
+            return try await group.reduce(into: [Int: [Float]]()) { $0[$1.0] = $1.1 }
+        }
+
+        for index in seeds.indices { #expect(results[index] == expected[index]) }
+    }
+
     @Test
     func lunarLanderContinuousMatchesCompatibilityTrace() async throws {
         var compatibility = try LunarLanderContinuous()
