@@ -87,7 +87,6 @@ Gymnazo closely follows the Gymnasium API:
 
 ```swift
 import Gymnazo
-import MLX
 
 @main
 struct Demo {
@@ -96,14 +95,12 @@ struct Demo {
         var env = try await Gymnazo.make("CartPole")
         let reset = try env.reset()
         var observation = reset.obs
-        var key = MLX.key(42)
+        var generator = SeededGenerator(seed: 42)
         var done = false
         var totalReward = 0.0
 
         while !done {
-            let (newKey, actionKey) = MLX.split(key: key)
-            key = newKey
-            let action = env.actionSpace.sample(key: actionKey)
+            let action = env.actionSpace.sample(using: &generator)
 
             let step = try env.step(action)
 

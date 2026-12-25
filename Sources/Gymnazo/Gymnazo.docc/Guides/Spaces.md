@@ -18,11 +18,22 @@ import Gymnazo
 import MLX
 
 let space = Discrete(n: 3)      // {0, 1, 2}
-let action = space.sample(key: MLX.key(0))  // Returns MLXArray (scalar)
+var generator = SeededGenerator(seed: 0)
+let action = space.sample(using: &generator)  // Returns MLXArray (scalar)
 let ok = space.contains(action)
 
 // For discrete spaces, extract the integer value when needed:
 let actionInt = action.item(Int.self)  // 0, 1, or 2
+```
+
+Each call to `sample(using:)` advances the generator, so the next sample differs. Use `SystemRandomNumberGenerator()` for samples that differ on every run, or `sample(key:)` when you manage MLX random keys yourself.
+
+For masks and weights, pass `mask:` or `probability:`:
+
+```swift
+let space = Discrete(n: 3)
+var generator = SeededGenerator(seed: 0)
+let allowed = space.sample(using: &generator, mask: MLXArray([Int8(1), 0, 1]))  // 0 or 2
 ```
 
 ## Invalid spaces

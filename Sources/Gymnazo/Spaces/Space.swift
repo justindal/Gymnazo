@@ -50,6 +50,27 @@ extension Space {
     public func sample(key: MLXArray, probability: MLXArray) -> MLXArray {
         sample(key: key, mask: nil, probability: probability)
     }
+
+    /// Draws a random sample and advances `generator`, so the next call draws a new one.
+    ///
+    /// ```swift
+    /// var generator = SeededGenerator(seed: 42)
+    /// let action = env.actionSpace.sample(using: &generator)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - generator: The source of randomness. A ``SeededGenerator`` repeats the same samples for
+    ///     the same seed.
+    ///   - mask: Restricts sampling to allowed values, for spaces that support masks.
+    ///   - probability: Sampling weights per value, for spaces that support them.
+    /// - Returns: A sample that ``contains(_:)`` accepts.
+    public func sample(
+        using generator: inout some RandomNumberGenerator,
+        mask: MLXArray? = nil,
+        probability: MLXArray? = nil
+    ) -> MLXArray {
+        sample(key: MLX.key(generator.next()), mask: mask, probability: probability)
+    }
 }
 
 /// Returns `space` as a ``Box``, looking through ``AnySpace``, or `nil` if it is not a box.
