@@ -56,11 +56,11 @@ extension ReplayBuffer {
             timeoutValues.replaceSubrange(destination, with: batchTimeouts[source])
             for (row, index) in zip(destination, source) {
                 writeNextActionMask(nextActionMasks?[index], at: row)
+                priorities?.addTransition(at: row)
             }
             if config.optimizeMemoryUsage {
-                let last = start + length - 1
-                observationColumn.write(
-                    nextObservationBatch, rows: last..<(last + 1),
+                writeLastObservation(
+                    nextObservationBatch, row: start + length - 1,
                     at: (position + length) % bufferSize)
             } else {
                 nextObservationColumn!.write(nextObservationBatch, rows: source, at: position)

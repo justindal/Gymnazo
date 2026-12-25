@@ -99,6 +99,9 @@ public struct DQNConfig: Sendable, Codable {
     /// target uses fewer steps when the episode ends first. See
     /// [Rainbow](https://arxiv.org/abs/1710.02298).
     public let nSteps: Int
+    /// Settings for training more often on transitions with large errors, or `nil` to sample all of
+    /// them equally.
+    public let prioritizedReplay: PrioritizedReplay?
 
     /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
@@ -119,7 +122,8 @@ public struct DQNConfig: Sendable, Codable {
         replayFrameStack: ReplayBuffer.Configuration.FrameStackConfig? = nil,
         doubleQ: Bool = false,
         usesActionMasks: Bool = true,
-        nSteps: Int = 1
+        nSteps: Int = 1,
+        prioritizedReplay: PrioritizedReplay? = nil
     ) {
         self.bufferSize = bufferSize
         self.learningStarts = learningStarts
@@ -139,6 +143,7 @@ public struct DQNConfig: Sendable, Codable {
         self.doubleQ = doubleQ
         self.usesActionMasks = usesActionMasks
         self.nSteps = nSteps
+        self.prioritizedReplay = prioritizedReplay
     }
 
     /// Decodes a configuration. Settings that an older checkpoint lacks get their default.
@@ -166,7 +171,9 @@ public struct DQNConfig: Sendable, Codable {
             doubleQ: try container.decodeIfPresent(Bool.self, forKey: .doubleQ) ?? false,
             usesActionMasks: try container.decodeIfPresent(Bool.self, forKey: .usesActionMasks)
                 ?? true,
-            nSteps: try container.decodeIfPresent(Int.self, forKey: .nSteps) ?? 1
+            nSteps: try container.decodeIfPresent(Int.self, forKey: .nSteps) ?? 1,
+            prioritizedReplay: try container.decodeIfPresent(
+                PrioritizedReplay.self, forKey: .prioritizedReplay)
         )
     }
 
@@ -180,6 +187,7 @@ public struct DQNConfig: Sendable, Codable {
         try requireSetting(
             (0...1).contains(gamma), "gamma must be between 0 and 1, got \(gamma).")
         try requireSetting(nSteps > 0, "nSteps must be positive, got \(nSteps).")
+        try prioritizedReplay?.validate()
         if case .fixed(let steps) = gradientSteps {
             try requireSetting(
                 steps > 0,

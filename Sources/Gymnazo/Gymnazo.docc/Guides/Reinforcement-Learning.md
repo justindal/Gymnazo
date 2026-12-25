@@ -74,19 +74,20 @@ Creating or loading a DQN or PPO agent throws ``GymnazoError/invalidConfiguratio
 
 `Discrete` and `MultiDiscrete` observations, such as FrozenLake's, are one-hot encoded before they reach the network. This applies to every deep RL algorithm.
 
-Three well-known changes to DQN are available as settings. All are off by default, and none is better on every environment, so compare them on yours:
+Four well-known changes to DQN are available as settings. All are off by default, and none is better on every environment, so compare them on yours:
 
 ```swift
 let model = try DQN(
     env: try await Gymnazo.make("LunarLander"),
     policyConfig: DQNPolicyConfig(dueling: true),
-    config: DQNConfig(doubleQ: true, nSteps: 3)
+    config: DQNConfig(doubleQ: true, nSteps: 3, prioritizedReplay: PrioritizedReplay())
 )
 ```
 
 - [Double DQN](https://arxiv.org/abs/1509.06461), `doubleQ`: the Q-network picks the next action and the target network scores it. DQN lets the target network do both, which tends to overrate actions.
 - [Dueling networks](https://arxiv.org/abs/1511.06581), `dueling`: the network estimates how good a state is apart from how much better each action is, which helps where most actions make little difference.
 - [N-step returns](https://arxiv.org/abs/1710.02298), `nSteps`: the learning target adds up the rewards of the next few steps before it estimates the rest, which passes late rewards back faster. Those steps include the random moves of exploration, so large values can teach the agent wrong values.
+- [Prioritized replay](https://arxiv.org/abs/1511.05952), `prioritizedReplay`: training repeats the transitions with the largest errors more often, which helps where few of them matter. See ``PrioritizedReplay`` for its settings.
 
 To replace the layers that read observations with your own, see <doc:Custom-Networks>.
 
@@ -447,6 +448,7 @@ await evaluationEnvs.setUpdateRunningMean(false)
 
 ### DQN Settings
 
+- ``PrioritizedReplay``
 - ``DQNConfig``
 - ``DQNPolicyConfig``
 - ``DQNOptimizerConfig``

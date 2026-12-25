@@ -16,6 +16,9 @@ struct ReplayBufferMetadata: Codable {
     let hasNextActionMasks: Bool?
     /// `nil` in files from v0.18 and earlier, which don't say where a run started.
     let runs: [ReplayRuns.Run]?
+    /// `nil` without prioritized replay.
+    let prioritizedReplay: PrioritizedReplay?
+    let highestPriority: Float?
 }
 
 extension ReplayBuffer: BufferPersisting {
@@ -45,6 +48,10 @@ extension ReplayBuffer: BufferPersisting {
             try save(nextActionMasks.prefix(n), "next_action_masks")
         }
 
+        if let priorities {
+            try save(MLXArray(priorities.prefix(n)), "priorities")
+        }
+
         let meta = ReplayBufferMetadata(
             bufferSize: config.bufferSize,
             requestedBufferSize: allocationInfo.requested,
@@ -57,7 +64,9 @@ extension ReplayBuffer: BufferPersisting {
             count: n,
             numEnvs: numEnvs,
             hasNextActionMasks: nextActionMasks != nil,
-            runs: runs.saved(count: n)
+            runs: runs.saved(count: n),
+            prioritizedReplay: priorities?.settings,
+            highestPriority: priorities?.highest
         )
 
         let encoder = JSONEncoder()
@@ -91,6 +100,7 @@ extension ReplayBuffer: BufferPersisting {
         let loadedTimeouts = try loadValues("timeouts", from: url)
         let loadedActionMasks =
             meta.hasNextActionMasks == true ? try loadNextActionMasks(from: url) : nil
+        let loadedPriorities = try loadPriorities(meta, from: url)
 
         if !config.optimizeMemoryUsage {
             let nextURL = url.appendingPathComponent("next_observations.safetensors")
@@ -107,6 +117,7 @@ extension ReplayBuffer: BufferPersisting {
         doneValues = loadedDones.map { $0 > 0.5 }
         timeoutValues = loadedTimeouts.map { $0 > 0.5 }
         nextActionMasks = loadedActionMasks
+        priorities = loadedPriorities
 
         position = meta.position
         isBufferFull = meta.isFull
@@ -172,6 +183,20 @@ extension ReplayBuffer: BufferPersisting {
             throw PersistenceError.invalidCheckpoint("next_action_masks shape mismatch")
         }
         return ReplayActionMasks(rows: bufferSize, prefix: data)
+    }
+
+    private func loadPriorities(
+        _ meta: ReplayBufferMetadata, from url: URL
+    ) throws -> ReplayPriorities? {
+        guard let settings = meta.prioritizedReplay, let highest = meta.highestPriority else {
+            return nil
+        }
+        let values = try loadValues("priorities", from: url)
+        guard highest.isFinite, highest > 0, values.allSatisfy({ $0.isFinite && $0 >= 0 }) else {
+            throw PersistenceError.invalidCheckpoint("priorities out of range")
+        }
+        return ReplayPriorities(
+            rows: bufferSize, settings: settings, highest: highest, prefix: values)
     }
 
     private static func loadArray(_ name: String, from url: URL) throws -> MLXArray {

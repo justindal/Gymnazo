@@ -57,10 +57,14 @@ enum DQNMath {
         return values[indices, actionIndices].expandedDimensions(axis: -1)
     }
 
-    /// The mean Huber loss with a threshold of 1, as in Stable-Baselines3.
-    static func loss(selectedQ: MLXArray, targetQ: MLXArray) -> MLXArray {
+    /// The mean Huber loss with a threshold of 1, as in Stable-Baselines3. `weights` scales the loss
+    /// of each transition.
+    static func loss(
+        selectedQ: MLXArray, targetQ: MLXArray, weights: MLXArray? = nil
+    ) -> MLXArray {
         let error = MLX.abs(selectedQ - targetQ)
-        return MLX.mean(MLX.which(error .< 1, 0.5 * error * error, error - 0.5))
+        let losses = MLX.which(error .< 1, 0.5 * error * error, error - 0.5)
+        return MLX.mean(weights.map { $0.expandedDimensions(axis: -1) * losses } ?? losses)
     }
 }
 

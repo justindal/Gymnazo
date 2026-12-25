@@ -87,6 +87,11 @@ public struct ReplayBuffer: Buffer {
         let nextActionMasks: MLXArray?
         /// The discount of the value of each next state, or `nil` for the usual one-step discount.
         let discounts: MLXArray?
+        /// The weight of each transition in the loss, or `nil` without prioritized replay.
+        let weights: MLXArray?
+        /// The numbers of the transitions, as ``ReplayRuns`` counts them, to update their
+        /// priorities.
+        let transitions: [Int]
     }
 
     /// The buffer settings.
@@ -109,6 +114,8 @@ public struct ReplayBuffer: Buffer {
     /// `nil` until a transition comes with a mask, so other environments need no memory for it.
     var nextActionMasks: ReplayActionMasks?
     var runs: ReplayRuns
+    /// `nil` without prioritized replay.
+    var priorities: ReplayPriorities?
 
     var observations: MLXArray { observationColumn.prefix(bufferSize) }
     var nextObservations: MLXArray? { nextObservationColumn?.prefix(bufferSize) }
@@ -201,6 +208,7 @@ public struct ReplayBuffer: Buffer {
         timeoutValues = doneValues
         nextActionMasks = nil
         runs = ReplayRuns(numEnvs: numEnvs)
+        priorities = priorities.map { ReplayPriorities(rows: bufferSize, settings: $0.settings) }
 
         position = 0
         isBufferFull = false
@@ -213,6 +221,37 @@ public struct ReplayBuffer: Buffer {
     /// episode that never ended.
     mutating func beginRun(numEnvs: Int) {
         runs.begin(numEnvs: numEnvs)
+    }
+
+    /// Turns prioritized replay on with `settings`, or off with `nil`.
+    ///
+    /// Transitions that have no priority yet get the one of a new transition.
+    mutating func prioritize(_ settings: PrioritizedReplay?) {
+        guard let settings else {
+            priorities = nil
+            return
+        }
+        guard priorities == nil else {
+            priorities?.settings = settings
+            return
+        }
+        priorities = ReplayPriorities(rows: bufferSize, settings: settings)
+        let first = runs.written - transitionLimit
+        for transition in max(0, first, runs.written - count)..<runs.written
+        where runs.run(of: transition).numEnvs > 0 {
+            let row = row(of: transition)
+            priorities?.addTransition(at: row)
+        }
+    }
+
+    /// Sets the priorities of sampled transitions from the errors of their predictions, and skips
+    /// the ones that were overwritten since.
+    mutating func updatePriorities(of transitions: [Int], errors: [Float]) {
+        for (transition, error) in zip(transitions, errors)
+        where transition >= runs.written - transitionLimit {
+            let row = row(of: transition)
+            priorities?.update(error: error, at: row)
+        }
     }
 
     /// Makes room for the first transition of a run.
@@ -269,9 +308,10 @@ public struct ReplayBuffer: Buffer {
         doneValues[position] = terminated || truncated
         timeoutValues[position] = truncated && !terminated
         writeNextActionMask(nextActionMask, at: position)
+        priorities?.addTransition(at: position)
 
         if config.optimizeMemoryUsage {
-            observationColumn.write(storedNextObs, rows: 0..<1, at: (position + 1) % bufferSize)
+            writeLastObservation(storedNextObs, row: 0, at: (position + 1) % bufferSize)
         } else {
             nextObservationColumn!.write(storedNextObs, rows: 0..<1, at: position)
         }
@@ -279,6 +319,12 @@ public struct ReplayBuffer: Buffer {
         position = (position + 1) % bufferSize
         runs.write(1, capacity: bufferSize)
         if position == 0 { isBufferFull = true }
+    }
+
+    /// Stores a next observation in the row after its transition, which ends the transition there.
+    mutating func writeLastObservation(_ observations: MLXArray, row: Int, at index: Int) {
+        observationColumn.write(observations, rows: row..<(row + 1), at: index)
+        priorities?.removeTransition(at: index)
     }
 
     mutating func writeNextActionMask(_ mask: [Bool]?, at row: Int) {
@@ -304,13 +350,19 @@ public struct ReplayBuffer: Buffer {
     /// `rewards` holds the discounted sum of the rewards on the way, and the next observations,
     /// flags and masks are those of the last step. A transition reaches less far when its episode
     /// ends or was only stored up to there.
-    mutating func sample(_ batchSize: Int, steps: Int, gamma: Float) throws -> Sample {
-        guard steps > 1 else { return try sample(batchSize) }
+    ///
+    /// - Parameter beta: How much the weights make up for prioritized replay.
+    mutating func sample(
+        _ batchSize: Int, steps: Int, gamma: Float, beta: Double = 1
+    ) throws -> Sample {
         precondition(batchSize > 0)
         precondition(count >= batchSize)
         let indices = try sampleIndices(batchSize: batchSize, generator: &randomGenerator)
-        let returns = indices.map { nStepReturn(from: $0, steps: steps, gamma: gamma) }
-        return sample(indices: indices, returns: returns)
+        let returns =
+            steps > 1 ? indices.map { nStepReturn(from: $0, steps: steps, gamma: gamma) } : nil
+        return sample(
+            indices: indices, returns: returns,
+            weights: priorities?.weights(of: indices, beta: beta))
     }
 
     public mutating func sample(_ batchSize: Int, key: MLXArray) throws -> Sample {
@@ -329,7 +381,9 @@ public struct ReplayBuffer: Buffer {
         return sample(indices: rawIndices)
     }
 
-    private func sample(indices: [Int], returns: [NStepReturn]? = nil) -> Sample {
+    private func sample(
+        indices: [Int], returns: [NStepReturn]? = nil, weights: [Float]? = nil
+    ) -> Sample {
         let batchShape = [indices.count]
         let lastIndices = returns?.map(\.lastIndex) ?? indices
         let nextObsColumn = nextObservationColumn ?? observationColumn
@@ -369,7 +423,9 @@ public struct ReplayBuffer: Buffer {
                 }),
             timeouts: Self.flags(lastIndices.map { timeoutValues[$0] }),
             nextActionMasks: nextActionMasks?.gather(lastIndices),
-            discounts: returns.map { MLXArray($0.map(\.discount)) }
+            discounts: returns.map { MLXArray($0.map(\.discount)) },
+            weights: weights.map { MLXArray($0) },
+            transitions: priorities == nil ? [] : indices.map(transition)
         )
     }
 
@@ -431,6 +487,17 @@ public struct ReplayBuffer: Buffer {
         return runs.written - 1 - (newest - index + bufferSize) % bufferSize
     }
 
+    /// The row of a transition that is still in the buffer.
+    private func row(of transition: Int) -> Int {
+        let age = runs.written - 1 - transition
+        return (previousIndex(position) - age + bufferSize) % bufferSize
+    }
+
+    /// The most transitions that the buffer can hold with their next observations.
+    private var transitionLimit: Int {
+        config.optimizeMemoryUsage ? bufferSize - 1 : bufferSize
+    }
+
     private static func storageObservationShape(
         observationSpace: any Space,
         frameStack: Configuration.FrameStackConfig?
@@ -473,6 +540,7 @@ public struct ReplayBuffer: Buffer {
         batchSize: Int,
         generator: inout SeededGenerator
     ) throws -> [Int] {
+        if let priorities { return priorities.sample(batchSize, using: &generator) }
         var indices = (0..<batchSize).map { _ in randomIndex(using: &generator) }
         if runs.hasRowsWithoutTransition {
             // The newest row always holds a transition, so this ends.
