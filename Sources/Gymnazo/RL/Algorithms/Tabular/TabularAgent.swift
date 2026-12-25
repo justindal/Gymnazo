@@ -129,6 +129,7 @@ public actor TabularAgent: QueuedAgent {
             )
         }
 
+        try requireActionsFromZero(act)
         let info = try Self.stateSpaceInfo(from: env.observationSpace)
 
         self.env = env

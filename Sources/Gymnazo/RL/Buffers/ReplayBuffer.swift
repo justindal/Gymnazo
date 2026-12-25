@@ -21,7 +21,6 @@ public struct ReplayBuffer: Buffer {
 
             /// Creates replay buffer settings. Each parameter sets the property of the same name.
             public init(size: Int, padding: FrameStackPadding = .reset, axis: Int = 0) {
-                precondition(size > 1)
                 self.size = size
                 self.padding = padding
                 self.axis = axis
@@ -61,8 +60,6 @@ public struct ReplayBuffer: Buffer {
             seed: UInt64? = nil,
             memoryBudgetBytes: Int? = nil
         ) {
-            precondition(bufferSize > 0)
-            precondition(memoryBudgetBytes == nil || memoryBudgetBytes! > 0)
             self.bufferSize = bufferSize
             self.optimizeMemoryUsage = optimizeMemoryUsage
             self.handleTimeoutTermination = handleTimeoutTermination
@@ -124,19 +121,16 @@ public struct ReplayBuffer: Buffer {
 
     /// Creates an empty buffer.
     ///
-    /// - Throws: ``GymnazoError`` when the spaces are unsupported.
+    /// - Throws: ``GymnazoError`` when a setting is invalid or the spaces are unsupported.
     public init(
         observationSpace: any Space,
         actionSpace: any Space,
         config: Configuration,
         numEnvs: Int = 1
     ) throws {
-        precondition(numEnvs > 0)
-        precondition(
-            !(config.optimizeMemoryUsage && config.handleTimeoutTermination),
-            "optimizeMemoryUsage is not compatible with handleTimeoutTermination")
-        if config.optimizeMemoryUsage {
-            precondition(config.bufferSize > 1)
+        try config.validate()
+        guard numEnvs > 0 else {
+            throw GymnazoError.invalidConfiguration("numEnvs must be positive, got \(numEnvs).")
         }
 
         let storageObsShape = Self.storageObservationShape(
@@ -438,4 +432,30 @@ private func bufferActionDim(for actionSpace: any Space) -> Int {
         return multiBinary.shape?.reduce(1, *) ?? 1
     }
     return actionSpace.shape?.reduce(1, *) ?? 1
+}
+
+extension ReplayBuffer.Configuration {
+    /// Throws when a buffer can't be created with these settings.
+    fileprivate func validate() throws {
+        func require(_ isValid: Bool, _ message: String) throws {
+            guard isValid else { throw GymnazoError.invalidConfiguration(message) }
+        }
+        try require(bufferSize > 0, "bufferSize must be positive, got \(bufferSize).")
+        if let memoryBudgetBytes {
+            try require(
+                memoryBudgetBytes > 0,
+                "memoryBudgetBytes must be positive, got \(memoryBudgetBytes).")
+        }
+        if let frameStack {
+            try require(
+                frameStack.size > 1, "A frame stack needs at least 2 frames, got \(frameStack.size).")
+        }
+        if optimizeMemoryUsage {
+            try require(
+                !handleTimeoutTermination,
+                "optimizeMemoryUsage can't be combined with handleTimeoutTermination. "
+                    + "Turn one of them off.")
+            try require(bufferSize > 1, "optimizeMemoryUsage needs a bufferSize above 1.")
+        }
+    }
 }

@@ -30,6 +30,29 @@ private struct FixedObservationEnvironment: Env {
     }
 }
 
+/// Returns an observation of the wrong size from the third step on.
+private struct ShrinkingObservationEnvironment: Env {
+    let observationSpace: any Space = Box(low: -1, high: 1, shape: [3])
+    let actionSpace: any Space
+    var spec: EnvSpec?
+    var renderMode: RenderMode?
+    private var stepCount = 0
+
+    init(continuous: Bool) { actionSpace = continuous ? torque() : Discrete(n: 2) }
+
+    mutating func reset(seed _: UInt64?, options _: EnvOptions?) throws -> Reset {
+        stepCount = 0
+        return Reset(obs: MLXArray.zeros([3]))
+    }
+
+    mutating func step(_: MLXArray) throws -> Step {
+        stepCount += 1
+        return Step(
+            obs: MLXArray.zeros([stepCount < 3 ? 3 : 2]), reward: 1, terminated: false,
+            truncated: false)
+    }
+}
+
 // Agents take ownership of their spaces and environments, so each one gets its own.
 
 private func vector() -> Box { Box(low: -1, high: 1, shape: [3]) }
@@ -262,5 +285,103 @@ struct AgentValidationTests {
                 observationSpace: vector(), actionSpace: torque(),
                 networksConfig: SACNetworksConfig(critic: SACCriticConfig(nCritics: 0)))
         }
+    }
+
+    // MARK: Observations during a run
+
+    @Test
+    func trainingRejectsObservationsThatChangeSize() async throws {
+        let offPolicy = OffPolicyConfig(bufferSize: 64, learningStarts: 0, batchSize: 2)
+        let dqn = try DQN(
+            env: ShrinkingObservationEnvironment(continuous: false),
+            config: DQNConfig(bufferSize: 64, learningStarts: 0, batchSize: 2))
+        let ppo = try PPO(env: ShrinkingObservationEnvironment(continuous: false), config: smallPPO)
+        let sac = try SAC(env: ShrinkingObservationEnvironment(continuous: true), config: offPolicy)
+        let td3 = try TD3(env: ShrinkingObservationEnvironment(continuous: true), config: offPolicy)
+        await #expect(throws: GymnazoError.self) {
+            try await dqn.learn(totalTimesteps: 8, callbacks: nil)
+        }
+        await #expect(throws: GymnazoError.self) {
+            try await ppo.learn(totalTimesteps: 8, callbacks: nil)
+        }
+        await #expect(throws: GymnazoError.self) {
+            try await sac.learn(totalTimesteps: 8, callbacks: nil)
+        }
+        await #expect(throws: GymnazoError.self) {
+            try await td3.learn(totalTimesteps: 8, callbacks: nil)
+        }
+        await #expect(throws: GymnazoError.self) { try await dqn.evaluate(episodes: 1) }
+        await #expect(throws: GymnazoError.self) { try await ppo.evaluate(episodes: 1) }
+        await #expect(throws: GymnazoError.self) { try await sac.evaluate(episodes: 1) }
+        await #expect(throws: GymnazoError.self) { try await td3.evaluate(episodes: 1) }
+    }
+
+    @Test
+    func policyEvaluationRejectsObservationsThatChangeSize() throws {
+        let policy = try DQNPolicy(
+            observationSpace: vector(), nActions: 2, config: DQNPolicyConfig(netArch: [8]))
+        var environment: any Env = ShrinkingObservationEnvironment(continuous: false)
+        #expect(throws: GymnazoError.self) {
+            try evaluatePolicy(policy: policy, env: &environment, nEvalEpisodes: 1)
+        }
+    }
+
+    // MARK: Action spaces
+
+    @Test
+    func agentsRejectActionsThatDoNotStartAtZero() throws {
+        func environment(_ actionSpace: any Space) -> FixedObservationEnvironment {
+            FixedObservationEnvironment(
+                vector(), observation: MLXArray.zeros([3]), actionSpace: actionSpace)
+        }
+        #expect(throws: GymnazoError.self) { try DQN(env: environment(Discrete(n: 2, start: 1))) }
+        #expect(throws: GymnazoError.self) { try PPO(env: environment(Discrete(n: 2, start: 1))) }
+        #expect(throws: GymnazoError.self) {
+            try PPO(env: environment(MultiDiscrete([2, 3], start: [0, 1])))
+        }
+        #expect(throws: GymnazoError.self) {
+            try TabularAgent(
+                env: FixedObservationEnvironment(
+                    Discrete(n: 3), observation: MLXArray(Int32(0)),
+                    actionSpace: Discrete(n: 2, start: 1)),
+                updateRule: .qLearning)
+        }
+        _ = try PPO(env: environment(MultiDiscrete([2, 3])))
+    }
+
+    // MARK: Buffers
+
+    @Test
+    func buffersRejectInvalidSettings() throws {
+        func replay(_ config: ReplayBuffer.Configuration, numEnvs: Int = 1) throws {
+            _ = try ReplayBuffer(
+                observationSpace: vector(), actionSpace: Discrete(n: 2), config: config,
+                numEnvs: numEnvs)
+        }
+        func rollout(bufferSize: Int, numEnvs: Int) throws {
+            _ = try RolloutBuffer(
+                bufferSize: bufferSize, observationSpace: vector(), actionSpace: Discrete(n: 2),
+                numEnvs: numEnvs)
+        }
+        try replay(.init(bufferSize: 4))
+        try rollout(bufferSize: 4, numEnvs: 1)
+
+        #expect(throws: GymnazoError.self) { try replay(.init(bufferSize: 0)) }
+        #expect(throws: GymnazoError.self) { try replay(.init(bufferSize: 4), numEnvs: 0) }
+        #expect(throws: GymnazoError.self) {
+            try replay(.init(bufferSize: 4, memoryBudgetBytes: 0))
+        }
+        #expect(throws: GymnazoError.self) {
+            try replay(.init(bufferSize: 4, frameStack: .init(size: 1)))
+        }
+        #expect(throws: GymnazoError.self) {
+            try replay(.init(bufferSize: 4, optimizeMemoryUsage: true))
+        }
+        #expect(throws: GymnazoError.self) {
+            try replay(
+                .init(bufferSize: 1, optimizeMemoryUsage: true, handleTimeoutTermination: false))
+        }
+        #expect(throws: GymnazoError.self) { try rollout(bufferSize: 0, numEnvs: 1) }
+        #expect(throws: GymnazoError.self) { try rollout(bufferSize: 4, numEnvs: 0) }
     }
 }

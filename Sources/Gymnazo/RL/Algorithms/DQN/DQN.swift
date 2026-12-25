@@ -78,6 +78,7 @@ public actor DQN: QueuedAgent {
         }
 
         try requireTrainableObservations(env.observationSpace)
+        try requireActionsFromZero(discrete)
         let networks = try DQNNetworks(
             observationSpace: env.observationSpace,
             nActions: discrete.n,
@@ -116,6 +117,7 @@ public actor DQN: QueuedAgent {
         seed: UInt64? = nil
     ) throws {
         try requireTrainableObservations(observationSpace)
+        try requireActionsFromZero(actionSpace)
         let networks = try DQNNetworks(
             observationSpace: observationSpace,
             nActions: actionSpace.n,
@@ -248,10 +250,11 @@ public actor DQN: QueuedAgent {
                 callbackRunner?.episodeEnded(reward: episodeReward, length: episodeLength)
                 episodeReward = 0
                 episodeLength = 0
-                lastObs = try environment.reset().obs
+                lastObs = try requireObservation(
+                    environment.reset().obs, in: policy.observationSpace)
                 collectedEpisodes += 1
             } else {
-                lastObs = step.obs
+                lastObs = try requireObservation(step.obs, in: policy.observationSpace)
             }
 
             timesteps += 1
@@ -343,7 +346,7 @@ public actor DQN: QueuedAgent {
                 episodeReward += step.reward
                 episodeLength += 1
                 done = step.terminated || step.truncated
-                obs = step.obs
+                obs = try requireObservation(step.obs, in: policy.observationSpace)
                 episodeSuccess = step.info["is_success"]?.bool ?? episodeSuccess
 
                 if let onSnapshot = callbacks?.onSnapshot {
