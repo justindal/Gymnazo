@@ -4,6 +4,8 @@ import MLXNN
 import Testing
 
 @testable import Gymnazo
+// MLXNN has a `Step` too.
+import struct Gymnazo.Step
 
 /// Has a convolution, a normalization layer and an array of its own.
 private final class GridNetwork: Module, FeaturesExtractor {
