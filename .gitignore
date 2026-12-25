@@ -4,5 +4,6 @@
 xcuserdata/
 DerivedData/
 package.xcworkspace/
+Examples/**/project.xcworkspace/
 .netrc
 .swiftpm/
