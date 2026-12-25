@@ -39,6 +39,9 @@ extension Model {
 
     /// Preprocesses the observation and extracts features using the provided extractor.
     ///
+    /// An extractor from ``FeaturesExtractorRegistry`` always gets a batch in the data type of the
+    /// observation space. The result has no batch dimension when `obs` has none.
+    ///
     /// - Parameters:
     ///   - obs: The observation to process.
     ///   - featuresExtractor: The features extractor to use.
@@ -51,11 +54,21 @@ extension Model {
             preprocessed = obs.asType(.float32) / 255.0
         }
 
-        if let unaryExtractor = featuresExtractor as? any UnaryLayer {
-            return unaryExtractor(preprocessed)
+        guard isCustomFeaturesExtractor(featuresExtractor) else {
+            return featuresExtractor(preprocessed)
         }
 
-        return preprocessed
+        let shape = observationSpace.shape ?? []
+        if let dtype = observationSpace.dtype, dtype != .uint8, preprocessed.dtype != dtype {
+            preprocessed = preprocessed.asType(dtype)
+        }
+        let isSingle =
+            preprocessed.ndim <= shape.count && preprocessed.size == shape.reduce(1, *)
+        if isSingle || Array(preprocessed.shape.dropFirst()) != shape {
+            preprocessed = preprocessed.reshaped([-1] + shape)
+        }
+        let features = featuresExtractor(preprocessed)
+        return isSingle ? features.squeezed(axis: 0) : features
     }
 
     /// Extracts features from a Dict observation.

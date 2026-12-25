@@ -114,10 +114,12 @@ public final class SACActor: Module, Policy {
         config: SACActorConfig = SACActorConfig(),
         initializationKey: MLXArray? = nil
     ) throws {
-        let extractor = try config.featuresExtractor.make(
-            observationSpace: observationSpace,
-            normalizeImages: config.normalizeImages
-        )
+        let extractor = try withInitializationKey(initializationKey) {
+            try config.featuresExtractor.make(
+                observationSpace: observationSpace,
+                normalizeImages: config.normalizeImages
+            )
+        }
 
         try self.init(
             observationSpace: observationSpace,

@@ -6,7 +6,7 @@ Keep environment state and concurrency transfers in Swift values, and convert to
 
 The typed API uses ``ValueEnvironment`` for scalar simulation, ``ValueSpace`` for typed contracts, and ``SpaceValue`` for type-erased values. These values conform to `Sendable`, so they can move between actors without transferring MLX execution state.
 
-The compatibility ``Env`` API remains available for existing integrations. New collection and training code should prefer the typed boundary when it does not need compatibility rendering.
+``ValueEnvAdapter`` turns a typed environment into an ``Env``, so it can also be wrapped, evaluated and recorded. To write your own environment, see <doc:Creating-Environments>.
 
 ## Create a typed environment
 
@@ -139,7 +139,10 @@ try await model.learn(environments: environments, totalTimesteps: 50_000)
 
 Observations must be `TensorValue<Float>`, and actions must conform to
 `PolicyActionValue`. Built-in conversions cover discrete `Int` actions and
-continuous `TensorValue<Float>` actions.
+continuous `TensorValue<Float>` actions. `learn(environments:totalTimesteps:)`
+also takes environments from `Gymnazo.makeValue`, and
+`learn(copies:totalTimesteps:make:)` trains on copies of any ``Env``. Both train
+the same way as described here.
 
 Timesteps count individual transitions. Training always completes a vector frame,
 so the final count can exceed the requested target by fewer than the number of

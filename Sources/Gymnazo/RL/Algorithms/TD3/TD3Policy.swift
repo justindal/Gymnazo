@@ -84,19 +84,21 @@ public final class TD3Policy: Module, Policy {
                 featuresExtractor: featuresExtractor
             )
         let resolvedNCritics = max(1, nCritics)
-        let setup = try Self.buildSetup(
-            observationSpace: observationSpace,
-            actionSpace: actionSpace,
-            netArch: resolvedNetArch,
-            activation: activation,
-            featuresExtractor: featuresExtractor,
-            normalizeImages: normalizeImages,
-            nCritics: resolvedNCritics,
-            shareFeaturesExtractor: shareFeaturesExtractor,
-            actorOptimizerConfig: actorOptimizer,
-            criticOptimizerConfig: criticOptimizer,
-            learningRateSchedule: learningRateSchedule
-        )
+        let setup = try withInitializationKey(initializationSeed.map(MLX.key)) {
+            try Self.buildSetup(
+                observationSpace: observationSpace,
+                actionSpace: actionSpace,
+                netArch: resolvedNetArch,
+                activation: activation,
+                featuresExtractor: featuresExtractor,
+                normalizeImages: normalizeImages,
+                nCritics: resolvedNCritics,
+                shareFeaturesExtractor: shareFeaturesExtractor,
+                actorOptimizerConfig: actorOptimizer,
+                criticOptimizerConfig: criticOptimizer,
+                learningRateSchedule: learningRateSchedule
+            )
+        }
 
         self.observationSpace = observationSpace
         self.actionSpace = actionSpace

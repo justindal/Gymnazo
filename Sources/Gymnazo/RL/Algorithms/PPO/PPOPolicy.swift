@@ -114,12 +114,14 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
             }
         }
 
-        let extractors = try Self.makeFeatureExtractors(
-            observationSpace: observationSpace,
-            config: featuresExtractor,
-            normalizeImages: normalizeImages,
-            shareFeatureExtractor: shareFeatureExtractor
-        )
+        let extractors = try withInitializationKey(initializationKey) {
+            try Self.makeFeatureExtractors(
+                observationSpace: observationSpace,
+                config: featuresExtractor,
+                normalizeImages: normalizeImages,
+                shareFeatureExtractor: shareFeatureExtractor
+            )
+        }
         let piFeaturesDim = extractors.pi.featuresDim
         let vfFeaturesDim = extractors.vf.featuresDim
         guard piFeaturesDim == vfFeaturesDim else {

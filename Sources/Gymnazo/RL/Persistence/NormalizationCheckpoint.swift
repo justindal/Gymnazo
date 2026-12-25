@@ -63,8 +63,23 @@ enum NormalizationCheckpoint {
         on env: inout any Env,
         _ body: (inout any Env) throws -> Result
     ) throws -> Result {
+        guard var updates = try fixStatistics(of: &env, to: training) else {
+            return try body(&env)
+        }
+        defer {
+            updateWrappers(of: &env) { $0.updateRunningMean = updates.removeFirst() }
+        }
+        return try body(&env)
+    }
+
+    /// Gives wrappers with a counterpart in `training` its statistics and stops their updates.
+    ///
+    /// - Returns: Whether each wrapper updated its statistics before, or `nil` when `training` has
+    ///   none to copy.
+    @discardableResult
+    static func fixStatistics(of env: inout any Env, to training: (any Env)?) throws -> [Bool]? {
         var entries = training.map { collectEntries(of: $0) } ?? []
-        guard !entries.isEmpty else { return try body(&env) }
+        guard !entries.isEmpty else { return nil }
 
         var updates: [Bool] = []
         var prepared = env
@@ -73,10 +88,7 @@ enum NormalizationCheckpoint {
             if try apply(&entries, to: wrapper) { wrapper.updateRunningMean = false }
         }
         env = prepared
-        defer {
-            updateWrappers(of: &env) { $0.updateRunningMean = updates.removeFirst() }
-        }
-        return try body(&env)
+        return updates
     }
 
     private static func collectEntries(of env: any Env) -> [Entry] {

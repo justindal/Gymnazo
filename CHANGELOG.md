@@ -6,6 +6,19 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 
 - feat: redraw the live views of 15 environments in a flat poster style. `rgb_array` frames and observations are unchanged
 - metrics have typed names: `metrics[.loss]` finds the loss of every algorithm that reports one, and loggers accept the same names. strings still work
+- `space.sample(using:)` draws random actions from a generator such as `SeededGenerator`, so there is no key to split. it also takes a mask or probabilities
+- `learn(environments:)` works when the agent's observation space is a `uint8` box. DQN, SAC and TD3 threw, and PPO trained on unscaled pixels, so image agents that PPO trained this way need retraining
+- `ValueEnvAdapter` makes a typed environment usable wherever an `Env` is accepted, and `renderValue(mode:)` lets a typed environment draw itself
+- `Gymnazo.registerValue(id:entryPoint:)` registers a typed environment for both `make` and `makeValue`
+- `evaluate(on:)` on every agent takes a separate environment, typed or not, so evaluation no longer replaces the training environment
+- `learn(copies:totalTimesteps:make:)` trains DQN, PPO, SAC and TD3 on several copies of any `Env`, and `learn(environments:)` takes environments from `makeValue`
+- `.custom("name")` as the `featuresExtractor` trains DQN, PPO, SAC and TD3 with your own network, registered with `FeaturesExtractorRegistry`
+- an example ios app in `Examples/CartPoleTrainer` trains ppo on cartpole and shows it playing while it learns
+
+### Breaking
+
+- `FeaturesExtractor` requires `callAsFunction(_:)`. an extractor without it was skipped before, and the policy got the plain observation
+- `FeaturesExtractorConfig` has a new case, `custom`, so a `switch` over it without a `default` needs one more case
 
 ### Behavior changes
 

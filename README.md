@@ -87,7 +87,6 @@ Gymnazo closely follows the Gymnasium API:
 
 ```swift
 import Gymnazo
-import MLX
 
 @main
 struct Demo {
@@ -96,14 +95,12 @@ struct Demo {
         var env = try await Gymnazo.make("CartPole")
         let reset = try env.reset()
         var observation = reset.obs
-        var key = MLX.key(42)
+        var generator = SeededGenerator(seed: 42)
         var done = false
         var totalReward = 0.0
 
         while !done {
-            let (newKey, actionKey) = MLX.split(key: key)
-            key = newKey
-            let action = env.actionSpace.sample(key: actionKey)
+            let action = env.actionSpace.sample(using: &generator)
 
             let step = try env.step(action)
 
@@ -218,7 +215,7 @@ var env = try await Gymnazo.make(
 )
 ```
 
-See the [documentation](https://swiftpackageindex.com/justindal/gymnazo/main/documentation/gymnazo/creating-environments#Registering-a-custom-environment) to learn more about the included environments and how to register custom environments.
+See the [documentation](https://swiftpackageindex.com/justindal/gymnazo/main/documentation/gymnazo/creating-environments#Writing-your-own-environment) to learn more about the included environments and how to register custom environments.
 
 ## Rendering & Video
 
@@ -331,7 +328,11 @@ data for DQN, SAC, or TD3 requires an unchanged replay layout.
 during DQN, PPO, SAC, and TD3 training. PPO also reports its entropy coefficient
 as `train/ent_coef` in training metrics.
 
+[`Examples/CartPoleTrainer`](Examples/CartPoleTrainer) is a small iOS app that trains an agent, draws it while it learns and charts its scores.
+
 See the [Reinforcement Learning guide](https://swiftpackageindex.com/justindal/Gymnazo/main/documentation/gymnazo/reinforcement-learning) for detailed usage, configuration, and callbacks.
+
+DQN, PPO, SAC and TD3 can also read observations with a network you write yourself. See the [custom networks guide](https://swiftpackageindex.com/justindal/Gymnazo/main/documentation/gymnazo/custom-networks).
 
 For typed policy inference and collection, see the [typed value boundary guide](https://swiftpackageindex.com/justindal/Gymnazo/main/documentation/gymnazo/typed-value-boundary).
 

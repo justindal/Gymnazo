@@ -1,10 +1,204 @@
 # Creating Environments
 
-Gymnazo uses a registry (similar to Gymnasium) so you can create environments by string ID.
+Write your own environment, or create a bundled one by ID.
+
+## Writing your own environment
+
+Start with ``ValueEnvironment``. Your state, observations and actions are ordinary Swift values, so the environment needs no MLX, runs in the iOS Simulator, and is the fastest kind to train on. The same type trains on several copies, can be evaluated, and can be recorded.
+
+Use ``Env`` instead when your simulation itself computes with `MLXArray`. See [Writing an environment with MLXArray](#Writing-an-environment-with-MLXArray).
+
+This environment is a corridor. The agent starts near the left end and earns a reward when it reaches the right end:
+
+```swift
+import Gymnazo
+
+struct Corridor: ValueEnvironment {
+    let valueObservationSpace: BoxValueSpace
+    let valueActionSpace: DiscreteValueSpace
+    private var position: Float = 0
+    private var generator = SeededGenerator(seed: 0)
+
+    init() throws {
+        valueObservationSpace = try BoxValueSpace(low: 0, high: 1, shape: [1])
+        valueActionSpace = try DiscreteValueSpace(n: 2)
+    }
+
+    mutating func resetValue(
+        seed: UInt64?, options: ValueResetOptions?
+    ) throws -> ValueReset<TensorValue<Float>> {
+        if let seed { generator = SeededGenerator(seed: seed) }
+        position = Float.random(in: 0...0.2, using: &generator)
+        return ValueReset(observation: try TensorValue([position], shape: [1]))
+    }
+
+    mutating func stepValue(_ action: Int) throws -> ValueStep<TensorValue<Float>> {
+        position = min(max(position + (action == 1 ? 0.1 : -0.1), 0), 1)
+        let arrived = position == 1
+        return ValueStep(
+            observation: try TensorValue([position], shape: [1]),
+            reward: arrived ? 1 : -0.01, terminated: arrived, truncated: false)
+    }
+}
+```
+
+- `terminated` means that the episode is over. Leave `truncated` to a time limit, which you add with `timeLimited(_:)` or when you register the environment.
+- Take every random number from a generator that a reset with a seed replaces. The same seed then gives the same episode.
+- Observations have to be `TensorValue<Float>` for DQN, PPO, SAC and TD3. ``TabularAgent`` takes discrete ones.
+
+### Train and evaluate
+
+``ValueEnvAdapter`` turns a typed environment into an ``Env``, which is what the agents and wrappers take. `learn(copies:totalTimesteps:make:)` trains on several copies at once:
+
+<!-- example
+typealias Corridor = CartPoleValueEnvironment
+-->
+```swift
+let agent = try PPO(env: ValueEnvAdapter(Corridor().timeLimited(100)), seed: 42)
+try await agent.learn(copies: 8, totalTimesteps: 50_000) {
+    try ValueEnvAdapter(Corridor().timeLimited(100))
+}
+
+let result = try await agent.evaluate(on: Corridor().timeLimited(100), episodes: 20)
+print(result.meanReward)
+```
+
+To train on one environment, call `learn(totalTimesteps:)`, which uses the one the agent was created with.
+
+### Draw and record
+
+Implement ``ValueEnvironment/renderValue(mode:)`` to draw the current state. Return `nil` for modes that you don't support:
+
+<!-- example
+struct Corridor: ValueEnvironment {
+    let valueObservationSpace: BoxValueSpace
+    let valueActionSpace: DiscreteValueSpace
+    var position: Float = 0
+
+    init() throws {
+        valueObservationSpace = try BoxValueSpace(low: 0, high: 1, shape: [1])
+        valueActionSpace = try DiscreteValueSpace(n: 2)
+    }
+
+    mutating func resetValue(
+        seed: UInt64?, options: ValueResetOptions?
+    ) throws -> ValueReset<TensorValue<Float>> {
+        ValueReset(observation: try TensorValue([0], shape: [1]))
+    }
+
+    mutating func stepValue(_ action: Int) throws -> ValueStep<TensorValue<Float>> {
+        ValueStep(
+            observation: try TensorValue([0], shape: [1]), reward: 0, terminated: false,
+            truncated: false)
+    }
+}
+-->
+```swift
+import CoreGraphics
+import Gymnazo
+
+extension Corridor {
+    func renderValue(mode: RenderMode) throws -> RenderOutput? {
+        guard mode == .rgbArray,
+            let context = CGContext(
+                data: nil, width: 440, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.setFillColor(red: 0.2, green: 0.5, blue: 1, alpha: 1)
+        context.fillEllipse(in: CGRect(x: Double(position) * 400, y: 0, width: 40, height: 40))
+        return context.makeImage().map { .rgbArray($0) }
+    }
+}
+```
+
+Everything that needs frames then works, such as ``RecordVideo``:
+
+<!-- example
+typealias Corridor = CartPoleValueEnvironment
+let folder = URL(filePath: "/tmp/videos")
+-->
+```swift
+var env = try ValueEnvAdapter(Corridor().timeLimited(100), renderMode: .rgbArray)
+    .recordingVideo(to: folder)
+```
+
+### Register it once
+
+``Gymnazo/registerValue(id:displayName:description:category:metadata:maxEpisodeSteps:rewardThreshold:nondeterministic:entryPoint:)`` makes the environment available by ID, both as an ``Env`` and as a typed environment:
+
+<!-- example
+typealias Corridor = CartPoleValueEnvironment
+-->
+```swift
+await Gymnazo.registerValue(id: "Corridor", maxEpisodeSteps: 100) { _ in try Corridor() }
+
+let env = try await Gymnazo.make("Corridor", renderMode: .rgbArray)
+let typed = try await Gymnazo.makeValue("Corridor")
+```
+
+The closure gets the options passed to `make` or `makeValue`.
+
+### Writing an environment with MLXArray
+
+An ``Env`` takes and returns `MLXArray` values. Read a discrete action with `item`, and create observations from `Float` values, because MLX can't use `float64` on the GPU:
+
+```swift
+import Gymnazo
+import MLX
+
+struct MyEnv: Env {
+    var actionSpace: any Space { Discrete(n: 2) }
+    var observationSpace: any Space { Box(low: -1, high: 1, shape: [4]) }
+    var spec: EnvSpec?
+    var renderMode: RenderMode?
+
+    mutating func step(_ action: MLXArray) throws -> Step {
+        let push: Float = action.item(Int.self) == 1 ? 1 : -1
+        return Step(
+            obs: MLXArray([push, 0, 0, 0]), reward: 0, terminated: false, truncated: false)
+    }
+
+    mutating func reset(seed: UInt64?, options: EnvOptions?) throws -> Reset {
+        Reset(obs: MLXArray.zeros([4]))
+    }
+}
+
+await Gymnazo.register(id: "MyEnv", entryPoint: { _ in
+    MyEnv()
+}, maxEpisodeSteps: 200)
+
+var env = try await Gymnazo.make("MyEnv")
+```
+
+An ``Env`` trains, evaluates and records the same way, without the adapter:
+
+<!-- example
+typealias MyEnv = CartPole
+-->
+```swift
+let agent = try DQN(env: MyEnv())
+try await agent.learn(copies: 4, totalTimesteps: 100_000) { try MyEnv().timeLimited(200) }
+let result = try await agent.evaluate(on: MyEnv().timeLimited(200), episodes: 20)
+```
+
+## Checking a custom environment
+
+``Gymnazo/checkEnv(_:skipRenderCheck:skipCloseCheck:)`` runs the same kind of checks as Gymnasium's `check_env`. It resets and steps the environment, so pass a fresh instance, and wrap a typed environment in ``ValueEnvAdapter``. A failed check throws ``EnvCheckError``, and allowed but questionable behavior comes back as warnings:
+
+<!-- example
+typealias MyEnv = CartPole
+-->
+```swift
+let warnings = try Gymnazo.checkEnv(MyEnv())
+for warning in warnings {
+    print("warning:", warning)
+}
+```
 
 ## Creating by ID
 
-Create environments using `Gymnazo.make(...)`:
+Gymnazo has a registry like Gymnasium's, so you can create environments by string ID:
 
 ```swift
 import Gymnazo
@@ -13,7 +207,7 @@ import MLX
 var env = try await Gymnazo.make("CartPole")
 ```
 
-All environments use `MLXArray` for observations and actions. See <doc:Getting-Started> for the complete list of available environments.
+Environments from `make` use `MLXArray` for observations and actions. See <doc:Getting-Started> for the complete list of available environments.
 
 ## Options
 
@@ -34,52 +228,6 @@ let env = try await Gymnazo.make("LunarLander", options: [
 
 By default, `Gymnazo.make(...)` applies wrappers like ``PassiveEnvChecker``, ``OrderEnforcing``, and ``TimeLimit``. You can control that behavior via parameters like `disableEnvChecker`, `disableRenderOrderEnforcing`, and `maxEpisodeSteps`.
 
-## Registering a custom environment
-
-You can register your own environment under an ID and then create it with `Gymnazo.make(...)`:
-
-```swift
-import Gymnazo
-import MLX
-
-struct MyEnv: Env {
-    var actionSpace: any Space { Discrete(n: 2) }
-    var observationSpace: any Space { Box(low: -1, high: 1, shape: [4]) }
-    var spec: EnvSpec?
-    var renderMode: RenderMode?
-
-    mutating func step(_ action: MLXArray) throws -> Step {
-        Step(obs: MLXArray.zeros([4]), reward: 0, terminated: false, truncated: false)
-    }
-
-    mutating func reset(seed: UInt64?, options: EnvOptions?) throws -> Reset {
-        Reset(obs: MLXArray.zeros([4]))
-    }
-}
-
-await Gymnazo.register(id: "MyEnv", entryPoint: { _ in
-    MyEnv()
-})
-
-var env = try await Gymnazo.make("MyEnv")
-```
-
-Note: All observations and actions are `MLXArray`. For discrete actions, use `.item(Int.self)` to extract the integer value when needed.
-
-## Checking a custom environment
-
-``Gymnazo/checkEnv(_:skipRenderCheck:skipCloseCheck:)`` runs the same kind of checks as Gymnasium's `check_env`. It resets and steps the environment, so pass a fresh instance. A failed check throws ``EnvCheckError``, and allowed but questionable behavior comes back as warnings:
-
-<!-- example
-typealias MyEnv = CartPole
--->
-```swift
-let warnings = try Gymnazo.checkEnv(MyEnv())
-for warning in warnings {
-    print("warning:", warning)
-}
-```
-
 ## Listing and saving specs
 
 ``Gymnazo/printRegistry(columns:excludeGroups:registry:)`` prints every registered id, grouped by namespace or category, like Gymnasium's `pprint_registry`. Use ``Gymnazo/formattedRegistry(columns:excludeGroups:registry:)`` to get the same table as a string.
@@ -96,6 +244,13 @@ var env = try await Gymnazo.make(restored)
 ```
 
 ## Topics
+
+### Writing Environments
+
+- ``ValueEnvironment``
+- ``ValueEnvAdapter``
+- ``Env``
+- ``Gymnazo/registerValue(id:displayName:description:category:metadata:maxEpisodeSteps:rewardThreshold:nondeterministic:entryPoint:)``
 
 ### Creating and Registering
 

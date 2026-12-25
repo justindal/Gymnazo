@@ -20,14 +20,17 @@ extension PPO {
         resetProgress: Bool = true
     ) async throws
     where Environment.Observation == TensorValue<Float>, Environment.Action: PolicyActionValue {
-        try beginSession()
-        defer { endSession() }
-        guard totalTimesteps > 0 else {
-            throw GymnazoError.invalidConfiguration("Training timesteps must be positive.")
-        }
-        var vector = try SyncValueVectorEnvironment(
-            environments: environments, autoresetMode: .sameStep)
-        defer { vector.close() }
+        try await learn(
+            on: { try TypedTrainingVector(environments, space: policy.observationSpace) },
+            totalTimesteps: totalTimesteps, callbacks: callbacks, resetProgress: resetProgress)
+    }
+}
+
+extension PPO: VectorLearner {
+    func train<Vector: TrainingVector>(
+        on vector: inout Vector, totalTimesteps: Int, callbacks: LearnCallbacks?,
+        resetProgress: Bool
+    ) async throws {
         self.totalTimesteps = totalTimesteps
         if resetProgress {
             timesteps = 0
@@ -35,20 +38,20 @@ extension PPO {
         }
         progressRemaining = max(0, 1 - Double(timesteps) / Double(totalTimesteps))
         shouldContinue = true
-        var observations = try vector.reset(seed: environmentSeed(randomSeed, timesteps: timesteps))
-            .observations
-        var episodeStarts = [Float](repeating: 1, count: vector.numEnvs)
-        var episodeRewards = [Double](repeating: 0, count: vector.numEnvs)
-        var episodeLengths = [Int](repeating: 0, count: vector.numEnvs)
+        var obs = try await vector.reset(
+            seed: environmentSeed(randomSeed, timesteps: timesteps), isolation: self)
+        var episodeStarts = [Float](repeating: 1, count: vector.count)
+        var episodeRewards = [Double](repeating: 0, count: vector.count)
+        var episodeLengths = [Int](repeating: 0, count: vector.count)
         var rollout = try RolloutBuffer(
             bufferSize: config.nSteps, observationSpace: policy.observationSpace,
-            actionSpace: policy.actionSpace, numEnvs: vector.numEnvs
+            actionSpace: policy.actionSpace, numEnvs: vector.count
         )
         while timesteps < totalTimesteps && shouldContinue {
             try Task.checkCancellation()
             rollout.reset()
             if config.useSDE {
-                policy.resetNoise(nEnvs: vector.numEnvs, key: nextKey(for: &key))
+                policy.resetNoise(nEnvs: vector.count, key: nextKey(for: &key))
             }
             for frame in 0..<config.nSteps {
                 try Task.checkCancellation()
@@ -57,30 +60,21 @@ extension PPO {
                 if config.useSDE && config.sdeSampleFreq > 0
                     && frame.isMultiple(of: config.sdeSampleFreq)
                 {
-                    policy.resetNoise(nEnvs: vector.numEnvs, key: nextKey(for: &key))
+                    policy.resetNoise(nEnvs: vector.count, key: nextKey(for: &key))
                 }
                 policy.ensureTrainingMode(false)
-                try validateTrainingObservations(observations, shape: policy.observationSpace.shape)
-                let obs = try MLXValueCodec.encodeBatch(observations)
                 let output = sampleActions(obs: obs, key: nextKey(for: &key))
-                let batchActions = environmentActions(output.actions, count: vector.numEnvs)
+                let batchActions = environmentActions(output.actions, count: vector.count)
                 try MLXEval.evaluate(
                     batchActions, output.actions, output.values, output.logProb)
-                let actions = try policyActions(batchActions, count: vector.numEnvs)
-                    .map(Environment.Action.policyValue)
-                let result = try vector.step(actions)
-                try validateTrainingObservations(
-                    result.observations, shape: policy.observationSpace.shape)
+                let actions = try policyActions(batchActions, count: vector.count)
+                let result = try await vector.step(actions, isolation: self)
                 var rewards = result.rewards.map(Float.init)
                 let bootstrapTruncations = zip(result.terminations, result.truncations).map {
                     PPOMath.shouldBootstrap(terminated: $0, truncated: $1)
                 }
                 if bootstrapTruncations.contains(true) {
-                    let final = result.observations.indices.map {
-                        result.finalObservations[$0] ?? result.observations[$0]
-                    }
-                    try validateTrainingObservations(final, shape: policy.observationSpace.shape)
-                    let values = policy.predictValues(obs: try MLXValueCodec.encodeBatch(final))
+                    let values = policy.predictValues(obs: result.nextObservations)
                         .asArray(Float.self)
                     for index in rewards.indices {
                         rewards[index] = PPOMath.reward(
@@ -92,7 +86,7 @@ extension PPO {
                 rollout.append(
                     observation: obs, output: output, rewards: rewards,
                     episodeStarts: episodeStarts)
-                for index in observations.indices {
+                for index in 0..<vector.count {
                     episodeRewards[index] += result.rewards[index]
                     episodeLengths[index] += 1
                     let done = result.terminations[index] || result.truncations[index]
@@ -105,8 +99,8 @@ extension PPO {
                         episodeLengths[index] = 0
                     }
                 }
-                observations = result.observations
-                timesteps += vector.numEnvs
+                obs = result.observations
+                timesteps += vector.count
                 progressRemaining = max(0, 1 - Double(timesteps) / Double(totalTimesteps))
                 if let onStep = callbacks?.onStep,
                     !(await onStep(timesteps, totalTimesteps, 0))
@@ -119,7 +113,7 @@ extension PPO {
             }
             guard shouldContinue, rollout.count > 0 else { break }
             rollout.computeReturnsAndAdvantages(
-                lastValues: policy.predictValues(obs: try MLXValueCodec.encodeBatch(observations)),
+                lastValues: policy.predictValues(obs: obs),
                 dones: episodeStarts, gamma: config.gamma, gaeLambda: config.gaeLambda
             )
             try await train(rolloutBuffer: rollout, callbacks: callbacks)

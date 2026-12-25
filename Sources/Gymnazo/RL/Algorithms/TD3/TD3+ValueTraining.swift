@@ -21,10 +21,9 @@ extension TD3 {
         resetProgress: Bool = true
     ) async throws
     where Environment.Observation == TensorValue<Float>, Environment.Action: PolicyActionValue {
-        try await learnValues(
-            environments: environments, totalTimesteps: totalTimesteps,
-            callbacks: callbacks, resetProgress: resetProgress
-        )
+        try await learn(
+            on: { try TypedTrainingVector(environments, space: policy.observationSpace) },
+            totalTimesteps: totalTimesteps, callbacks: callbacks, resetProgress: resetProgress)
     }
 }
 
@@ -37,7 +36,6 @@ extension TD3: ValueOffPolicyTraining {
 
     var valueConfig: OffPolicyConfig { offPolicyConfig }
     var valueExplorationRate: Double { 0 }
-    var valueObservationShape: [Int]? { policy.observationSpace.shape }
     func prepareValueCollection(numEnvs: Int) throws {
         actionNoise?.reset()
     }

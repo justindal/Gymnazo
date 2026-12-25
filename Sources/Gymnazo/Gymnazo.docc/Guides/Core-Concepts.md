@@ -14,18 +14,15 @@ All observations and actions are `MLXArray`.
 
 ```swift
 import Gymnazo
-import MLX
 
 var env = try await Gymnazo.make("CartPole")
 
 let reset = try env.reset(seed: 42, options: nil)
 var done = false
-var key = MLX.key(0)
+var generator = SeededGenerator(seed: 0)
 
 while !done {
-    let (newKey, sampleKey) = MLX.split(key: key)
-    key = newKey
-    let action = env.actionSpace.sample(key: sampleKey)
+    let action = env.actionSpace.sample(using: &generator)
     let step = try env.step(action)
     done = step.terminated || step.truncated
 }
