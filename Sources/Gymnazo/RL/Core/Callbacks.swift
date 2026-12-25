@@ -40,6 +40,9 @@ public struct LearnCallbacks: Sendable {
     /// Called with environment snapshots.
     public var onSnapshot: OnSnapshotCallback?
     /// Called after each update.
+    ///
+    /// ``DQN``, ``SAC`` and ``TD3`` report a training round when the next one has started, and the
+    /// last round before `learn` returns, so that training doesn't wait to read the metrics.
     public var onTrain: OnTrainCallback?
     /// Called when the replay buffer is allocated.
     public var onBufferAllocated: OnBufferAllocatedCallback?

@@ -55,8 +55,10 @@ public actor SAC: QueuedAgent {
     var shouldContinue: Bool = true
     private(set) var isSessionRunning = false
     var callbackRunner: CallbackRunner?
+    var gradientRounds = GradientRounds()
     var key: MLXArray
-    private var compiledStep: (([MLXArray]) -> [MLXArray])?
+    /// The compiled gradient steps with and without a target network update.
+    private var compiledSteps: [Bool: ([MLXArray]) -> [MLXArray]] = [:]
 
     /// Creates a SAC agent bound to an environment.
     ///
@@ -379,6 +381,7 @@ public actor SAC: QueuedAgent {
         }
 
         self.env = environment
+        try await finishGradientRounds(callbacks: callbacks)
     }
 
     /// Evaluates the current policy for the given number of episodes.
@@ -646,7 +649,7 @@ public actor SAC: QueuedAgent {
     ) async throws -> Bool {
         guard gradientSteps > 0 else { return false }
         guard var buf = buffer, buf.count >= batchSize else { return false }
-        await callbacks?.onPhase?(compiledStep == nil ? .compiling : .updating)
+        await callbacks?.onPhase?(compiledSteps.isEmpty ? .compiling : .updating)
         callbackRunner?.collectionEnded()
         let targetUpdateInterval = max(1, offPolicyConfig.targetUpdateInterval)
 
@@ -654,8 +657,6 @@ public actor SAC: QueuedAgent {
         actorOptimizer.learningRate = lr
         criticOptimizer.learningRate = lr
         entropyOptimizer?.learningRate = lr
-
-        let step = buildCompiledStep()
 
         var criticLossArrays: [MLXArray] = []
         var actorLossArrays: [MLXArray] = []
@@ -674,21 +675,20 @@ public actor SAC: QueuedAgent {
             key = nextKey
             let batch = try buf.sample(batchSize)
 
+            let step = buildCompiledStep(
+                updatesTarget: gradientStep % targetUpdateInterval == 0)
             let values = step(
                 [
                     batch.obs, batch.actions, batch.nextObs,
                     batch.rewards, batch.dones, actionKey,
                 ]
             )
-            if gradientStep % targetUpdateInterval == 0 {
-                try softUpdate()
-            }
             var state: [Any] = [
                 values, policy, critic, criticTarget,
                 actorOptimizer, criticOptimizer, logEntCoefModule,
             ]
             if let entropyOptimizer { state.append(entropyOptimizer) }
-            try checkedEval(state)
+            try gradientRounds.start(state, loss: values[0])
             criticLossArrays.append(values[0])
             actorLossArrays.append(values[1])
             latestEntCoef = values[2]
@@ -701,27 +701,29 @@ public actor SAC: QueuedAgent {
         guard callbacks?.onTrain != nil || callbackRunner?.recordsMetrics == true else {
             return true
         }
-        var metrics = ["learningRate": Double(lr)]
-        if let criticLoss = scalarMean(criticLossArrays), criticLoss.isFinite {
-            metrics["loss"] = criticLoss
-            metrics["criticLoss"] = criticLoss
+        let previousRound = gradientRounds.exchangeMetrics {
+            var metrics = ["learningRate": Double(lr)]
+            if let criticLoss = scalarMean(criticLossArrays), criticLoss.isFinite {
+                metrics["loss"] = criticLoss
+                metrics["criticLoss"] = criticLoss
+            }
+            if let actorLoss = scalarMean(actorLossArrays), actorLoss.isFinite {
+                metrics["actorLoss"] = actorLoss
+            }
+            if let entCoef = latestEntCoef?.scalarValue(Float.self), entCoef.isFinite {
+                metrics["entCoef"] = Double(entCoef)
+            }
+            return metrics
         }
-        if let actorLoss = scalarMean(actorLossArrays), actorLoss.isFinite {
-            metrics["actorLoss"] = actorLoss
-        }
-        if let entCoef = latestEntCoef?.scalarValue(Float.self), entCoef.isFinite {
-            metrics["entCoef"] = Double(entCoef)
-        }
-
-        await callbacks?.onTrain?(metrics)
-        callbackRunner?.trained(metrics)
+        await reportTraining(previousRound, callbacks: callbacks)
         return true
     }
 
-    private func buildCompiledStep() -> ([MLXArray]) -> [MLXArray] {
-        if let step = compiledStep { return step }
+    private func buildCompiledStep(updatesTarget: Bool) -> ([MLXArray]) -> [MLXArray] {
+        if let step = compiledSteps[updatesTarget] { return step }
 
         let gamma = Float(offPolicyConfig.gamma)
+        let tau = offPolicyConfig.tau
         let p = policy
         let c = critic
         let ct = criticTarget
@@ -848,13 +850,16 @@ public actor SAC: QueuedAgent {
                 entOpt.update(model: entModule, gradients: entGrads)
             }
 
+            if updatesTarget { polyakUpdate(ct, toward: c, tau: tau) }
+
             return [criticLossArrays[0], actorValues[0], entModule.entCoef]
         }
 
         var trained: [any Updatable] = [p, c, actOpt, critOpt, entModule]
         if let entOpt { trained.append(entOpt) }
-        let step = compile(inputs: trained + [ct], outputs: trained, stepBody)
-        compiledStep = step
+        let step = compile(
+            inputs: trained + [ct], outputs: updatesTarget ? trained + [ct] : trained, stepBody)
+        compiledSteps[updatesTarget] = step
         return step
     }
 
@@ -908,28 +913,10 @@ public actor SAC: QueuedAgent {
             throw GymnazoError.invalidState("Training or evaluation is already running.")
         }
         isSessionRunning = true
+        gradientRounds = GradientRounds()
     }
 
     func endSession() {
         isSessionRunning = false
-    }
-
-    private func softUpdate(tau: Double? = nil) throws {
-        let t = tau ?? offPolicyConfig.tau
-        let criticParams = critic.parameters()
-        let targetParams = criticTarget.parameters()
-        let updated = polyakUpdate(
-            target: targetParams,
-            source: criticParams,
-            tau: t
-        )
-        do {
-            try criticTarget.update(parameters: updated, verify: .noUnusedKeys)
-        } catch {
-            throw GymnazoError.operationFailed(
-                "Failed to update SAC critic target network: \(error)"
-            )
-        }
-        criticTarget.ensureTrainingMode(false)
     }
 }

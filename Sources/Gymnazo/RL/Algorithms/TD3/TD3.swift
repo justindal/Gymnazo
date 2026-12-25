@@ -46,6 +46,7 @@ public actor TD3: QueuedAgent {
     var shouldContinue: Bool = true
     private(set) var isSessionRunning = false
     var callbackRunner: CallbackRunner?
+    var gradientRounds = GradientRounds()
     var key: MLXArray
     var actionNoise: (any TD3ActionNoise)?
     private var compiledCriticStep: (([MLXArray]) -> [MLXArray])?
@@ -321,6 +322,7 @@ public actor TD3: QueuedAgent {
         }
 
         self.env = environment
+        try await finishGradientRounds(callbacks: callbacks)
     }
 
     /// Evaluates the current policy for the given number of episodes.
@@ -593,25 +595,17 @@ public actor TD3: QueuedAgent {
                 ]
             )
             criticLossArrays.append(criticValues[0])
+            var state: [Any] = [criticValues, critic, policy.criticOptimizer]
 
             self.gradientSteps += 1
             if TD3Math.shouldUpdateActor(step: self.gradientSteps, delay: policyDelay) {
                 let actorValues = actorStep([batch.obs])
                 actorLossArrays.append(actorValues[0])
-                try softUpdateTargets()
-                try checkedEval(
-                    criticValues[0],
-                    critic,
-                    policy.criticOptimizer,
-                    actorValues[0],
-                    actor,
-                    targetActor,
-                    targetCritic,
-                    policy.actorOptimizer
-                )
-            } else {
-                try checkedEval(criticValues[0], critic, policy.criticOptimizer)
+                state += [
+                    actorValues, actor, targetActor, targetCritic, policy.actorOptimizer,
+                ]
             }
+            try gradientRounds.start(state, loss: criticValues[0])
         }
 
         buffer = buf
@@ -623,12 +617,14 @@ public actor TD3: QueuedAgent {
         guard callbacks?.onTrain != nil || callbackRunner?.recordsMetrics == true else {
             return true
         }
-        var metrics = ["learningRate": Double(policy.actorOptimizer.learningRate)]
-        metrics["criticLoss"] = scalarMean(criticLossArrays)
-        metrics["actorLoss"] = scalarMean(actorLossArrays)
-
-        await callbacks?.onTrain?(metrics)
-        callbackRunner?.trained(metrics)
+        let learningRate = Double(policy.actorOptimizer.learningRate)
+        let previousRound = gradientRounds.exchangeMetrics {
+            var metrics = ["learningRate": learningRate]
+            metrics["criticLoss"] = scalarMean(criticLossArrays)
+            metrics["actorLoss"] = scalarMean(actorLossArrays)
+            return metrics
+        }
+        await reportTraining(previousRound, callbacks: callbacks)
         return true
     }
 
@@ -729,6 +725,9 @@ public actor TD3: QueuedAgent {
         let a = actor
         let c = critic
         let actOpt = policy.actorOptimizer
+        let ta = targetActor
+        let tc = targetCritic
+        let tau = offPolicyConfig.tau
 
         let actorVG = valueAndGrad(model: a) {
             (model: TD3Actor, args: [MLXArray]) -> [MLXArray] in
@@ -742,55 +741,15 @@ public actor TD3: QueuedAgent {
             c.setTrainingMode(false)
             let (actorValues, actorGrads) = actorVG(a, [obs])
             actOpt.update(model: a, gradients: actorGrads)
+            polyakUpdate(ta, toward: a, tau: tau)
+            polyakUpdate(tc, toward: c, tau: tau)
             return actorValues
         }
 
-        let step = compile(inputs: [a, c, actOpt], outputs: [a, actOpt], stepBody)
+        let step = compile(
+            inputs: [a, c, actOpt, ta, tc], outputs: [a, actOpt, ta, tc], stepBody)
         compiledActorStep = step
         return step
-    }
-
-    private func softUpdateTargets() throws {
-        let tau = offPolicyConfig.tau
-
-        let actorParams = actor.parameters()
-        let actorTargetParams = targetActor.parameters()
-        let updatedActor = polyakUpdate(
-            target: actorTargetParams,
-            source: actorParams,
-            tau: tau
-        )
-        do {
-            try targetActor.update(
-                parameters: updatedActor,
-                verify: .noUnusedKeys
-            )
-        } catch {
-            throw GymnazoError.operationFailed(
-                "Failed to update TD3 target actor: \(error)"
-            )
-        }
-
-        let criticParams = critic.parameters()
-        let criticTargetParams = targetCritic.parameters()
-        let updatedCritic = polyakUpdate(
-            target: criticTargetParams,
-            source: criticParams,
-            tau: tau
-        )
-        do {
-            try targetCritic.update(
-                parameters: updatedCritic,
-                verify: .noUnusedKeys
-            )
-        } catch {
-            throw GymnazoError.operationFailed(
-                "Failed to update TD3 target critic: \(error)"
-            )
-        }
-
-        targetActor.ensureTrainingMode(false)
-        targetCritic.ensureTrainingMode(false)
     }
 
     private static func criticLoss(
@@ -843,6 +802,7 @@ public actor TD3: QueuedAgent {
             throw GymnazoError.invalidState("Training or evaluation is already running.")
         }
         isSessionRunning = true
+        gradientRounds = GradientRounds()
     }
 
     func endSession() {

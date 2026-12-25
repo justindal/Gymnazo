@@ -28,3 +28,12 @@ func polyakUpdate(
 
     return ModuleParameters.unflattened(updated)
 }
+
+/// Moves the parameters of `target` toward those of `source`, which has the same architecture.
+///
+/// Works inside a compiled function that lists `target` among its outputs.
+func polyakUpdate(_ target: Module, toward source: Module, tau: Double) {
+    target.update(
+        parameters: polyakUpdate(
+            target: target.parameters(), source: source.parameters(), tau: tau))
+}

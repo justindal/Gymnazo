@@ -226,7 +226,7 @@ struct DQNTests {
         #expect(await dqn.gradientSteps > 0)
 
         let metrics = await collector.snapshot()
-        #expect(!metrics.isEmpty)
+        #expect(metrics.count == (await dqn.gradientSteps))
 
         guard let latest = metrics.last else {
             Issue.record("Expected at least one DQN train metric payload.")

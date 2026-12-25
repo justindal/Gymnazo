@@ -47,6 +47,7 @@ public actor DQN: QueuedAgent {
     var shouldContinue: Bool = true
     private(set) var isSessionRunning = false
     var callbackRunner: CallbackRunner?
+    var gradientRounds = GradientRounds()
     private var explorationGenerator: SeededGenerator
     private var compiledStep: (([MLXArray]) -> [MLXArray])?
 
@@ -291,6 +292,7 @@ public actor DQN: QueuedAgent {
         }
 
         self.env = environment
+        try await finishGradientRounds(callbacks: callbacks)
     }
 
     /// Evaluates the current policy for the given number of episodes.
@@ -468,6 +470,7 @@ public actor DQN: QueuedAgent {
             throw GymnazoError.invalidState("Training or evaluation is already running.")
         }
         isSessionRunning = true
+        gradientRounds = GradientRounds()
     }
 
     func endSession() {
@@ -542,7 +545,7 @@ public actor DQN: QueuedAgent {
             let batch = try buf.sample(batchSize)
 
             let values = step([batch.obs, batch.actions, batch.nextObs, batch.rewards, batch.dones])
-            try checkedEval(values[0], values[1], values[2], policy, optimizer)
+            try gradientRounds.start([values, policy, optimizer], loss: values[0])
 
             lossArrays.append(values[0])
             tdArrays.append(values[1])
@@ -557,12 +560,14 @@ public actor DQN: QueuedAgent {
         guard callbacks?.onTrain != nil || callbackRunner?.recordsMetrics == true else {
             return true
         }
-        var metrics = ["learningRate": Double(lr)]
-        metrics["loss"] = scalarMean(lossArrays)
-        metrics["tdError"] = scalarMean(tdArrays)
-        metrics["meanQValue"] = scalarMean(qArrays)
-        await callbacks?.onTrain?(metrics)
-        callbackRunner?.trained(metrics)
+        let previousRound = gradientRounds.exchangeMetrics {
+            var metrics = ["learningRate": Double(lr)]
+            metrics["loss"] = scalarMean(lossArrays)
+            metrics["tdError"] = scalarMean(tdArrays)
+            metrics["meanQValue"] = scalarMean(qArrays)
+            return metrics
+        }
+        await reportTraining(previousRound, callbacks: callbacks)
         return true
     }
 
