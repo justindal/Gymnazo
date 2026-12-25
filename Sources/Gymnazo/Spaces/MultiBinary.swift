@@ -10,6 +10,7 @@ public struct MultiBinary: Space {
     /// Creates a 1D binary space with shape `[n]`.
     ///
     /// - Parameter n: The number of binary variables.
+    /// - Precondition: `n >= 0`.
     public init(n: Int) {
         precondition(n >= 0, "n must be non-negative")
         self.shape = [n]
@@ -18,6 +19,7 @@ public struct MultiBinary: Space {
     /// Creates an n-dimensional binary space with the given shape.
     ///
     /// - Parameter shape: The shape of the binary array.
+    /// - Precondition: No dimension is negative.
     public init(shape: [Int]) {
         precondition(shape.allSatisfy { $0 >= 0 }, "shape must be non-negative")
         self.shape = shape

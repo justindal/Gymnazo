@@ -33,7 +33,7 @@ public struct Box: Space {
 
     /// Create a Box with scalar bounds broadcast to the provided shape.
     ///
-    /// - Precondition: `dtype` is not `float64`, which MLX cannot compute with on the GPU.
+    /// - Precondition: `high >= low`, and `dtype` is not `float64`, which MLX cannot compute with on the GPU.
     public init(low: Float, high: Float, shape: [Int], dtype: DType = .float32) {
         Self.requireSupported(dtype)
         precondition(high >= low, "Box: high must be >= low")
@@ -60,7 +60,7 @@ public struct Box: Space {
 
     /// Create a Box with array bounds.
     ///
-    /// - Precondition: `dtype` is not `float64`, which MLX cannot compute with on the GPU.
+    /// - Precondition: `low` and `high` have the same shape, and `dtype` is not `float64`, which MLX cannot compute with on the GPU.
     public init(low: MLXArray, high: MLXArray, dtype: DType = .float32) {
         Self.requireSupported(dtype)
         let lowC = low.asType(dtype)

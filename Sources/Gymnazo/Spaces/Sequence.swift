@@ -49,6 +49,7 @@ public struct SequenceSpace<Inner: TensorSpace>: Space, AnySequenceSpace {
     ///   - space: The element space.
     ///   - minLength: Minimum sampled length (inclusive).
     ///   - maxLength: Maximum sampled length (inclusive) and the padded length of returned samples.
+    /// - Precondition: `0 <= minLength <= maxLength`.
     public init(space: Inner, minLength: Int = 0, maxLength: Int) {
         precondition(minLength >= 0, "minLength must be non-negative")
         precondition(maxLength >= minLength, "maxLength must be >= minLength")

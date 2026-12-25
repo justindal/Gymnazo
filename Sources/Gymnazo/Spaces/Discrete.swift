@@ -15,6 +15,8 @@ public struct Discrete: Space {
     public var dtype: DType? { .int32 }
 
     /// Creates a space of `n` integers starting at `start`.
+    ///
+    /// - Precondition: `n > 0`.
     public init(n: Int, start: Int = 0) {
         precondition(n > 0, "Discrete requires n > 0")
         precondition(!start.addingReportingOverflow(n).overflow, "Discrete bounds overflow Int")

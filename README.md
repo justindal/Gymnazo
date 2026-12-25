@@ -48,6 +48,11 @@ Then add it to your target:
     ]
 )
 ```
+
+The first build compiles MLX and its Metal shaders, which takes two to three minutes on an M4 Pro. Later builds reuse them.
+
+> **Note**: Train in Release builds. Debug builds, which Xcode uses when you press Run, train about six times slower. To change this, set the build configuration to Release under Product > Scheme > Edit Scheme > Run.
+
 ## Building & Testing
 
 > **Note**: `swift build` needs Xcode 27.3 or later, because older versions don't build MLX's Metal shaders from the command line. Otherwise, build with Xcode or `xcodebuild`.
@@ -344,7 +349,10 @@ try await Device.withDefaultDevice(.cpu) { @Sendable in
 
 ## Documentation
 To learn more about Gymnazo, please refer to the 
-[documentation](https://swiftpackageindex.com/justindal/Gymnazo/main/documentation/gymnazo) hosted on Swift Package Index.
+[documentation](https://swiftpackageindex.com/justindal/Gymnazo/main/documentation/gymnazo) hosted on Swift Package Index. The [changelog](CHANGELOG.md) lists what changed in each release.
+
+## Contributing
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test and open a pull request.
 
 ## License
 
