@@ -5,7 +5,7 @@ import MLXNN
 ///
 /// Category numbers carry no order, so a network should not see them as magnitudes. Each
 /// component becomes one segment with a feature per category, as in Stable-Baselines3.
-final class OneHotExtractor: Module, UnaryLayer, FeaturesExtractor {
+final class OneHotExtractor: Module, FeaturesExtractor {
     let featuresDim: Int
     private let counts: [Int]
     private let starts: [Int]

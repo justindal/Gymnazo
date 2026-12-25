@@ -6,18 +6,24 @@ import MLXOptimizers
 /// - `flatten`: Uses a `FlattenExtractor` for `Box` observations.
 /// - `natureCNN`: Uses a `NatureCNN` with the specified output dimension (image observations only).
 /// - `combined`: Uses a `CombinedExtractor` for `Dict` observation spaces.
+/// - `custom`: Uses the network registered with ``FeaturesExtractorRegistry`` under the given name.
 ///
-/// `Discrete` and `MultiDiscrete` observations are always one-hot encoded.
+/// `Discrete` and `MultiDiscrete` observations are one-hot encoded, except for a `custom`
+/// extractor, which gets the numbers.
 public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
     case auto
     case flatten
     case natureCNN(featuresDim: Int = 512)
     case combined(featuresDim: Int = 256, cnnOutputDim: Int = 256)
+    case custom(String)
 
     /// Builds the features extractor for `observationSpace`.
     ///
     /// The extractor never divides images by 255. The model that owns it does, when its
     /// ``Model/normalizeImages`` is `true`.
+    ///
+    /// - Throws: ``GymnazoError`` when the extractor doesn't support `observationSpace`, or a custom
+    ///   one isn't registered or returns features of the wrong shape.
     public func make(observationSpace: any Space, normalizeImages: Bool) throws
         -> any FeaturesExtractor
     {
@@ -53,6 +59,11 @@ public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
             case .natureCNN:
                 throw GymnazoError.invalidFeatureExtractorConfiguration(
                     config: "natureCNN",
+                    observationSpace: String(describing: type(of: observationSpace))
+                )
+            case .custom:
+                throw GymnazoError.invalidFeatureExtractorConfiguration(
+                    config: "custom",
                     observationSpace: String(describing: type(of: observationSpace))
                 )
             }
@@ -91,9 +102,16 @@ public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
                     config: "combined",
                     observationSpace: String(describing: type(of: observationSpace))
                 )
+            case .custom(let name):
+                return try FeaturesExtractorRegistry.make(
+                    name, observationSpace: box, normalizeImages: normalizeImages)
             }
         }
 
+        if case .custom(let name) = self {
+            return try FeaturesExtractorRegistry.make(
+                name, observationSpace: observationSpace, normalizeImages: normalizeImages)
+        }
         if let discrete = observationSpace as? Discrete {
             return OneHotExtractor(counts: [discrete.n], starts: [discrete.start])
         }

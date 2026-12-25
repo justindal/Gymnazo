@@ -56,13 +56,16 @@ public struct SACNetworks {
         let criticExtractorConfig =
             config.critic.featuresExtractor ?? config.actor.featuresExtractor
 
+        let criticKey = nextInitializationKey()
         let criticExtractor: (any FeaturesExtractor)? =
             config.critic.shareFeaturesExtractor
             ? actor.featuresExtractor
-            : try criticExtractorConfig.make(
-                observationSpace: observationSpace,
-                normalizeImages: criticNormalizeImages
-            )
+            : try withInitializationKey(criticKey) {
+                try criticExtractorConfig.make(
+                    observationSpace: observationSpace,
+                    normalizeImages: criticNormalizeImages
+                )
+            }
 
         let critic = try SACCritic(
             observationSpace: observationSpace,
@@ -73,7 +76,7 @@ public struct SACNetworks {
             nCritics: config.critic.nCritics,
             shareFeaturesExtractor: config.critic.shareFeaturesExtractor,
             activation: { criticActivation.make() },
-            initializationKey: nextInitializationKey()
+            initializationKey: criticKey
         )
 
         let targetExtractor = try criticExtractorConfig.make(

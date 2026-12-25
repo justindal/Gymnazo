@@ -1,7 +1,23 @@
 import MLX
 import MLXNN
 
+/// Runs `body` with random numbers that follow from `key`, or with MLX's own when it is `nil`.
+///
+/// A custom features extractor sets its own weights while it is created, so this makes them the
+/// same for the same seed.
+func withInitializationKey<R>(_ key: MLXArray?, _ body: () throws -> R) throws -> R {
+    guard let key else { return try body() }
+    let seed = key.asArray(UInt32.self).reduce(UInt64(0)) { ($0 << 32) | UInt64($1) }
+    // The other layers use the plain key, so this keeps the two sequences apart.
+    let state = MLXRandom.RandomState(seed: seed ^ 0x9E37_79B9_7F4A_7C15)
+    return try withRandomState(state) { try body() }
+}
+
+/// Draws new weights for the linear and convolution layers in `module` from `key`.
+///
+/// Custom features extractors keep the weights that they were created with.
 func initializeModuleWeights(_ module: Module, key: inout MLXArray) throws {
+    guard !isCustomFeaturesExtractor(module) else { return }
     if let linear = module as? Linear {
         let (weightKey, nextKey) = MLX.split(key: key, stream: .cpu)
         key = nextKey

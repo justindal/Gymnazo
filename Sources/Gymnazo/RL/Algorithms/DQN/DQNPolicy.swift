@@ -35,10 +35,12 @@ public final class DQNPolicy: Module, Policy {
         self.netArch = config.netArch
         self.nActions = nActions
 
-        let extractor = try config.featuresExtractor.make(
-            observationSpace: observationSpace,
-            normalizeImages: config.normalizeImages
-        )
+        let extractor = try withInitializationKey(initializationKey) {
+            try config.featuresExtractor.make(
+                observationSpace: observationSpace,
+                normalizeImages: config.normalizeImages
+            )
+        }
         self.featuresExtractor = extractor
 
         let featureDim = extractor.featuresDim
