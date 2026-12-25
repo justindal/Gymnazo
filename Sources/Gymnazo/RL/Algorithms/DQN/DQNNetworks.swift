@@ -77,21 +77,4 @@ struct DQNNetworks {
             initializationSeed: initializationSeed
         )
     }
-
-    /// Creates DQN networks from an existing Q-network.
-    ///
-    /// - Parameter qNet: The Q-network to use and create a target from.
-    init(qNet: DQNPolicy) throws {
-        self.qNet = qNet
-
-        self.qNetTarget = try DQNPolicy(
-            observationSpace: qNet.observationSpace,
-            nActions: qNet.nActions,
-            netArch: qNet.netArch,
-            featuresExtractor: nil,
-            normalizeImages: qNet.normalizeImages
-        )
-
-        try syncTargetFromQNet()
-    }
 }

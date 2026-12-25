@@ -7,8 +7,6 @@ final class DQNPolicy: Module, Policy {
     let actionSpace: any Space
     /// Whether image observations are divided by 255.
     let normalizeImages: Bool
-    /// The hidden layer sizes of each network.
-    let netArch: [Int]
     /// The number of discrete actions.
     let nActions: Int
 
@@ -32,7 +30,6 @@ final class DQNPolicy: Module, Policy {
         self.observationSpace = observationSpace
         self.actionSpace = Discrete(n: nActions)
         self.normalizeImages = config.normalizeImages
-        self.netArch = config.netArch
         self.nActions = nActions
 
         let extractor = try withInitializationKey(initializationKey) {
@@ -76,56 +73,6 @@ final class DQNPolicy: Module, Policy {
             config: config,
             initializationKey: initializationKey
         )
-    }
-
-    /// Creates a DQN policy with explicit parameters.
-    ///
-    /// - Parameters:
-    ///   - observationSpace: The observation space.
-    ///   - nActions: Number of discrete actions.
-    ///   - netArch: Hidden layer sizes.
-    ///   - featuresExtractor: The features extractor to use.
-    ///   - normalizeImages: Whether to normalize images.
-    ///   - activation: Activation function factory.
-    init(
-        observationSpace: any Space,
-        nActions: Int,
-        netArch: [Int] = [64, 64],
-        featuresExtractor: (any FeaturesExtractor)? = nil,
-        normalizeImages: Bool = true,
-        activation: @escaping () -> any UnaryLayer = { ReLU() },
-        initializationKey: MLXArray? = nil
-    ) throws {
-        self.observationSpace = observationSpace
-        self.actionSpace = Discrete(n: nActions)
-        self.normalizeImages = normalizeImages
-        self.netArch = netArch
-        self.nActions = nActions
-
-        let extractor: any FeaturesExtractor
-        if let featuresExtractor {
-            extractor = featuresExtractor
-        } else {
-            extractor = try FeaturesExtractorConfig.auto.make(
-                observationSpace: observationSpace,
-                normalizeImages: normalizeImages
-            )
-        }
-        self.featuresExtractor = extractor
-
-        let featureDim = extractor.featuresDim
-
-        self.qNet = MLPFactory.make(
-            inputDim: featureDim,
-            outputDim: nActions,
-            hiddenLayers: netArch,
-            activation: activation
-        )
-
-        super.init()
-        if var initializationKey {
-            try initializeModuleWeights(self, key: &initializationKey)
-        }
     }
 
     func makeFeatureExtractor() -> any FeaturesExtractor {
