@@ -99,8 +99,8 @@ public struct Reset {
 public enum EnvInfoKey {
     /// Which actions are allowed next: one Boolean, or 0 or 1, for each action.
     ///
-    /// Report it from both reset and step. ``TabularAgent`` then only chooses allowed actions. An
-    /// environment still has to handle the others, because other callers may take them.
+    /// Report it from both reset and step. ``PPO`` and ``TabularAgent`` then only choose allowed
+    /// actions. An environment still has to handle the others, because other callers may take them.
     public static let actionMask = "action_mask"
     /// The last observation of an episode that was reset automatically.
     public static let finalObservation = "final_observation"

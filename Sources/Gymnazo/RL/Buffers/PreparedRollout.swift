@@ -42,7 +42,8 @@ struct PreparedRollout {
                 values: batch.values[indices],
                 logProbs: batch.logProbs[indices],
                 advantages: batch.advantages[indices],
-                returns: batch.returns[indices]
+                returns: batch.returns[indices],
+                actionMasks: batch.actionMasks?[indices]
             )
         }
     }

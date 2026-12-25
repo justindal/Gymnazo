@@ -284,9 +284,11 @@ final class PPOPolicy: Module, ActorCriticPolicy {
     /// - Parameters:
     ///   - obs: The observations at which actions were taken.
     ///   - actions: The actions to evaluate.
+    ///   - actionMasks: The masks the actions were chosen with, or `nil` when all were allowed.
     /// - Returns: A tuple of `(values, logProbs, entropy)` where `entropy` may be `nil`.
-    func evaluateActions(obs: MLXArray, actions: MLXArray) -> (MLXArray, MLXArray, MLXArray?)
-    {
+    func evaluateActions(
+        obs: MLXArray, actions: MLXArray, actionMasks: MLXArray? = nil
+    ) -> (MLXArray, MLXArray, MLXArray?) {
         let (latentPi, latentVf) = latentFeatures(obs: obs)
         let distribution = Self.makeDistribution(
             kind: actionSpaceKind,
@@ -294,7 +296,7 @@ final class PPOPolicy: Module, ActorCriticPolicy {
             fullStd: fullStd,
             latentSDEDim: mlpExtractorModule.latentDimPi
         )
-        prepare(distribution, latentPi: latentPi)
+        prepare(distribution, latentPi: latentPi, actionMasks: actionMasks)
         let preparedActions = prepareActionsForDistribution(actions)
         let values = valueLinear(latentVf)
         let logProb = distribution.logProb(preparedActions)
@@ -344,38 +346,48 @@ final class PPOPolicy: Module, ActorCriticPolicy {
     ///
     /// - Parameters:
     ///   - obs: The observation.
+    ///   - actionMasks: One row of allowed actions per observation, or `nil` for all of them. Only
+    ///     a discrete action space has masks.
     ///   - deterministic: Whether to return the mode action instead of a sample.
     ///   - key: The PRNG key for sampling, or `nil` for a random one.
     /// - Returns: The actions, the value estimates and the actions' log probabilities.
     func forward(
         obs: MLXArray,
+        actionMasks: MLXArray? = nil,
         deterministic: Bool = false,
         key: MLXArray? = nil
     ) -> ActorCriticOutput {
-        forward(obs: obs, deterministic: deterministic, key: key, distribution: actionDist)
+        forward(
+            obs: obs, actionMasks: actionMasks, deterministic: deterministic, key: key,
+            distribution: actionDist)
     }
 
     /// Samples actions without changing ``actionDist``, so training can compile it.
     ///
     /// This does not support gSDE, whose noise matrix is part of ``actionDist``.
-    func sample(obs: MLXArray, key: MLXArray) -> ActorCriticOutput {
+    func sample(
+        obs: MLXArray, actionMasks: MLXArray? = nil, key: MLXArray
+    ) -> ActorCriticOutput {
         let distribution = Self.makeDistribution(
             kind: actionSpaceKind,
             useSDE: false,
             fullStd: fullStd,
             latentSDEDim: mlpExtractorModule.latentDimPi
         )
-        return forward(obs: obs, deterministic: false, key: key, distribution: distribution)
+        return forward(
+            obs: obs, actionMasks: actionMasks, deterministic: false, key: key,
+            distribution: distribution)
     }
 
     private func forward(
         obs: MLXArray,
+        actionMasks: MLXArray?,
         deterministic: Bool,
         key: MLXArray?,
         distribution: any Distribution
     ) -> ActorCriticOutput {
         let (latentPi, latentVf) = latentFeatures(obs: obs)
-        prepare(distribution, latentPi: latentPi)
+        prepare(distribution, latentPi: latentPi, actionMasks: actionMasks)
         let actions = distribution.getActions(deterministic: deterministic, key: key)
         let preparedActions = prepareActionsForDistribution(actions)
         let logProb = distribution.logProb(preparedActions)
@@ -395,7 +407,9 @@ final class PPOPolicy: Module, ActorCriticPolicy {
         }
     }
 
-    private func prepare(_ distribution: any Distribution, latentPi: MLXArray) {
+    private func prepare(
+        _ distribution: any Distribution, latentPi: MLXArray, actionMasks: MLXArray? = nil
+    ) {
         switch actionSpaceKind {
         case .box:
             let meanActions = actionLinear(latentPi)
@@ -418,7 +432,8 @@ final class PPOPolicy: Module, ActorCriticPolicy {
             guard let categorical = distribution as? CategoricalDistribution else {
                 preconditionFailure("Expected CategoricalDistribution.")
             }
-            categorical.probaDistribution(actionLogits: actionLinear(latentPi))
+            categorical.probaDistribution(
+                actionLogits: actionLinear(latentPi), actionMask: actionMasks)
         case .multiDiscrete:
             guard let multiCategorical = distribution as? MultiCategoricalDistribution else {
                 preconditionFailure("Expected MultiCategoricalDistribution.")

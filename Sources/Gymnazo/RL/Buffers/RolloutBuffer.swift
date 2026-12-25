@@ -20,6 +20,8 @@ struct RolloutBuffer: RolloutBuffering {
     private var logProbs: [Float]
     private var advantages: [Float]
     private var returns: [Float]
+    // The mask of each action, or `nil` when all actions were allowed.
+    private var actionMasks: [[Bool]?]
 
     /// Creates an empty buffer.
     ///
@@ -53,6 +55,7 @@ struct RolloutBuffer: RolloutBuffering {
         self.logProbs = []
         self.advantages = []
         self.returns = []
+        self.actionMasks = []
         self.observations.reserveCapacity(bufferSize)
         self.actions.reserveCapacity(bufferSize)
         self.rewards.reserveCapacity(bufferSize * numEnvs)
@@ -61,6 +64,7 @@ struct RolloutBuffer: RolloutBuffering {
         self.logProbs.reserveCapacity(bufferSize * numEnvs)
         self.advantages.reserveCapacity(bufferSize * numEnvs)
         self.returns.reserveCapacity(bufferSize * numEnvs)
+        self.actionMasks.reserveCapacity(bufferSize * numEnvs)
     }
 
     mutating func reset() {
@@ -73,6 +77,7 @@ struct RolloutBuffer: RolloutBuffering {
         logProbs.removeAll(keepingCapacity: true)
         advantages.removeAll(keepingCapacity: true)
         returns.removeAll(keepingCapacity: true)
+        actionMasks.removeAll(keepingCapacity: true)
     }
 
     mutating func append(_ step: RolloutStep) {
@@ -86,23 +91,27 @@ struct RolloutBuffer: RolloutBuffering {
             output: ActorCriticOutput(
                 actions: step.action, values: step.value, logProb: step.logProb),
             rewards: Self.floats(step.reward, numEnvs: numEnvs),
-            episodeStarts: Self.floats(step.episodeStart, numEnvs: numEnvs)
+            episodeStarts: Self.floats(step.episodeStart, numEnvs: numEnvs),
+            actionMasks: [[Bool]?](repeating: nil, count: numEnvs)
         )
     }
 
     /// Adds one step with rewards and episode flags that are Swift values already.
     ///
-    /// The caller has evaluated `observation` and `output`.
+    /// The caller has evaluated `observation` and `output`. `actionMasks` has the mask that each
+    /// environment's action was chosen with, or `nil` where all actions were allowed.
     mutating func append(
         observation: MLXArray,
         output: ActorCriticOutput,
         rewards: [Float],
-        episodeStarts: [Float]
+        episodeStarts: [Float],
+        actionMasks: [[Bool]?]
     ) {
         precondition(count < bufferSize, "RolloutBuffer is full")
         precondition(
-            rewards.count == numEnvs && episodeStarts.count == numEnvs,
-            "RolloutBuffer expected \(numEnvs) rewards and episode starts")
+            rewards.count == numEnvs && episodeStarts.count == numEnvs
+                && actionMasks.count == numEnvs,
+            "RolloutBuffer expected \(numEnvs) rewards, episode starts and action masks")
 
         observations.append(
             Self.prepareObservation(
@@ -119,6 +128,7 @@ struct RolloutBuffer: RolloutBuffering {
             ))
         self.rewards.append(contentsOf: rewards)
         self.episodeStarts.append(contentsOf: episodeStarts)
+        self.actionMasks.append(contentsOf: actionMasks)
         values.append(contentsOf: Self.floats(output.values, numEnvs: numEnvs))
         logProbs.append(contentsOf: Self.floats(output.logProb, numEnvs: numEnvs))
         advantages.append(contentsOf: repeatElement(0, count: numEnvs))
@@ -184,7 +194,10 @@ struct RolloutBuffer: RolloutBuffering {
             values: MLXArray(values),
             logProbs: MLXArray(logProbs),
             advantages: MLXArray(advantages),
-            returns: MLXArray(returns)
+            returns: MLXArray(returns),
+            actionMasks: (actionSpace as? Discrete).flatMap {
+                actionMaskRows(actionMasks, count: $0.n)
+            }
         )
         eval(
             batch.observations, batch.actions, batch.values,

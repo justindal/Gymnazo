@@ -28,13 +28,18 @@ extension ValueStep {
 ///
 /// - Parameters:
 ///   - mask: The mask, or `nil` for a value that isn't a list of flags.
-///   - count: The number of actions.
+///   - count: The number of actions, or 0 when the action space isn't ``Discrete``.
 ///   - terminated: Whether the episode is over. No action may be left then, and the result allows
 ///     all of them, because nothing is chosen from it.
 /// - Throws: ``GymnazoError/invalidState(_:)`` when the mask can't be used.
 func checkedActionMask(
     _ mask: [Bool]?, count: Int, terminated: Bool = false
 ) throws -> [Bool] {
+    guard count > 0 else {
+        throw GymnazoError.invalidState(
+            "Action masks need a Discrete action space. To train without the environment's mask, turn usesActionMasks off."
+        )
+    }
     guard let mask else {
         throw GymnazoError.invalidState(
             "An action mask must be a list of true and false, or of ones and zeros.")
@@ -49,6 +54,17 @@ func checkedActionMask(
             "The action mask allows no action, but the episode has not terminated.")
     }
     return [Bool](repeating: true, count: count)
+}
+
+/// The masks as one row per environment, or `nil` when no environment reports one.
+///
+/// - Parameters:
+///   - masks: Checked masks, or `nil` for an environment where every action is allowed.
+///   - count: The number of actions.
+func actionMaskRows(_ masks: [[Bool]?], count: Int) -> MLXArray? {
+    guard masks.contains(where: { $0 != nil }) else { return nil }
+    let all = [Bool](repeating: true, count: count)
+    return MLXArray(masks.flatMap { $0 ?? all }, [masks.count, count])
 }
 
 extension Info {

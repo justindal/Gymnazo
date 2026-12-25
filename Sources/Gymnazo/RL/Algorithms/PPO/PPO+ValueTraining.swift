@@ -42,9 +42,10 @@ extension PPO: VectorLearner {
         }
         progressRemaining = max(0, 1 - Double(timesteps) / Double(totalTimesteps))
         shouldContinue = true
-        var obs = try await vector.reset(
-            seed: environmentSeed(randomSeed, timesteps: timesteps), isolation: self
-        ).observations
+        let start = try await vector.reset(
+            seed: environmentSeed(randomSeed, timesteps: timesteps), isolation: self)
+        var obs = start.observations
+        var actionMasks = start.actionMasks
         var episodeStarts = [Float](repeating: 1, count: vector.count)
         var episodeRewards = [Double](repeating: 0, count: vector.count)
         var episodeLengths = [Int](repeating: 0, count: vector.count)
@@ -68,7 +69,8 @@ extension PPO: VectorLearner {
                     policy.resetNoise(nEnvs: vector.count, key: nextKey(for: &key))
                 }
                 policy.ensureTrainingMode(false)
-                let output = sampleActions(obs: obs, key: nextKey(for: &key))
+                let output = sampleActions(
+                    obs: obs, actionMasks: actionMasks, key: nextKey(for: &key))
                 let batchActions = environmentActions(output.actions, count: vector.count)
                 try MLXEval.evaluate(
                     batchActions, output.actions, output.values, output.logProb)
@@ -90,7 +92,7 @@ extension PPO: VectorLearner {
                 }
                 rollout.append(
                     observation: obs, output: output, rewards: rewards,
-                    episodeStarts: episodeStarts)
+                    episodeStarts: episodeStarts, actionMasks: actionMasks)
                 for index in 0..<vector.count {
                     episodeRewards[index] += result.rewards[index]
                     episodeLengths[index] += 1
@@ -105,6 +107,7 @@ extension PPO: VectorLearner {
                     }
                 }
                 obs = result.observations
+                actionMasks = result.actionMasks
                 timesteps += vector.count
                 progressRemaining = max(0, 1 - Double(timesteps) / Double(totalTimesteps))
                 if let onStep = callbacks?.onStep,
