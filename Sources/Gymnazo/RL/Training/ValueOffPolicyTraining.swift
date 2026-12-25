@@ -16,7 +16,7 @@ protocol ValueOffPolicyTraining: QueuedAgent {
     var gradientRounds: GradientRounds { get set }
     var valueConfig: OffPolicyConfig { get }
     var valueExplorationRate: Double { get }
-    var valueObservationShape: [Int]? { get }
+    var valueObservationSpace: any Space { get }
     func beginSession() throws
     func endSession()
     func setupBuffer(numEnvs: Int) throws
@@ -76,8 +76,7 @@ extension ValueOffPolicyTraining {
             await callbacks?.onBufferAllocated?(info)
         }
         func encode(_ observations: [TensorValue<Float>]) throws -> MLXArray {
-            try validateTrainingObservations(observations, shape: valueObservationShape)
-            return try MLXValueCodec.encodeBatch(observations)
+            try trainingInput(observations, for: valueObservationSpace)
         }
         var obs = try encode(
             vector.reset(seed: environmentSeed(randomSeed, timesteps: timesteps)).observations)
@@ -156,11 +155,13 @@ extension ValueOffPolicyTraining {
     }
 }
 
-func validateTrainingObservations(_ observations: [TensorValue<Float>], shape: [Int]?) throws {
-    guard let shape, observations.allSatisfy({ $0.shape == shape }) else {
+/// Encodes one observation per environment the way the policy sees them everywhere else.
+func trainingInput(_ observations: [TensorValue<Float>], for space: any Space) throws -> MLXArray {
+    guard observations.allSatisfy({ $0.shape == space.shape }) else {
         throw GymnazoError.invalidState(
             "Training observations must match the policy observation shape.")
     }
+    return try policyInput(observations, for: space)
 }
 
 func continuousValueActions(_ actions: MLXArray, replay: MLXArray, count: Int) -> ValueActionBatch {

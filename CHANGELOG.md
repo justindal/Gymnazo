@@ -6,6 +6,7 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 
 - metrics have typed names: `metrics[.loss]` finds the loss of every algorithm that reports one, and loggers accept the same names. strings still work
 - `space.sample(using:)` draws random actions from a generator such as `SeededGenerator`, so there is no key to split. it also takes a mask or probabilities
+- `learn(environments:)` works when the agent's observation space is a `uint8` box. DQN, SAC and TD3 threw, and PPO trained on unscaled pixels, so image agents that PPO trained this way need retraining
 
 ## [v0.17.0](https://github.com/justindal/Gymnazo/compare/v0.16.2...v0.17.0) (2026-12-25)
 

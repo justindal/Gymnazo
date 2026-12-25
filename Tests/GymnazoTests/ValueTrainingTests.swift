@@ -1,4 +1,5 @@
 import MLX
+import Synchronization
 import Testing
 
 @testable import Gymnazo
@@ -36,6 +37,49 @@ private struct CountingValueEnvironment: ValueEnvironment {
     mutating func close() {}
 }
 
+/// Shows random whole pixels, divided by `divisor`, and records the actions it gets.
+private struct PixelValueEnvironment: ValueEnvironment {
+    let valueObservationSpace: BoxValueSpace
+    let valueActionSpace: DiscreteValueSpace
+    let divisor: Float
+    let record: @Sendable (TensorValue<Float>, Int) -> Void
+    private var generator = SeededGenerator(seed: 3)
+    private var pixels: TensorValue<Float>
+
+    init(
+        divisor: Float = 1,
+        record: @escaping @Sendable (TensorValue<Float>, Int) -> Void = { _, _ in }
+    ) throws {
+        valueObservationSpace = try BoxValueSpace(low: 0, high: 255, shape: [4, 4, 1])
+        valueActionSpace = try DiscreteValueSpace(n: 8)
+        self.divisor = divisor
+        self.record = record
+        pixels = try TensorValue([Float](repeating: 0, count: 16), shape: [4, 4, 1])
+        try draw()
+    }
+
+    private mutating func draw() throws {
+        let values = (0..<16).map { _ in
+            Float(UInt8.random(in: 0...255, using: &generator)) / divisor
+        }
+        pixels = try TensorValue(values, shape: [4, 4, 1])
+    }
+
+    mutating func resetValue(
+        seed _: UInt64?, options _: ValueResetOptions?
+    ) throws -> ValueReset<TensorValue<Float>> {
+        ValueReset(observation: pixels)
+    }
+
+    mutating func stepValue(_ action: Int) throws -> ValueStep<TensorValue<Float>> {
+        record(pixels, action)
+        try draw()
+        return ValueStep(observation: pixels, reward: Double(action), terminated: false, truncated: false)
+    }
+
+    mutating func close() {}
+}
+
 extension DQN {
     fileprivate func storedObservations() -> (current: [Float], next: [Float]) {
         (buffer?.observations.asArray(Float.self) ?? [],
@@ -45,6 +89,48 @@ extension DQN {
 
 @Suite("Batched training", .serialized)
 struct ValueTrainingTests {
+    @Test
+    @MainActor
+    func dqnTrainsOnTypedPixels() async throws {
+        let agent = try DQN(
+            observationSpace: Box(low: 0, high: 255, shape: [4, 4, 1], dtype: .uint8),
+            actionSpace: Discrete(n: 8),
+            policyConfig: DQNPolicyConfig(netArch: [16], featuresExtractor: .flatten),
+            config: DQNConfig(
+                bufferSize: 100, learningStarts: 100, explorationInitialEps: 0,
+                explorationFinalEps: 0), seed: 4)
+        let steps = Mutex<[(TensorValue<Float>, Int)]>([])
+        let environment = try PixelValueEnvironment { pixels, action in
+            steps.withLock { $0.append((pixels, action)) }
+        }
+        try await agent.learn(environments: [environment], totalTimesteps: 50)
+
+        let recorded = steps.withLock { $0 }
+        #expect(recorded.count == 50)
+        for (pixels, action) in recorded {
+            #expect(try await agent.act(observation: pixels) == .discrete(action))
+        }
+    }
+
+    @Test
+    @MainActor
+    func ppoScalesTypedPixels() async throws {
+        func parameters(dtype: DType, divisor: Float) async throws -> [Float] {
+            let agent = try PPO(
+                observationSpace: Box(low: 0, high: 255 / divisor, shape: [4, 4, 1], dtype: dtype),
+                actionSpace: Discrete(n: 8),
+                policyConfig: PPOPolicyConfig(netArch: .shared([16]), featuresExtractor: .flatten),
+                config: PPOConfig(nSteps: 16, batchSize: 8, nEpochs: 1), seed: 4)
+            try await agent.learn(
+                environments: [try PixelValueEnvironment(divisor: divisor)], totalTimesteps: 32)
+            return await agent.policyParameterValues()
+        }
+        let pixels = try await parameters(dtype: .uint8, divisor: 1)
+        let scaled = try await parameters(dtype: .float32, divisor: 255)
+        #expect(pixels.count == scaled.count)
+        #expect(zip(pixels, scaled).allSatisfy { abs($0 - $1) < 1e-4 })
+    }
+
     @Test
     @MainActor
     func vectorTrainingStoresObservationsAcrossEpisodeEnds() async throws {
