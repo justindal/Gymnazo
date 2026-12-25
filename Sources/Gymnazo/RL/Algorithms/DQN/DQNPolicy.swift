@@ -12,10 +12,8 @@ public final class DQNPolicy: Module, Policy {
     /// The number of discrete actions.
     public let nActions: Int
 
-    private let _featuresExtractor: any FeaturesExtractor
-
     /// The network that extracts features from observations.
-    public var featuresExtractor: any FeaturesExtractor { _featuresExtractor }
+    public let featuresExtractor: any FeaturesExtractor
 
     @ModuleInfo private var qNet: Sequential
 
@@ -41,7 +39,7 @@ public final class DQNPolicy: Module, Policy {
             observationSpace: observationSpace,
             normalizeImages: config.normalizeImages
         )
-        self._featuresExtractor = extractor
+        self.featuresExtractor = extractor
 
         let featureDim = extractor.featuresDim
 
@@ -111,7 +109,7 @@ public final class DQNPolicy: Module, Policy {
                 normalizeImages: normalizeImages
             )
         }
-        self._featuresExtractor = extractor
+        self.featuresExtractor = extractor
 
         let featureDim = extractor.featuresDim
 
