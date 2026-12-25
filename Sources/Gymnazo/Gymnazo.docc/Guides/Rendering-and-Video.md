@@ -62,6 +62,37 @@ for await frame in stream.frames() {
 }
 ```
 
+## Watching in 3D
+
+The separate `GymnazoRealityKit` library has live 3D views of two environments, drawn with RealityKit:
+
+- `MetroRunner3DView` follows the runner from behind.
+- `CarRacing3DView` follows the car from behind.
+
+Add the library to your target beside `Gymnazo`:
+
+```swift
+.product(name: "GymnazoRealityKit", package: "Gymnazo")
+```
+
+Each view shows one snapshot. Give it a new one after every step:
+
+```swift
+import Gymnazo
+import GymnazoRealityKit
+import SwiftUI
+
+struct RunView: View {
+    let snapshot: MetroRunnerSnapshot   // from MetroRunner.currentSnapshot
+
+    var body: some View {
+        MetroRunner3DView(snapshot: snapshot)
+    }
+}
+```
+
+The views are for people to watch. Frames from `rgb_array`, recorded videos and CarRacing's observations are still the 2D drawings.
+
 ## Pixel Observations
 
 ``AddRenderObservation`` replaces observations with the rendered frame, as a `Box(0, 255, [H, W, 3], uint8)` space:

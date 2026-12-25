@@ -13,6 +13,7 @@ let package = Package(
             name: "Gymnazo",
             targets: ["Gymnazo"]
         ),
+        .library(name: "GymnazoRealityKit", targets: ["GymnazoRealityKit"]),
         .library(name: "Box2D", targets: ["Box2D"]),
         .executable(name: "GymnazoProfiler", targets: ["GymnazoProfiler"]),
     ],
@@ -55,9 +56,17 @@ let package = Package(
                 .process("Resources")
             ]
         ),
+        .target(
+            name: "GymnazoRealityKit",
+            dependencies: ["Gymnazo"]
+        ),
         .testTarget(
             name: "GymnazoTests",
             dependencies: ["Gymnazo"]
+        ),
+        .testTarget(
+            name: "GymnazoRealityKitTests",
+            dependencies: ["GymnazoRealityKit"]
         ),
         .executableTarget(
             name: "GymnazoProfiler",
