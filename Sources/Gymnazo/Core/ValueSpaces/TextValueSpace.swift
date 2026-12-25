@@ -6,7 +6,7 @@ public struct TextValueSpace: ValueBatchingSpace {
     public let maxLength: Int
     /// The characters a value may contain.
     public let charset: Set<Character>
-    private let characters: [Character]
+    let characters: [Character]
 
     /// Creates a text space with inclusive length bounds and allowed characters.
     ///

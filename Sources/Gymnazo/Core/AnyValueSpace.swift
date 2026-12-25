@@ -14,7 +14,7 @@ public protocol SpaceValueConvertible: ValueSpace {
 
 /// Type-erases a typed space while preserving validation and batching.
 public struct AnyValueSpace: ValueBatchingSpace {
-    private let erased: any ValueSpace
+    let erased: any ValueSpace
     private let contains: @Sendable (SpaceValue) -> Bool
     private let sampleValue: @Sendable (inout SeededGenerator) throws -> SpaceValue
     private let flatten: @Sendable (SpaceValue) throws -> FlattenedValue
