@@ -388,7 +388,7 @@ public struct LunarLanderContinuous: Env {
 
         var worldDef = b2DefaultWorldDef()
         worldDef.gravity = b2Vec2(x: 0, y: gravity)
-        worldId = b2CreateWorld(&worldDef)
+        worldId = Box2DWorlds.create(worldDef)
 
         gameOver = false
         prevShaping = nil
@@ -520,9 +520,7 @@ public struct LunarLanderContinuous: Env {
     }
 
     private mutating func destroyWorld() {
-        if let worldId = worldId, b2World_IsValid(worldId) {
-            b2DestroyWorld(worldId)
-        }
+        if let worldId { Box2DWorlds.destroy(worldId) }
         self.worldId = nil
         landerId = nil
         leftLegId = nil
