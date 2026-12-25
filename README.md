@@ -193,7 +193,7 @@ Gymnazo currently contains the following environments:
 
 | Category            | Environments                                                                 |
 | ------------------- | ---------------------------------------------------------------------------- |
-| **Arcade**          | `FlappyBird`, `Snake`, `2048`, `BrickBreaker`, `MetroRunner-v0`                |
+| **Arcade**          | `FlappyBird`, `Snake`, `2048`, `FallingBlocks`, `BrickBreaker`, `MetroRunner-v0` |
 | **Classic Control** | `CartPole`, `MountainCar`, `MountainCarContinuous`, `Acrobot`, `Pendulum`, `Drone` |
 | **Box2D**           | `LunarLander`, `LunarLanderContinuous`, `CarRacing`, `CarRacingDiscrete`     |
 | **ToyText**         | `FrozenLake`, `Taxi`, `CliffWalking`, `Blackjack`, `KeyDoor`                 |

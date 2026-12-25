@@ -506,6 +506,26 @@ extension GymnazoRegistry {
             },
             maxEpisodeSteps: 10_000
         )
+
+        registerIfNeeded(
+            id: "FallingBlocks",
+            displayName: "Falling Blocks",
+            description: "Place falling pieces so that they fill and clear whole lines.",
+            category: .arcade,
+            entryPoint: { options in
+                try EnvOptionParser.validate(
+                    options, supported: ["render_mode", "width", "height", "observes_board"],
+                    environment: "FallingBlocks")
+                return try FallingBlocks(
+                    renderMode: try EnvOptionParser.renderMode(options),
+                    width: try EnvOptionParser.int(options, "width", default: 6),
+                    height: try EnvOptionParser.int(options, "height", default: 12),
+                    observesBoard: try EnvOptionParser.bool(
+                        options, "observes_board", default: false)
+                )
+            },
+            maxEpisodeSteps: 1_000
+        )
     }
 
     private func registerBox2D() {
