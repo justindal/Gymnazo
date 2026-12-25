@@ -61,6 +61,8 @@ Observations arrive in the data type of the observation space, with two things t
 
 Creating the agent throws ``GymnazoError/invalidConfiguration(_:)`` when the network can't process such a batch or returns another shape.
 
+`MLXNN` has a type named `Step`, like Gymnazo. If you write an environment in the same file as your network, add `import struct Gymnazo.Step` to the file.
+
 ## Register it by name
 
 The closure you register gets the observation space, so one network can fit several environments:
