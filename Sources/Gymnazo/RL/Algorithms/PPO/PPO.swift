@@ -586,6 +586,9 @@ public actor PPO: QueuedAgent {
                     _ = update(Array(outputs.dropFirst(Self.metricCount)))
                 }
                 try checkedEval(metrics, policy, optimizer)
+                await runWaitingCalls()
+                // Choosing an action turns training mode off.
+                policy.ensureTrainingMode(true)
             }
             updates += 1
             if !continueTraining { break }

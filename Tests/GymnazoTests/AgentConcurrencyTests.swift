@@ -1,5 +1,6 @@
 import Foundation
 import MLX
+import Synchronization
 import Testing
 
 @testable import Gymnazo
@@ -157,6 +158,33 @@ struct AgentConcurrencyTests {
 
         #expect(await dqn.numTimesteps < totalTimesteps)
         #expect(await ppo.numTimesteps < totalTimesteps)
+    }
+
+    @Test(.timeLimit(.minutes(2)))
+    func ppoActsWhileItUpdates() async throws {
+        // One rollout and 400 gradient steps.
+        let agent = try PPO(
+            observationSpace: Box(low: -100, high: 100, shape: [4]), actionSpace: Discrete(n: 2),
+            config: PPOConfig(nSteps: 64, batchSize: 16, nEpochs: 50), seed: 1)
+        let phase = Mutex(TrainingPhase.preparing)
+        let isFinished = Mutex(false)
+        let learning = Task {
+            defer { isFinished.withLock { $0 = true } }
+            try await agent.learn(
+                environments: [try CartPoleValueEnvironment(), try CartPoleValueEnvironment()],
+                totalTimesteps: 128,
+                callbacks: LearnCallbacks(onPhase: { new in phase.withLock { $0 = new } }))
+        }
+
+        var actionsDuringUpdate = 0
+        while !isFinished.withLock({ $0 }) {
+            _ = try await agent.act(observation: [0, 0, 0, 0])
+            let current = phase.withLock { $0 }
+            if current == .compiling || current == .updating { actionsDuringUpdate += 1 }
+        }
+        try await learning.value
+        // An action from just before the update can be counted too.
+        #expect(actionsDuringUpdate > 10)
     }
 
     @Test(.timeLimit(.minutes(1)))
