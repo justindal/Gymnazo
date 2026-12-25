@@ -77,7 +77,14 @@ public protocol ValueEnvironment: Sendable {
     /// - Returns: The next observation, reward, terminal flags, and metadata.
     /// - Throws: If the action or environment state is invalid.
     mutating func stepValue(_ action: Action) throws -> ValueStep<Observation>
-    /// Releases environment resources.
+    /// Draws the current state, for environments used through ``ValueEnvAdapter``.
+    ///
+    /// The default implementation draws nothing and returns `nil`.
+    ///
+    /// - Parameter mode: The render mode.
+    /// - Returns: The rendered frame, or `nil` when the environment doesn't support the mode.
+    func renderValue(mode: RenderMode) throws -> RenderOutput?
+    /// Releases environment resources. The default implementation does nothing.
     mutating func close()
 }
 
@@ -90,6 +97,10 @@ extension ValueEnvironment {
     public mutating func resetValue(seed: UInt64? = nil) throws -> ValueReset<Observation> {
         try resetValue(seed: seed, options: nil)
     }
+
+    public func renderValue(mode: RenderMode) throws -> RenderOutput? { nil }
+
+    public mutating func close() {}
 }
 
 /// Adds lifecycle and space-contract checks to a value environment.

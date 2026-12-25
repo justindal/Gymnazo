@@ -734,6 +734,75 @@ extension Gymnazo {
         await ValueGymnazoRegistry.shared.register(spec)
     }
 
+    /// Registers a typed environment for ``Gymnazo/makeValue(_:maxEpisodeSteps:options:)`` and
+    /// `Gymnazo.make`.
+    ///
+    /// `make` adapts the environment with ``ValueEnvAdapter`` and handles `render_mode` itself, so
+    /// `entryPoint` never gets that option.
+    ///
+    /// ```swift
+    /// await Gymnazo.registerValue(id: "Balance", maxEpisodeSteps: 500) { _ in
+    ///     try CartPoleValueEnvironment()
+    /// }
+    /// let typed = try await Gymnazo.makeValue("Balance")
+    /// let env = try await Gymnazo.make("Balance")
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - id: The unique identifier for the environment.
+    ///   - displayName: Human-readable name for UI display.
+    ///   - description: Description of the environment.
+    ///   - category: Environment category for grouping.
+    ///   - metadata: Optional rendering metadata.
+    ///   - maxEpisodeSteps: Optional maximum steps per episode.
+    ///   - rewardThreshold: Optional reward threshold for solving the environment.
+    ///   - nondeterministic: Whether the environment is nondeterministic.
+    ///   - entryPoint: A closure that creates the environment from options.
+    public static func registerValue<Environment: ValueEnvironment>(
+        id: String,
+        displayName: String? = nil,
+        description: String? = nil,
+        category: EnvCategory? = nil,
+        metadata: EnvMetadata? = nil,
+        maxEpisodeSteps: Int? = nil,
+        rewardThreshold: Double? = nil,
+        nondeterministic: Bool = false,
+        entryPoint: @escaping @Sendable (EnvOptions) throws -> Environment
+    ) async
+    where
+        Environment.ObservationSpace: ValueFlatteningSpace,
+        Environment.ActionSpace: ValueFlatteningSpace
+    {
+        await registerValue(
+            ValueEnvSpec(
+                id: id,
+                entryPoint: { AnyValueEnvironment(id: id, try entryPoint($0)) },
+                displayName: displayName,
+                description: description,
+                category: category,
+                metadata: metadata,
+                maxEpisodeSteps: maxEpisodeSteps,
+                rewardThreshold: rewardThreshold,
+                nondeterministic: nondeterministic
+            ))
+        await register(
+            id: id,
+            displayName: displayName,
+            description: description,
+            category: category,
+            metadata: metadata,
+            entryPoint: { options in
+                let renderMode = try EnvOptionParser.renderMode(options)
+                var options = options
+                options["render_mode"] = nil
+                return try ValueEnvAdapter(entryPoint(options), renderMode: renderMode)
+            },
+            maxEpisodeSteps: maxEpisodeSteps,
+            rewardThreshold: rewardThreshold,
+            nondeterministic: nondeterministic
+        )
+    }
+
     /// Creates one actor-owned typed environment by id.
     ///
     /// - Parameters:
