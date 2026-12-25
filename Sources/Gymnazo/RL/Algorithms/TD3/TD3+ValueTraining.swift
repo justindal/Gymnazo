@@ -42,7 +42,10 @@ extension TD3: ValueOffPolicyTraining {
     func resetValueNoise(dones: [Bool]) {
         actionNoise?.reset(indices: dones)
     }
-    func valueActions(obs: MLXArray, count: Int, frame: Int) throws -> ValueActionBatch {
+    func valueActions(
+        obs: MLXArray, actionMasks: [[Bool]?], frame: Int
+    ) throws -> ValueActionBatch {
+        let count = actionMasks.count
         let replay: MLXArray
         let actions: MLXArray
         if timesteps < offPolicyConfig.learningStarts {

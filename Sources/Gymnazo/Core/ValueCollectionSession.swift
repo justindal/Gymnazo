@@ -84,6 +84,21 @@ public actor ValueCollectionSession<Environment: ValueEnvironment> {
         seed: UInt64? = nil,
         policy: Policy
     ) async throws -> ValueCollection<Environment.Observation, Environment.Action> {
+        try await collect(steps: steps, seed: seed, maskedActionCount: nil) { observations, _ in
+            try await policy(observations)
+        }
+    }
+
+    /// Collects frames with a policy that also gets the action mask of each slot.
+    ///
+    /// - Parameter maskedActionCount: The number of actions, or `nil` to read no masks.
+    func collect(
+        steps: Int,
+        seed: UInt64?,
+        maskedActionCount: Int?,
+        policy:
+            @Sendable ([Environment.Observation], [[Bool]?]) async throws -> [Environment.Action]
+    ) async throws -> ValueCollection<Environment.Observation, Environment.Action> {
         guard steps >= 0 else {
             throw GymnazoError.invalidConfiguration("Collection steps must be non-negative.")
         }
@@ -95,12 +110,15 @@ public actor ValueCollectionSession<Environment: ValueEnvironment> {
 
         let reset = try environments.reset(seed: seed)
         var observations = reset.observations
+        var actionMasks = try reset.infos.map { info in
+            try maskedActionCount.flatMap { try info.actionMask(count: $0) }
+        }
         var frames: [ValueCollectionFrame<Environment.Observation, Environment.Action>] = []
         frames.reserveCapacity(steps)
 
         for _ in 0..<steps {
             try Task.checkCancellation()
-            let actions = try await policy(observations)
+            let actions = try await policy(observations, actionMasks)
             try Task.checkCancellation()
             let step = try environments.step(actions)
             frames.append(
@@ -111,6 +129,10 @@ public actor ValueCollectionSession<Environment: ValueEnvironment> {
                 )
             )
             observations = step.observations
+            actionMasks = try step.infos.indices.map { index in
+                let info = step.resetInfos[index] ?? step.infos[index]
+                return try maskedActionCount.flatMap { try info.actionMask(count: $0) }
+            }
         }
         return ValueCollection(reset: reset, frames: frames)
     }

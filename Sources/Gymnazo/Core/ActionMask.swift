@@ -75,6 +75,20 @@ extension Info {
     }
 }
 
+extension Step {
+    /// The checked mask of the state that the action led to, or `nil` when there is none.
+    ///
+    /// An environment that has already reset itself reports the mask of the new episode in `info`,
+    /// and keeps the last one of the ended episode in its final info.
+    func nextActionMask(count: Int) throws -> [Bool]? {
+        guard info[EnvInfoKey.finalObservation] != nil,
+            let final = info[EnvInfoKey.finalInfo]?.object
+        else { return try info.actionMask(count: count, terminated: terminated) }
+        guard let value = final[EnvInfoKey.actionMask] else { return nil }
+        return try checkedActionMask(value.flags, count: count, terminated: terminated)
+    }
+}
+
 extension [String: SpaceValue] {
     /// The checked action mask, or `nil` when the environment reports none.
     func actionMask(count: Int, terminated: Bool = false) throws -> [Bool]? {

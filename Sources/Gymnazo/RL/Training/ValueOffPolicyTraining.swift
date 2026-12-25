@@ -16,8 +16,10 @@ protocol ValueOffPolicyTraining: VectorLearner {
     var valueExplorationRate: Double { get }
     func setupBuffer(numEnvs: Int) throws
     func prepareValueCollection(numEnvs: Int) throws
-    /// Chooses one action for each of the `count` rows of `obs`.
-    func valueActions(obs: MLXArray, count: Int, frame: Int) throws -> ValueActionBatch
+    /// Chooses one action for each row of `obs`, with one mask per row.
+    func valueActions(
+        obs: MLXArray, actionMasks: [[Bool]?], frame: Int
+    ) throws -> ValueActionBatch
     func resetValueNoise(dones: [Bool])
     /// Called after each frame, before any training, with the number of new transitions.
     func collectedTransitions(_ count: Int) throws
@@ -59,9 +61,10 @@ extension ValueOffPolicyTraining {
         if let info = buffer?.allocationInfo, info.wasCapped {
             await callbacks?.onBufferAllocated?(info)
         }
-        var obs = try await vector.reset(
-            seed: environmentSeed(randomSeed, timesteps: timesteps), isolation: self
-        ).observations
+        let start = try await vector.reset(
+            seed: environmentSeed(randomSeed, timesteps: timesteps), isolation: self)
+        var obs = start.observations
+        var actionMasks = start.actionMasks
         var episodeRewards = [Double](repeating: 0, count: vector.count)
         var episodeLengths = [Int](repeating: 0, count: vector.count)
         var frames = 0
@@ -71,7 +74,7 @@ extension ValueOffPolicyTraining {
             try Task.checkCancellation()
             await runWaitingCalls()
             guard shouldContinue else { break }
-            let actions = try valueActions(obs: obs, count: vector.count, frame: frames)
+            let actions = try valueActions(obs: obs, actionMasks: actionMasks, frame: frames)
             let result = try await vector.step(actions.actions, isolation: self)
             try buffer?.addBatch(
                 obs: obs,
@@ -79,7 +82,8 @@ extension ValueOffPolicyTraining {
                 rewards: MLXArray(result.rewards.map(Float.init)),
                 nextObs: result.nextObservations,
                 terminations: result.terminations,
-                truncations: result.truncations
+                truncations: result.truncations,
+                nextActionMasks: result.nextActionMasks
             )
             let dones = result.dones
             for index in dones.indices {
@@ -96,6 +100,7 @@ extension ValueOffPolicyTraining {
             }
             resetValueNoise(dones: dones)
             obs = result.observations
+            actionMasks = result.actionMasks
             let previousTimesteps = timesteps
             timesteps += vector.count
             try collectedTransitions(vector.count)

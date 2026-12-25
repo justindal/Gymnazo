@@ -7,7 +7,8 @@ extension ReplayBuffer {
         rewards rewardBatch: MLXArray,
         nextObs: MLXArray,
         terminations: [Bool],
-        truncations: [Bool]
+        truncations: [Bool],
+        nextActionMasks: [[Bool]?]? = nil
     ) throws {
         let batchCount = terminations.count
         guard batchCount > 0 else { return }
@@ -27,7 +28,8 @@ extension ReplayBuffer {
             nextObservationBatch.dtype == storageObsDtype,
             actionBatch.shape == [batchCount, actionDim],
             rewardBatch.shape == [batchCount],
-            truncations.count == batchCount
+            truncations.count == batchCount,
+            nextActionMasks.map({ $0.count == batchCount }) ?? true
         else {
             throw GymnazoError.invalidConfiguration(
                 "Replay batch dimensions or dtypes are invalid.")
@@ -51,6 +53,9 @@ extension ReplayBuffer {
             rewardValues.replaceSubrange(destination, with: batchRewards[source])
             doneValues.replaceSubrange(destination, with: batchDones[source])
             timeoutValues.replaceSubrange(destination, with: batchTimeouts[source])
+            for (row, index) in zip(destination, source) {
+                writeNextActionMask(nextActionMasks?[index], at: row)
+            }
             if config.optimizeMemoryUsage {
                 let last = start + length - 1
                 observationColumn.write(

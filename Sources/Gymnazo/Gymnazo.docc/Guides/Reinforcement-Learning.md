@@ -221,27 +221,28 @@ let agent = try TabularAgent(
 try await agent.learn(totalTimesteps: 100_000, callbacks: nil)
 ```
 
-### Action masks
+## Action masks
 
-Some environments report which actions are allowed, under ``EnvInfoKey/actionMask`` in `info`. Taxi and 2048 do, for example. ``PPO`` and ``TabularAgent`` then explore, play and learn with allowed actions only. Set `usesActionMasks` to `false` in ``PPOConfig`` or ``TabularConfig`` to turn that off.
+Some environments report which actions are allowed, under ``EnvInfoKey/actionMask`` in `info`. Taxi and 2048 do, for example. ``DQN``, ``PPO`` and ``TabularAgent`` then explore, play and learn with allowed actions only. Without a mask, an agent can get stuck repeating a move that does nothing.
+
+To turn masks off, set `usesActionMasks` to `false` in ``DQNConfig``, ``PPOConfig`` or ``TabularConfig``.
 
 Training and `evaluate` read the mask themselves. When you step the environment yourself, pass it on:
 
 ```swift
 import Gymnazo
 
-let agent = try TabularAgent(env: try await Gymnazo.make("Taxi"), updateRule: .qLearning)
+let agent = try DQN(env: try await Gymnazo.make("2048"))
 try await agent.learn(totalTimesteps: 100_000, callbacks: nil)
 
-var taxi = try TaxiValueEnvironment()
-let start = try taxi.resetValue(seed: 1)
-let action = try await agent.act(
-    observation: .discrete(start.observation), actionMask: start.actionMask)
+var game = try TwentyFortyEightValueEnvironment()
+let start = try game.resetValue(seed: 1)
+let action = try await agent.act(observation: start.observation, actionMask: start.actionMask)
 ```
 
-`act` of ``PPO`` takes the same `actionMask`, and `actionMasks` for a batch of observations. ``PPO`` only follows masks of a ``Discrete`` action space, and throws when another one reports a mask.
+For a batch of observations, pass `actionMasks`. ``PPO`` only follows masks of a ``Discrete`` action space, and throws when another one reports a mask. ``SAC`` and ``TD3`` have continuous actions, which have no masks.
 
-The other agents ignore masks. To report a mask from your own environment, see <doc:Creating-Environments>.
+To report a mask from your own environment, see <doc:Creating-Environments>.
 
 ## Callbacks
 
