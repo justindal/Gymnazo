@@ -46,4 +46,20 @@ struct DiscreteSpaceTests {
             #expect(v.item(Int.self) == 2)
         }
     }
+
+    @Test
+    func containsReadsEveryIntegerType() {
+        let space = Discrete(n: 3, start: -1)
+        #expect(space.contains(MLXArray([Int8(-1)])))
+        #expect(space.contains(MLXArray([UInt8(1)])))
+        #expect(space.contains(MLXArray([UInt32(1)])))
+        #expect(space.contains(MLXArray([Int64(-1)])))
+        #expect(space.contains(MLXArray([UInt64(1)])))
+
+        #expect(!space.contains(MLXArray([UInt8.max])))
+        #expect(!space.contains(MLXArray([Int64.max])))
+        #expect(!space.contains(MLXArray([UInt64.max])))
+        #expect(!space.contains(MLXArray([Float(1)])))
+        #expect(!space.contains(MLXArray([Int32(0), 1])))
+    }
 }
