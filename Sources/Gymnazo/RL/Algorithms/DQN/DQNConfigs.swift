@@ -28,6 +28,9 @@ public struct DQNPolicyConfig: Sendable, Codable, Equatable {
 }
 
 /// Configuration for DQN hyperparameters.
+///
+/// Creating or loading a ``DQN`` agent throws ``GymnazoError/invalidConfiguration(_:)`` when a
+/// setting is out of range.
 public struct DQNConfig: Sendable, Codable {
     public let bufferSize: Int
     /// Steps collected before training starts.
@@ -53,6 +56,8 @@ public struct DQNConfig: Sendable, Codable {
     /// The gradient norm clip, or `nil` for none.
     public let maxGradNorm: Double?
     /// Whether the replay buffer derives next observations from the following entry instead of storing them.
+    ///
+    /// Turn ``handleTimeoutTermination`` off to use this.
     public let optimizeMemoryUsage: Bool
     /// Whether truncated episodes bootstrap from the next observation instead of counting as terminal.
     public let handleTimeoutTermination: Bool
@@ -77,41 +82,63 @@ public struct DQNConfig: Sendable, Codable {
         handleTimeoutTermination: Bool = true,
         replayFrameStack: ReplayBuffer.Configuration.FrameStackConfig? = nil
     ) {
-        let safeTrainFrequency = TrainFrequency(
-            frequency: max(1, trainFrequency.frequency),
-            unit: trainFrequency.unit
-        )
-        let safeGradientSteps: GradientSteps
-        switch gradientSteps {
-        case .fixed(let steps):
-            safeGradientSteps = .fixed(max(1, steps))
-        case .asCollectedSteps:
-            safeGradientSteps = .asCollectedSteps
-        }
-        let safeInitialEps = min(max(explorationInitialEps, 0.0), 1.0)
-        let safeFinalEps = min(
-            max(explorationFinalEps, 0.0),
-            safeInitialEps
-        )
-        let safeOptimizeMemoryUsage =
-            optimizeMemoryUsage && handleTimeoutTermination
-            ? false : optimizeMemoryUsage
-
-        self.bufferSize = max(1, bufferSize)
-        self.learningStarts = max(0, learningStarts)
-        self.batchSize = max(1, batchSize)
-        self.tau = min(max(tau, 0.0), 1.0)
-        self.gamma = min(max(gamma, 0.0), 1.0)
-        self.trainFrequency = safeTrainFrequency
-        self.gradientSteps = safeGradientSteps
-        self.targetUpdateInterval = max(1, targetUpdateInterval)
-        self.explorationFraction = min(max(explorationFraction, 1e-9), 1.0)
-        self.explorationInitialEps = safeInitialEps
-        self.explorationFinalEps = safeFinalEps
-        self.maxGradNorm = maxGradNorm.map { max(0.0, $0) }
-        self.optimizeMemoryUsage = safeOptimizeMemoryUsage
+        self.bufferSize = bufferSize
+        self.learningStarts = learningStarts
+        self.batchSize = batchSize
+        self.tau = tau
+        self.gamma = gamma
+        self.trainFrequency = trainFrequency
+        self.gradientSteps = gradientSteps
+        self.targetUpdateInterval = targetUpdateInterval
+        self.explorationFraction = explorationFraction
+        self.explorationInitialEps = explorationInitialEps
+        self.explorationFinalEps = explorationFinalEps
+        self.maxGradNorm = maxGradNorm
+        self.optimizeMemoryUsage = optimizeMemoryUsage
         self.handleTimeoutTermination = handleTimeoutTermination
         self.replayFrameStack = replayFrameStack
+    }
+
+    /// Throws when a setting would stop the process or keep the agent from training.
+    func validate() throws {
+        try requireSetting(bufferSize > 0, "bufferSize must be positive, got \(bufferSize).")
+        try requireSetting(
+            learningStarts >= 0, "learningStarts can't be negative, got \(learningStarts).")
+        try requireSetting(batchSize > 0, "batchSize must be positive, got \(batchSize).")
+        try requireSetting((0...1).contains(tau), "tau must be between 0 and 1, got \(tau).")
+        try requireSetting(
+            (0...1).contains(gamma), "gamma must be between 0 and 1, got \(gamma).")
+        if case .fixed(let steps) = gradientSteps {
+            try requireSetting(
+                steps > 0,
+                "gradientSteps must be positive, got \(steps). "
+                    + "Use .asCollectedSteps to match the collected steps.")
+        }
+        try requireSetting(
+            targetUpdateInterval > 0,
+            "targetUpdateInterval must be positive, got \(targetUpdateInterval).")
+        try requireSetting(
+            (0...1).contains(explorationFraction),
+            "explorationFraction must be between 0 and 1, got \(explorationFraction).")
+        try requireSetting(
+            (0...1).contains(explorationInitialEps),
+            "explorationInitialEps must be between 0 and 1, got \(explorationInitialEps).")
+        try requireSetting(
+            explorationFinalEps >= 0 && explorationFinalEps <= explorationInitialEps,
+            "explorationFinalEps must be between 0 and explorationInitialEps "
+                + "(\(explorationInitialEps)), got \(explorationFinalEps).")
+        if let maxGradNorm {
+            try requireSetting(
+                maxGradNorm > 0,
+                "maxGradNorm must be positive, got \(maxGradNorm). Use nil to turn clipping off.")
+        }
+        if optimizeMemoryUsage {
+            try requireSetting(
+                !handleTimeoutTermination,
+                "optimizeMemoryUsage can't be combined with handleTimeoutTermination. "
+                    + "Turn one of them off.")
+            try requireSetting(bufferSize > 1, "optimizeMemoryUsage needs a bufferSize above 1.")
+        }
     }
 }
 

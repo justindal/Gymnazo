@@ -47,6 +47,8 @@ let model = try DQN(
 
 `targetUpdateInterval` counts environment steps between target network updates, not gradient steps.
 
+Creating or loading a DQN or PPO agent throws ``GymnazoError/invalidConfiguration(_:)`` when a setting is out of range, such as a negative `batchSize`.
+
 `Discrete` and `MultiDiscrete` observations, such as FrozenLake's, are one-hot encoded before they reach the network. This applies to every deep RL algorithm.
 
 `Dict`, `Tuple` and `OneOf` observations have to be flattened to one vector first, or creating the agent throws. ``TabularAgent`` takes a `Tuple` of `Discrete` spaces as it is:

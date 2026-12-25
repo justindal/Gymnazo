@@ -114,6 +114,7 @@ public actor PPO: QueuedAgent {
         if config.useSDE && boxSpace(from: actionSpace) == nil {
             throw GymnazoError.invalidConfiguration("PPO useSDE requires a Box action space.")
         }
+        try config.validate()
 
         self.env = env
         self.config = config

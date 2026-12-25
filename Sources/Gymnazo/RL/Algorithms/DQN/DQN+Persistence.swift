@@ -105,6 +105,7 @@ extension DQN {
         guard let dqnConfig = overrideConfig ?? checkpoint.dqnConfig else {
             throw PersistenceError.invalidCheckpoint("Missing DQN config")
         }
+        try dqnConfig.validate()
         let policyConfig = checkpoint.dqnPolicyConfig ?? DQNPolicyConfig()
         let optimizerConfig = checkpoint.dqnOptimizerConfig ?? DQNOptimizerConfig()
 
