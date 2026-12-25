@@ -80,6 +80,8 @@ struct RolloutBatch {
     let advantages: MLXArray
     /// The estimated returns.
     let returns: MLXArray
+    /// One row of allowed actions per observation, or `nil` when all actions were allowed.
+    let actionMasks: MLXArray?
 
     /// Creates a value from its fields.
     init(
@@ -88,7 +90,8 @@ struct RolloutBatch {
         values: MLXArray,
         logProbs: MLXArray,
         advantages: MLXArray,
-        returns: MLXArray
+        returns: MLXArray,
+        actionMasks: MLXArray? = nil
     ) {
         self.observations = observations
         self.actions = actions
@@ -96,6 +99,7 @@ struct RolloutBatch {
         self.logProbs = logProbs
         self.advantages = advantages
         self.returns = returns
+        self.actionMasks = actionMasks
     }
 }
 

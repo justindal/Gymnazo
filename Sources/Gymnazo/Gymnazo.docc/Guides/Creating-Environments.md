@@ -84,7 +84,7 @@ struct Ladder: ValueEnvironment {
 }
 ```
 
-``TabularAgent`` then only chooses allowed actions. Until the episode terminates, at least one action has to be allowed. Handle the other actions too, because a person or another library can still take them. An ``Env`` stores the same list in its `info`, as `.array([.bool(true), .bool(false)])` or as a tensor.
+``PPO`` and ``TabularAgent`` then only choose allowed actions. Until the episode terminates, at least one action has to be allowed. Handle the other actions too, because a person or another library can still take them. An ``Env`` stores the same list in its `info`, as `.array([.bool(true), .bool(false)])` or as a tensor.
 
 ### Train and evaluate
 

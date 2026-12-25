@@ -9,10 +9,12 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 - feat: add double and dueling dqn, both off by default
 - feat: add falling blocks environment
 - feat: add minesweeper environment
+- feat: follow action masks in ppo
 
 ### Behavior changes
 
 - `TabularAgent` only chooses actions that the environment's `action_mask` allows, so training on taxi gives different results for the same seed. turn it off with `TabularConfig(usesActionMasks: false)`
+- `PPO` does the same for environments with discrete actions, so training on taxi and 2048 gives different results for the same seed. it throws when an environment with other actions reports an `action_mask`. turn both off with `PPOConfig(usesActionMasks: false)`
 
 ## [v0.18.0](https://github.com/justindal/Gymnazo/compare/v0.17.0...v0.18.0) (2026-12-25)
 

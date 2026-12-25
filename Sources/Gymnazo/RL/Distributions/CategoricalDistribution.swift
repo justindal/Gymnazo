@@ -47,12 +47,16 @@ final class CategoricalDistribution: Distribution, DistributionWithNet {
 
     /// Sets the distribution parameters from logits.
     ///
-    /// - Parameter actionLogits: Unnormalized log probabilities.
+    /// - Parameters:
+    ///   - actionLogits: Unnormalized log probabilities.
+    ///   - actionMask: Which actions are allowed, or `nil` for all of them. The others get a
+    ///     probability of 0.
     /// - Returns: Self for chaining.
     @discardableResult
-    func probaDistribution(actionLogits: MLXArray) -> Self {
-        self.logits = actionLogits
-        self.probs = MLX.softmax(actionLogits, axis: -1)
+    func probaDistribution(actionLogits: MLXArray, actionMask: MLXArray? = nil) -> Self {
+        // Minus infinity would make the entropy NaN.
+        self.logits = actionMask.map { MLX.which($0, actionLogits, Float(-1e8)) } ?? actionLogits
+        self.probs = MLX.softmax(logits, axis: -1)
         return self
     }
 

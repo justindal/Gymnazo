@@ -50,8 +50,11 @@ protocol ActorCriticPolicy: Policy {
     /// - Parameters:
     ///   - obs: Observation tensor.
     ///   - actions: Actions to evaluate.
+    ///   - actionMasks: The masks the actions were chosen with, or `nil` when all were allowed.
     /// - Returns: Tuple of (values, log_prob, entropy).
-    func evaluateActions(obs: MLXArray, actions: MLXArray) -> (MLXArray, MLXArray, MLXArray?)
+    func evaluateActions(
+        obs: MLXArray, actions: MLXArray, actionMasks: MLXArray?
+    ) -> (MLXArray, MLXArray, MLXArray?)
 
     /// Gets the current policy distribution for given observations.
     ///

@@ -16,6 +16,9 @@ import MLXOptimizers
 /// try await model.learn(totalTimesteps: 100_000, callbacks: nil)
 /// let action = try await model.act(observation: [0, 0, 0, 0])
 /// ```
+///
+/// When an environment with discrete actions reports an ``EnvInfoKey/actionMask``, the agent only
+/// chooses and learns from allowed actions. Turn that off with ``PPOConfig/usesActionMasks``.
 public actor PPO: QueuedAgent {
     nonisolated let queue = DispatchSerialQueue(label: "Gymnazo.PPO")
     var nextWaitingCalls = DispatchTime.now()
@@ -201,9 +204,10 @@ public actor PPO: QueuedAgent {
             numEnvs: 1
         )
 
-        var lastObs = try environment.reset(
-            seed: environmentSeed(randomSeed, timesteps: timesteps), options: nil
-        ).obs
+        let start = try environment.reset(
+            seed: environmentSeed(randomSeed, timesteps: timesteps), options: nil)
+        var lastObs = start.obs
+        var lastMask = try actionMask(in: start.info)
         try requireObservation(lastObs, in: policy.observationSpace)
         var lastEpisodeStart: Float = 1.0
         var episodeReward: Double = 0.0
@@ -239,7 +243,8 @@ public actor PPO: QueuedAgent {
                 policy.ensureTrainingMode(false)
                 let (actionKey, nextKey) = MLX.split(key: key)
                 key = nextKey
-                let output = sampleActions(obs: lastObs, key: actionKey)
+                let output = sampleActions(
+                    obs: lastObs, actionMasks: [lastMask], key: actionKey)
 
                 let envAction = actionForEnvironment(output.actions)
                 try MLXEval.evaluate(envAction, output.actions, output.values, output.logProb)
@@ -263,7 +268,9 @@ public actor PPO: QueuedAgent {
 
                 rolloutBuffer.append(
                     observation: lastObs, output: output,
-                    rewards: [adjustedReward], episodeStarts: [lastEpisodeStart])
+                    rewards: [adjustedReward], episodeStarts: [lastEpisodeStart],
+                    actionMasks: [lastMask])
+                lastMask = try actionMask(in: step.info, terminated: step.terminated)
 
                 episodeReward += Double(step.reward)
                 episodeLength += 1
@@ -274,8 +281,9 @@ public actor PPO: QueuedAgent {
                     callbackRunner?.episodeEnded(reward: episodeReward, length: episodeLength)
                     episodeReward = 0.0
                     episodeLength = 0
-                    lastObs = try requireObservation(
-                        environment.reset().obs, in: policy.observationSpace)
+                    let reset = try environment.reset()
+                    lastObs = try requireObservation(reset.obs, in: policy.observationSpace)
+                    lastMask = try actionMask(in: reset.info)
                     lastEpisodeStart = 1.0
                 } else {
                     lastObs = try requireObservation(step.obs, in: policy.observationSpace)
@@ -340,21 +348,38 @@ public actor PPO: QueuedAgent {
             episodes: episodes, deterministic: deterministic, callbacks: callbacks)
     }
 
+    /// The number of actions, or 0 when the action space isn't ``Discrete``.
+    private var discreteActionCount: Int { (policy.actionSpace as? Discrete)?.n ?? 0 }
+
+    /// The number of actions when the agent follows action masks.
+    ///
+    /// It is 0 without a ``Discrete`` action space, so a reported mask throws instead of having no
+    /// effect.
+    var maskedActionCount: Int? { config.usesActionMasks ? discreteActionCount : nil }
+
+    /// The mask to follow, or `nil` when the environment reports none or the agent ignores masks.
+    private func actionMask(in info: Info, terminated: Bool = false) throws -> [Bool]? {
+        try maskedActionCount.flatMap { try info.actionMask(count: $0, terminated: terminated) }
+    }
+
     /// Returns an action for the given observation.
     ///
     /// - Parameters:
     ///   - observation: The current environment observation.
+    ///   - actionMask: Which actions are allowed, one flag per action, or `nil` for all of them.
     ///   - deterministic: If `true` (default), returns the mode action.
     /// - Returns: The selected action. Continuous actions are clipped to the action space.
     /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
-    ///   space.
+    ///   space, or the mask has the wrong length or allows no action.
     public func act(
         observation: [Float],
+        actionMask: [Bool]? = nil,
         deterministic: Bool = true
     ) throws -> PolicyAction {
-        let envAction = inferenceAction(
+        let mask = try actionMask.map { try checkedActionMask($0, count: discreteActionCount) }
+        let envAction = chooseAction(
             observation: try policyInput(MLXArray(observation), for: policy.observationSpace),
-            deterministic: deterministic)
+            actionMask: mask, deterministic: deterministic)
         if policy.actionSpace is Discrete {
             return .discrete(Int(envAction.reshaped([-1]).asArray(Int32.self)[0]))
         }
@@ -368,15 +393,30 @@ public actor PPO: QueuedAgent {
     }
 
     /// Returns one action per observation, for a batch of typed observations.
+    ///
+    /// - Parameters:
+    ///   - observations: The observations.
+    ///   - actionMasks: One action mask per observation, or `nil` when every action is allowed. A
+    ///     mask in the list can be `nil` too.
+    ///   - deterministic: If `true` (default), returns the mode actions.
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observations or masks don't fit the agent.
     public func act(
         observations: [TensorValue<Float>],
+        actionMasks: [[Bool]?]? = nil,
         deterministic: Bool = true
     ) throws -> [PolicyAction] {
+        let masks = try actionMasks?.map { mask in
+            try mask.map { try checkedActionMask($0, count: discreteActionCount) }
+        }
+        guard masks == nil || masks?.count == observations.count else {
+            throw GymnazoError.invalidState("PPO needs one action mask for each observation.")
+        }
         guard !observations.isEmpty else { return [] }
         let batch = try policyInput(observations, for: policy.observationSpace)
         policy.ensureTrainingMode(false)
         let raw = policy.forward(
             obs: batch,
+            actionMasks: masks.flatMap { actionMaskRows($0, count: discreteActionCount) },
             deterministic: deterministic,
             key: deterministic ? nil : nextKey(for: &key)
         ).actions
@@ -386,10 +426,15 @@ public actor PPO: QueuedAgent {
     }
 
     /// Samples actions for training, with their values and log probabilities.
-    func sampleActions(obs: MLXArray, key: MLXArray) -> ActorCriticOutput {
+    ///
+    /// `actionMasks` has one mask per environment, or `nil` where every action is allowed.
+    func sampleActions(
+        obs: MLXArray, actionMasks: [[Bool]?], key: MLXArray
+    ) -> ActorCriticOutput {
         // With gSDE the noise matrix lives outside the policy's parameters.
         guard !config.useSDE else { return policy.forward(obs: obs, key: key) }
-        let output = buildSampleStep()([obs, key])
+        let masks = actionMaskRows(actionMasks, count: discreteActionCount)
+        let output = buildSampleStep()([obs, key] + (masks.map { [$0] } ?? []))
         return ActorCriticOutput(actions: output[0], values: output[1], logProb: output[2])
     }
 
@@ -400,7 +445,8 @@ public actor PPO: QueuedAgent {
 
         let p = policy
         let step = compile(inputs: [p]) { (args: [MLXArray]) -> [MLXArray] in
-            let output = p.sample(obs: args[0], key: args[1])
+            let output = p.sample(
+                obs: args[0], actionMasks: args.count > 2 ? args[2] : nil, key: args[1])
             return [output.actions, output.values, output.logProb]
         }
         compiledSampleStep = step
@@ -489,9 +535,24 @@ public actor PPO: QueuedAgent {
     }
 
     func inferenceAction(observation: MLXArray, deterministic: Bool) -> MLXArray {
+        chooseAction(observation: observation, actionMask: nil, deterministic: deterministic)
+    }
+
+    func inferenceAction(
+        observation: MLXArray, actionMask: [Bool]?, deterministic: Bool
+    ) -> MLXArray {
+        chooseAction(
+            observation: observation, actionMask: maskedActionCount == nil ? nil : actionMask,
+            deterministic: deterministic)
+    }
+
+    private func chooseAction(
+        observation: MLXArray, actionMask: [Bool]?, deterministic: Bool
+    ) -> MLXArray {
         policy.ensureTrainingMode(false)
         let action = policy.forward(
             obs: observation,
+            actionMasks: actionMaskRows([actionMask], count: discreteActionCount),
             deterministic: deterministic,
             key: deterministic ? nil : nextKey(for: &key)
         ).actions
@@ -571,7 +632,7 @@ public actor PPO: QueuedAgent {
                     [
                         batch.observations, batch.actions, batch.values,
                         batch.logProbs, batch.advantages, batch.returns,
-                    ]
+                    ] + (batch.actionMasks.map { [$0] } ?? [])
                 )
                 let metrics = MLX.stacked(Array(outputs.prefix(Self.metricCount)))
                 metricRows.append(metrics)
@@ -653,7 +714,8 @@ public actor PPO: QueuedAgent {
 
             let (valuesRaw, logProbRaw, entropyRaw) = model.evaluateActions(
                 obs: observations,
-                actions: actions
+                actions: actions,
+                actionMasks: args.count > 6 ? args[6] : nil
             )
             let values = Self.flatten(valuesRaw)
             let logProb = Self.flatten(logProbRaw)

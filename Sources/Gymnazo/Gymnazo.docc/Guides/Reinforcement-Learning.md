@@ -223,7 +223,7 @@ try await agent.learn(totalTimesteps: 100_000, callbacks: nil)
 
 ### Action masks
 
-Some environments report which actions are allowed, under ``EnvInfoKey/actionMask`` in `info`. Taxi does, for example. ``TabularAgent`` then explores, plays and learns with allowed actions only. Set `usesActionMasks` to `false` in ``TabularConfig`` to turn that off.
+Some environments report which actions are allowed, under ``EnvInfoKey/actionMask`` in `info`. Taxi and 2048 do, for example. ``PPO`` and ``TabularAgent`` then explore, play and learn with allowed actions only. Set `usesActionMasks` to `false` in ``PPOConfig`` or ``TabularConfig`` to turn that off.
 
 Training and `evaluate` read the mask themselves. When you step the environment yourself, pass it on:
 
@@ -238,6 +238,8 @@ let start = try taxi.resetValue(seed: 1)
 let action = try await agent.act(
     observation: .discrete(start.observation), actionMask: start.actionMask)
 ```
+
+`act` of ``PPO`` takes the same `actionMask`, and `actionMasks` for a batch of observations. ``PPO`` only follows masks of a ``Discrete`` action space, and throws when another one reports a mask.
 
 The other agents ignore masks. To report a mask from your own environment, see <doc:Creating-Environments>.
 

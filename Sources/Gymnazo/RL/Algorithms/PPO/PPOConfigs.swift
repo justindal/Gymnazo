@@ -37,6 +37,11 @@ public struct PPOConfig: Sendable, Codable, Equatable {
     public let useSDE: Bool
     /// Frequency at which SDE noise is re-sampled. `-1` samples only at the start of each rollout.
     public let sdeSampleFreq: Int
+    /// Whether the agent only chooses actions that the environment's ``EnvInfoKey/actionMask`` allows.
+    ///
+    /// This has no effect in an environment that reports no mask. A mask needs a ``Discrete`` action
+    /// space, and training on another one that reports a mask throws.
+    public let usesActionMasks: Bool
 
     /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
@@ -53,7 +58,8 @@ public struct PPOConfig: Sendable, Codable, Equatable {
         maxGradNorm: Double = 0.5,
         targetKL: Double? = nil,
         useSDE: Bool = false,
-        sdeSampleFreq: Int = -1
+        sdeSampleFreq: Int = -1,
+        usesActionMasks: Bool = true
     ) {
         self.nSteps = nSteps
         self.batchSize = batchSize
@@ -69,6 +75,29 @@ public struct PPOConfig: Sendable, Codable, Equatable {
         self.targetKL = targetKL
         self.useSDE = useSDE
         self.sdeSampleFreq = sdeSampleFreq
+        self.usesActionMasks = usesActionMasks
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            nSteps: try values.decode(Int.self, forKey: .nSteps),
+            batchSize: try values.decode(Int.self, forKey: .batchSize),
+            nEpochs: try values.decode(Int.self, forKey: .nEpochs),
+            gamma: try values.decode(Double.self, forKey: .gamma),
+            gaeLambda: try values.decode(Double.self, forKey: .gaeLambda),
+            clipRange: try values.decode(Double.self, forKey: .clipRange),
+            clipRangeVf: try values.decodeIfPresent(Double.self, forKey: .clipRangeVf),
+            normalizeAdvantage: try values.decode(Bool.self, forKey: .normalizeAdvantage),
+            entCoef: try values.decode(Double.self, forKey: .entCoef),
+            vfCoef: try values.decode(Double.self, forKey: .vfCoef),
+            maxGradNorm: try values.decode(Double.self, forKey: .maxGradNorm),
+            targetKL: try values.decodeIfPresent(Double.self, forKey: .targetKL),
+            useSDE: try values.decode(Bool.self, forKey: .useSDE),
+            sdeSampleFreq: try values.decode(Int.self, forKey: .sdeSampleFreq),
+            // Checkpoints from v0.18 and earlier don't have this setting.
+            usesActionMasks: try values.decodeIfPresent(Bool.self, forKey: .usesActionMasks)
+                ?? true)
     }
 
     /// Throws when a setting would stop the process or keep the agent from training.
