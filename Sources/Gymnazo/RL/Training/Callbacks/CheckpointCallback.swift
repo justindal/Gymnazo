@@ -10,7 +10,7 @@ public final class CheckpointCallback: Callback {
     public let savePath: URL
     /// The prefix of each checkpoint name.
     public let namePrefix: String
-    /// Verbosity level: 0 for none, 1 for info.
+    /// Verbosity level: 0 for failures only, 1 for info.
     public let verbose: Int
 
     private var save: ((URL) throws -> Void)?
@@ -29,7 +29,7 @@ public final class CheckpointCallback: Callback {
     ///   - saveFreq: Save every N timesteps.
     ///   - savePath: Directory to save checkpoints.
     ///   - namePrefix: Prefix for checkpoint names.
-    ///   - verbose: Verbosity level (0=silent, 1=info).
+    ///   - verbose: Verbosity level (0=failures only, 1=info).
     public init(
         saveFreq: Int,
         savePath: URL,
@@ -49,7 +49,7 @@ public final class CheckpointCallback: Callback {
     ///   - saveFreq: Save every N timesteps.
     ///   - savePath: Directory to save checkpoints.
     ///   - namePrefix: Prefix for checkpoint filenames.
-    ///   - verbose: Verbosity level (0=silent, 1=info).
+    ///   - verbose: Verbosity level (0=failures only, 1=info).
     public init<P: Policy>(
         policy: P,
         saveFreq: Int,
@@ -74,9 +74,7 @@ public final class CheckpointCallback: Callback {
         do {
             try FileManager.default.createDirectory(at: savePath, withIntermediateDirectories: true)
         } catch {
-            if verbose >= 1 {
-                print("Failed to create checkpoint directory: \(error)")
-            }
+            print("Failed to create checkpoint directory: \(error.localizedDescription)")
         }
     }
 
@@ -86,20 +84,18 @@ public final class CheckpointCallback: Callback {
         }
 
         lastSaveTimestep = locals.numTimesteps
-        checkpointCount += 1
 
         let filename = "\(namePrefix)_\(locals.numTimesteps)_steps\(fileExtension)"
         let fileURL = savePath.appendingPathComponent(filename)
 
         do {
             try save(fileURL)
+            checkpointCount += 1
             if verbose >= 1 {
                 print("Saved checkpoint: \(filename)")
             }
         } catch {
-            if verbose >= 1 {
-                print("Failed to save checkpoint: \(error)")
-            }
+            print("Failed to save checkpoint: \(error.localizedDescription)")
         }
 
         return true
@@ -110,7 +106,7 @@ public final class CheckpointCallback: Callback {
 public final class BestModelCallback: Callback {
     /// The folder checkpoints are written to.
     public let savePath: URL
-    /// Verbosity level: 0 for none, 1 for info.
+    /// Verbosity level: 0 for failures only, 1 for info.
     public let verbose: Int
 
     private var bestValue: Double = -.infinity
@@ -151,9 +147,7 @@ public final class BestModelCallback: Callback {
                     )
                 }
             } catch {
-                if verbose >= 1 {
-                    print("Failed to save best model: \(error)")
-                }
+                print("Failed to save best model: \(error.localizedDescription)")
             }
         }
 

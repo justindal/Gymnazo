@@ -39,6 +39,11 @@ public struct CallbackLocals: Sendable {
 /// Callbacks provide hooks at various points during training to monitor progress,
 /// save checkpoints, implement early stopping, or log metrics.
 public protocol Callback: AnyObject {
+    /// The error that keeps the callback from doing its work, or `nil`.
+    ///
+    /// When it is set after ``onStep(locals:)``, `learn` stops and throws it.
+    var error: (any Error)? { get }
+
     /// Called once by `learn`, before ``onTrainingStart(locals:)``.
     ///
     /// - Parameter agent: The agent being trained. Keep it to evaluate or save during training.
@@ -77,6 +82,7 @@ public protocol Callback: AnyObject {
 }
 
 extension Callback {
+    public var error: (any Error)? { nil }
     public func onAttach(to agent: TrainingAgent) {}
     public func onTrainingStart(locals: CallbackLocals) {}
     public func onStep(locals: CallbackLocals) -> Bool { true }
@@ -91,6 +97,9 @@ extension Callback {
 public final class CallbackList: Callback {
     /// The callbacks, in the order they are called.
     public var callbacks: [any Callback]
+
+    /// The first error of ``callbacks``.
+    public var error: (any Error)? { callbacks.lazy.compactMap(\.error).first }
 
     /// Creates a callback list from an array of callbacks.
     ///

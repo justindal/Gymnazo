@@ -221,6 +221,8 @@ The best agent and each checkpoint are directories that the algorithm's `load` c
 
 `learn` takes ownership of the callbacks and logger, so read results from the log or saved files.
 
+When an evaluation fails, `learn` stops and throws the error. A checkpoint that can't be saved is reported in the console, and training goes on. ``StandardLogger`` prints the first error for each file it can't write, or passes it to `onError`.
+
 To write your own, implement ``Callback`` and keep the ``TrainingAgent`` from `onAttach(to:)`. Return `false` from `onStep(locals:)` to stop training.
 
 ### Evaluation

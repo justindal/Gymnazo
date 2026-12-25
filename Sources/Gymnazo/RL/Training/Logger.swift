@@ -106,6 +106,8 @@ public final class StandardLogger: Logger {
     private var currentValues: [String: LogValue] = [:]
     private var history: [String: [(step: Int, value: Double)]] = [:]
     private var csvHeaders: [URL: [String]] = [:]
+    private let onError: @Sendable (any Error) -> Void
+    private var failedFiles: Set<URL> = []
 
     private enum LogValue {
         case scalar(Double)
@@ -114,9 +116,18 @@ public final class StandardLogger: Logger {
 
     /// Creates a standard logger with specified outputs.
     ///
-    /// - Parameter outputs: The output formats to use.
-    public init(outputs: [LogFormat] = [.stdout]) {
+    /// - Parameters:
+    ///   - outputs: The output formats to use.
+    ///   - onError: Called when a file can't be written, once for each file. Prints the error by
+    ///     default.
+    public init(
+        outputs: [LogFormat] = [.stdout],
+        onError: @escaping @Sendable (any Error) -> Void = {
+            print("Failed to write the log: \($0.localizedDescription)")
+        }
+    ) {
         self.outputs = outputs
+        self.onError = onError
     }
 
     public func record(_ key: String, value: Double) {
@@ -219,13 +230,11 @@ public final class StandardLogger: Logger {
             let fields = headers.map { scalarValues[$0].map(formatNumber) ?? "" }
             let row = ([String(step)] + fields).joined(separator: ",") + "\n"
             let handle = try FileHandle(forWritingTo: url)
-            handle.seekToEndOfFile()
-            if let data = row.data(using: .utf8) {
-                handle.write(data)
-            }
-            try handle.close()
+            defer { try? handle.close() }
+            try handle.seekToEnd()
+            try handle.write(contentsOf: Data(row.utf8))
         } catch {
-            return
+            report(error, for: url)
         }
     }
 
@@ -241,7 +250,8 @@ public final class StandardLogger: Logger {
         for (key, value) in currentValues {
             switch value {
             case .scalar(let v):
-                entry[key] = v
+                // JSON has no infinity or NaN, and JSONSerialization stops the process for them.
+                entry[key] = v.isFinite ? v : String(v)
             case .string(let s):
                 entry[key] = s
             }
@@ -249,22 +259,23 @@ public final class StandardLogger: Logger {
 
         do {
             let data = try JSONSerialization.data(withJSONObject: entry)
-            var content = String(data: data, encoding: .utf8) ?? "{}"
-            content += "\n"
+            let line = data + Data("\n".utf8)
 
             if FileManager.default.fileExists(atPath: url.path) {
                 let handle = try FileHandle(forWritingTo: url)
-                handle.seekToEndOfFile()
-                if let lineData = content.data(using: .utf8) {
-                    handle.write(lineData)
-                }
-                try handle.close()
+                defer { try? handle.close() }
+                try handle.seekToEnd()
+                try handle.write(contentsOf: line)
             } else {
-                try content.write(to: url, atomically: true, encoding: .utf8)
+                try line.write(to: url, options: .atomic)
             }
         } catch {
-            return
+            report(error, for: url)
         }
+    }
+
+    private func report(_ error: any Error, for url: URL) {
+        if failedFiles.insert(url).inserted { onError(error) }
     }
 
     private func formatNumber(_ value: Double) -> String {

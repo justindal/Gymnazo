@@ -11,7 +11,7 @@ public struct EvalCallbackConfig: Sendable {
     public let deterministic: Bool
     /// Whether the environment is rendered during evaluation.
     public let render: Bool
-    /// Verbosity level: 0 for none, 1 for info.
+    /// Verbosity level: 0 for failures only, 1 for info.
     public let verbose: Int
 
     /// Creates an evaluation callback configuration.
@@ -21,7 +21,7 @@ public struct EvalCallbackConfig: Sendable {
     ///   - nEvalEpisodes: Number of episodes per evaluation.
     ///   - deterministic: Use deterministic actions during evaluation.
     ///   - render: Render the environment during evaluation.
-    ///   - verbose: Verbosity level (0=silent, 1=info).
+    ///   - verbose: Verbosity level (0=failures only, 1=info).
     public init(
         evalFreq: Int = 10_000,
         nEvalEpisodes: Int = 5,
@@ -45,7 +45,8 @@ public struct EvalCallbackConfig: Sendable {
 /// If the training environment normalizes observations, wrap `evalEnv` in
 /// ``NormalizeObservation`` too. Each evaluation then uses the training statistics.
 ///
-/// Pass it to an algorithm's `learn` to evaluate the agent being trained:
+/// Pass it to an algorithm's `learn` to evaluate the agent being trained. When an evaluation
+/// fails, `learn` stops and throws the error.
 ///
 /// ```swift
 /// let evaluation = EvalCallback(evalEnv: evalEnv, bestModelSavePath: bestURL)
@@ -58,6 +59,9 @@ public final class EvalCallback: Callback {
     public let bestModelSavePath: URL?
     /// Receives logged metrics, if set.
     public var logger: (any Logger)?
+
+    /// The error of the last evaluation, or `nil` when it succeeded.
+    public private(set) var error: (any Error)?
 
     private var evalEnv: any Env
     private var evaluate: ((inout any Env, EvalCallbackConfig) throws -> EvaluationResult)?
@@ -133,6 +137,7 @@ public final class EvalCallback: Callback {
 
     public func onTrainingStart(locals: CallbackLocals) {
         lastEvalTimestep = locals.numTimesteps
+        error = nil
     }
 
     public func onStep(locals: CallbackLocals) -> Bool {
@@ -143,34 +148,39 @@ public final class EvalCallback: Callback {
         lastEvalTimestep = locals.numTimesteps
         evalCount += 1
 
+        let result: EvaluationResult
         do {
-            let result = try evaluate(&evalEnv, config)
+            result = try evaluate(&evalEnv, config)
+            error = nil
+        } catch {
+            self.error = error
+            return false
+        }
 
-            logger?.record(LogKey.Eval.meanReward, value: result.meanReward)
-            logger?.record(LogKey.Eval.stdReward, value: result.stdReward)
-            logger?.record(LogKey.Eval.meanEpLength, value: result.meanEpisodeLength)
+        logger?.record(LogKey.Eval.meanReward, value: result.meanReward)
+        logger?.record(LogKey.Eval.stdReward, value: result.stdReward)
+        logger?.record(LogKey.Eval.meanEpLength, value: result.meanEpisodeLength)
 
+        if config.verbose >= 1 {
+            print(
+                "Eval \(evalCount): mean_reward=\(String(format: "%.2f", result.meanReward)) +/- \(String(format: "%.2f", result.stdReward))"
+            )
+        }
+
+        bestMeanReward = max(bestMeanReward, result.meanReward)
+        if let savePath = bestModelSavePath,
+            result.meanReward > bestSavedMeanReward
+        {
             if config.verbose >= 1 {
                 print(
-                    "Eval \(evalCount): mean_reward=\(String(format: "%.2f", result.meanReward)) +/- \(String(format: "%.2f", result.stdReward))"
+                    "Saving model at mean reward \(String(format: "%.2f", result.meanReward))..."
                 )
             }
-
-            bestMeanReward = max(bestMeanReward, result.meanReward)
-            if let savePath = bestModelSavePath,
-                result.meanReward > bestSavedMeanReward
-            {
-                if config.verbose >= 1 {
-                    print(
-                        "Saving model at mean reward \(String(format: "%.2f", result.meanReward))..."
-                    )
-                }
+            do {
                 try save?(savePath)
                 bestSavedMeanReward = result.meanReward
-            }
-        } catch {
-            if config.verbose >= 1 {
-                print("Evaluation failed: \(error)")
+            } catch {
+                print("Failed to save the best model: \(error.localizedDescription)")
             }
         }
 

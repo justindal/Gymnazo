@@ -64,12 +64,17 @@ final class CallbackRunner {
         }
     }
 
-    /// Returns `false` when a callback asks to stop training.
+    /// Throws the error that made a callback stop training.
+    func throwCallbackError() throws {
+        if let error = callbacks.error { throw error }
+    }
+
+    /// Returns `false` when a callback asks to stop training or has failed.
     func step(timesteps: Int) -> Bool {
         numTimesteps = timesteps
         let shouldContinue = callbacks.onStep(locals: locals)
         if numTimesteps - lastDump >= logInterval { dump() }
-        return shouldContinue
+        return shouldContinue && callbacks.error == nil
     }
 
     func finish() {
