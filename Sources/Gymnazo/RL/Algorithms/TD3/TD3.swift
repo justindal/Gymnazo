@@ -623,29 +623,9 @@ public actor TD3: QueuedAgent {
         guard callbacks?.onTrain != nil || callbackRunner?.recordsMetrics == true else {
             return true
         }
-        let totalCriticLoss = criticLossArrays.reduce(MLXArray(0.0), +)
-        let totalActorLoss =
-            actorLossArrays.isEmpty ? nil : actorLossArrays.reduce(MLXArray(0.0), +)
-        if let totalActorLoss {
-            try MLXEval.evaluate(totalCriticLoss, totalActorLoss)
-        } else {
-            try MLXEval.evaluate(totalCriticLoss)
-        }
-
-        let avgCriticLoss =
-            (totalCriticLoss / Float(max(1, criticLossArrays.count)))
-            .scalarValue(Float.self)
-
-        var metrics: [String: Double] = [
-            "criticLoss": Double(avgCriticLoss),
-            "learningRate": Double(policy.actorOptimizer.learningRate),
-        ]
-
-        if let totalActorLoss {
-            let avgActorLoss = (totalActorLoss / Float(actorLossArrays.count))
-                .scalarValue(Float.self)
-            metrics["actorLoss"] = Double(avgActorLoss)
-        }
+        var metrics = ["learningRate": Double(policy.actorOptimizer.learningRate)]
+        metrics["criticLoss"] = scalarMean(criticLossArrays)
+        metrics["actorLoss"] = scalarMean(actorLossArrays)
 
         await callbacks?.onTrain?(metrics)
         callbackRunner?.trained(metrics)
