@@ -249,6 +249,33 @@ extension SpaceDescriptor {
                 + "\(environment.summary).")
     }
 
+    /// Returns the spaces to rebuild a saved agent with.
+    ///
+    /// They come from `env` when there is one, because its bounds can differ from the saved ones.
+    ///
+    /// - Throws: ``PersistenceError/invalidCheckpoint(_:)`` when `env` does not fit the stored
+    ///   spaces, or when neither has them.
+    static func resolve(
+        storedObservation: SpaceDescriptor?,
+        storedAction: SpaceDescriptor?,
+        env: (any Env)?
+    ) throws -> (observation: SpaceDescriptor, action: SpaceDescriptor) {
+        guard let env else {
+            guard let storedObservation, let storedAction else {
+                throw PersistenceError.invalidCheckpoint(
+                    "An older version of Gymnazo saved this checkpoint without the agent's spaces. "
+                        + "Pass the environment it was trained on to load it.")
+            }
+            return (storedObservation, storedAction)
+        }
+        let observation = try from(space: env.observationSpace)
+        let action = try from(space: env.actionSpace)
+        try requireCompatible(
+            stored: storedObservation, environment: observation, role: "observation")
+        try requireCompatible(stored: storedAction, environment: action, role: "action")
+        return (observation, action)
+    }
+
     private var summary: String {
         var parts = [kind.rawValue]
         if let shape { parts.append("shape \(shape)") }

@@ -129,6 +129,62 @@ struct CheckpointCompatibilityTests {
     }
 
     @Test
+    func dqnLoadsWithoutAnEnvironment() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let saved = try DQN(
+            observationSpace: Box(low: -.infinity, high: .infinity, shape: [4]),
+            actionSpace: Discrete(n: 3),
+            seed: 1
+        )
+        try await saved.save(to: directory)
+
+        let loaded = try await DQN.load(from: directory)
+        for observation in [[0.5, -0.5, 1, 0], [-1, 2, 0, 3]] as [[Float]] {
+            let expected = try await saved.act(observation: observation)
+            #expect(try await loaded.act(observation: observation) == expected)
+        }
+
+        let checkpoint = try AlgorithmCheckpoint.read(from: directory)
+        #expect(checkpoint.dqnObservationSpace?.low == [Float](repeating: -.infinity, count: 4))
+    }
+
+    @Test
+    func td3LoadsWithoutAnEnvironment() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let saved = try TD3(
+            observationSpace: Box(low: -1, high: 1, shape: [3]),
+            actionSpace: Box(low: -2, high: 2, shape: [2]),
+            seed: 1
+        )
+        try await saved.save(to: directory)
+
+        let loaded = try await TD3.load(from: directory)
+        let expected = try await saved.act(observation: [0.5, -0.5, 1])
+        #expect(try await loaded.act(observation: [0.5, -0.5, 1]) == expected)
+    }
+
+    @Test
+    func checkpointsWithoutStoredSpacesNeedAnEnvironment() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try await DQN(env: CartPole(), seed: 1).save(to: directory)
+
+        let metadata = directory.appendingPathComponent(AlgorithmCheckpoint.metadataFilename)
+        var fields = try #require(
+            try JSONSerialization.jsonObject(with: Data(contentsOf: metadata)) as? [String: Any])
+        fields["dqnObservationSpace"] = nil
+        fields["dqnActionSpace"] = nil
+        try JSONSerialization.data(withJSONObject: fields).write(to: metadata)
+
+        await #expect(throws: PersistenceError.self) {
+            _ = try await DQN.load(from: directory)
+        }
+        _ = try await DQN.load(from: directory, env: CartPole())
+    }
+
+    @Test
     func checkpointsWithoutStoredSpacesPass() throws {
         let space = try SpaceDescriptor.from(space: Discrete(n: 2))
         try SpaceDescriptor.requireCompatible(stored: nil, environment: space, role: "action")

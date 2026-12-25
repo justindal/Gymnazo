@@ -37,6 +37,8 @@ extension TD3 {
             offPolicyConfig: offPolicyConfig,
             td3PolicyConfig: policyConfig,
             td3AlgorithmConfig: algorithmConfig,
+            td3ObservationSpace: try SpaceDescriptor.from(space: policy.observationSpace),
+            td3ActionSpace: try SpaceDescriptor.from(space: policy.actionSpace),
             numGradientSteps: gradientSteps,
             seed: randomSeed
         )
@@ -59,6 +61,9 @@ extension TD3 {
     /// Optimizer state is restored when the checkpoint has it. Policy architecture is retained.
     /// Statistics saved from normalization wrappers replace those of the matching wrappers in `env`.
     /// Restoring replay data requires unchanged capacity, storage mode and frame stacking.
+    ///
+    /// Without `env`, the agent can choose actions but not train or evaluate until `setEnv(_:)`.
+    /// Checkpoints from v0.16 and earlier don't contain the agent's spaces and need `env`.
     public static func load(
         from directory: URL,
         env: sending (any Env)? = nil,
@@ -90,29 +95,20 @@ extension TD3 {
 
         try offPolicyConfig.validate()
 
-        guard let environment = env else {
-            throw PersistenceError.invalidCheckpoint(
-                "TD3.load requires an environment to reconstruct network architecture"
-            )
-        }
-
         let schedule =
             overrideLearningRate ?? checkpoint.learningRateSchedule?.makeSchedule()
             ?? ConstantLearningRate(1e-3)
         let policyConfig = checkpoint.td3PolicyConfig ?? TD3PolicyConfig()
         let algorithmConfig = checkpoint.td3AlgorithmConfig ?? TD3AlgorithmConfig()
-        let observationSpace =
-            try SpaceDescriptor
-            .from(space: environment.observationSpace)
-            .makeSpace()
-        let actionSpace =
-            try SpaceDescriptor
-            .from(space: environment.actionSpace)
-            .makeSpace()
+        let spaces = try SpaceDescriptor.resolve(
+            storedObservation: checkpoint.td3ObservationSpace,
+            storedAction: checkpoint.td3ActionSpace,
+            env: env
+        )
 
         let policy = try TD3Policy(
-            observationSpace: observationSpace,
-            actionSpace: actionSpace,
+            observationSpace: spaces.observation.makeSpace(),
+            actionSpace: spaces.action.makeSpace(),
             learningRateSchedule: schedule,
             config: policyConfig
         )
