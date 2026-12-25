@@ -496,6 +496,25 @@ extension GymnazoRegistry {
         )
 
         registerIfNeeded(
+            id: "Minesweeper",
+            displayName: "Minesweeper",
+            description: "Open every safe cell of a board without opening a mine.",
+            category: .arcade,
+            entryPoint: { options in
+                try EnvOptionParser.validate(
+                    options, supported: ["render_mode", "width", "height", "mines"],
+                    environment: "Minesweeper")
+                return try Minesweeper(
+                    renderMode: try EnvOptionParser.renderMode(options),
+                    width: try EnvOptionParser.int(options, "width", default: 5),
+                    height: try EnvOptionParser.int(options, "height", default: 5),
+                    mines: try EnvOptionParser.int(options, "mines", default: 3)
+                )
+            },
+            maxEpisodeSteps: 1_000
+        )
+
+        registerIfNeeded(
             id: "2048",
             displayName: "2048",
             description: "Combine matching tiles to reach the highest possible value.",

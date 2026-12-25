@@ -42,6 +42,7 @@ struct PosterTests {
         let drone = try await Self.snapshot("Drone", DroneSnapshot.self)
         let lander = try await Self.snapshot("LunarLander", LunarLanderSnapshot.self)
         let snake = try await Self.snapshot("Snake", SnakeSnapshot.self)
+        let mines = try await Self.snapshot("Minesweeper", MinesweeperSnapshot.self)
         let bird = try await Self.snapshot("FlappyBird", FlappyBirdSnapshot.self)
         let bricks = try await Self.snapshot("BrickBreaker", BrickBreakerSnapshot.self)
         let tiles = try await Self.snapshot("2048", TwentyFortyEightSnapshot.self)
@@ -61,6 +62,10 @@ struct PosterTests {
             ("Drone", Poster.droneSize, { Poster.draw(drone: drone, on: $0) }),
             ("LunarLander", Poster.wide, { Poster.draw(lunarLander: lander, on: $0) }),
             ("Snake", Poster.square, { Poster.draw(snake: snake, on: $0) }),
+            (
+                "Minesweeper", Poster.minesweeperSize(for: mines),
+                { Poster.draw(minesweeper: mines, on: $0) }
+            ),
             ("FlappyBird", Poster.wide, { Poster.draw(flappyBird: bird, on: $0) }),
             ("BrickBreaker", Poster.wide, { Poster.draw(brickBreaker: bricks, on: $0) }),
             ("2048", Poster.square, { Poster.draw(twentyFortyEight: tiles, on: $0) }),
