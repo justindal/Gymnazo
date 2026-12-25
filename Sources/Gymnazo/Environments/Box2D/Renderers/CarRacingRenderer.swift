@@ -83,6 +83,7 @@
         private static func drawGrass(_ snapshot: CarRacingSnapshot, on canvas: FrameCanvas) {
             let grassColor = color(snapshot.grassColor)
             let grassDim = CGFloat(TrackConstants.grassDim)
+            let camera = Camera(snapshot, size: canvas.size)
 
             for column in stride(from: -20, through: 20, by: 2) {
                 for row in stride(from: -20, through: 20, by: 2) {
@@ -94,24 +95,26 @@
                         CGPoint(x: x, y: y + grassDim),
                         CGPoint(x: x + grassDim, y: y + grassDim),
                     ]
-                    canvas.fill(
-                        polygon: patch.map { project($0, snapshot, canvas.size) },
-                        grassColor
-                    )
+                    let points = patch.map(camera.project)
+                    guard mayBeVisible(points, in: canvas.size) else { continue }
+                    canvas.fill(polygon: points, grassColor)
                 }
             }
         }
 
         private static func drawRoad(_ snapshot: CarRacingSnapshot, on canvas: FrameCanvas) {
+            let camera = Camera(snapshot, size: canvas.size)
             for (polygon, roadColor) in zip(snapshot.roadPoly, snapshot.roadColors) {
                 let points = zip(polygon.0, polygon.1).map { x, y in
-                    project(CGPoint(x: CGFloat(x), y: CGFloat(y)), snapshot, canvas.size)
+                    camera.project(CGPoint(x: CGFloat(x), y: CGFloat(y)))
                 }
+                guard mayBeVisible(points, in: canvas.size) else { continue }
                 canvas.fill(polygon: points, color(roadColor))
             }
         }
 
         private static func drawCar(_ snapshot: CarRacingSnapshot, on canvas: FrameCanvas) {
+            let camera = Camera(snapshot, size: canvas.size)
             let hull = [
                 CarConstants.hullPoly1,
                 CarConstants.hullPoly2,
@@ -125,7 +128,7 @@
                     y: snapshot.carY,
                     angle: snapshot.carAngle
                 )
-                canvas.fill(polygon: points.map { project($0, snapshot, canvas.size) }, .red)
+                canvas.fill(polygon: points.map(camera.project), .red)
             }
 
             let tire: [(Float, Float)] = [
@@ -136,7 +139,7 @@
             ]
             for wheel in snapshot.wheelPositions {
                 let points = place(tire, x: wheel.x, y: wheel.y, angle: wheel.angle)
-                canvas.fill(polygon: points.map { project($0, snapshot, canvas.size) }, .black)
+                canvas.fill(polygon: points.map(camera.project), .black)
             }
         }
 
@@ -205,19 +208,49 @@
             }
         }
 
-        /// Projects a world point into the camera that follows the car.
-        private static func project(
-            _ point: CGPoint,
-            _ snapshot: CarRacingSnapshot,
-            _ size: CGSize
-        ) -> CGPoint {
-            let zoom = CGFloat(snapshot.zoom)
-            let rotated = point.rotated(by: CGFloat(-snapshot.carAngle))
-            return CGPoint(
-                x: rotated.x * zoom + CGFloat(snapshot.scrollX) + size.width / 2,
-                y: size.height
-                    - (rotated.y * zoom + CGFloat(snapshot.scrollY) + size.height / 4)
-            )
+        /// Whether a polygon's bounding box reaches the canvas.
+        ///
+        /// The track and the grass are many times larger than the view, so most of their polygons
+        /// are off screen. The extra pixel leaves room for antialiased edges.
+        static func mayBeVisible(_ points: [CGPoint], in size: CGSize) -> Bool {
+            guard let first = points.first else { return false }
+            var (minX, maxX, minY, maxY) = (first.x, first.x, first.y, first.y)
+            for point in points.dropFirst() {
+                minX = min(minX, point.x)
+                maxX = max(maxX, point.x)
+                minY = min(minY, point.y)
+                maxY = max(maxY, point.y)
+            }
+            return maxX >= -1 && minX <= size.width + 1 && maxY >= -1 && minY <= size.height + 1
+        }
+
+        /// Projects world points into the view that follows the car.
+        private struct Camera {
+            private let cosine: CGFloat
+            private let sine: CGFloat
+            private let zoom: CGFloat
+            private let scrollX: CGFloat
+            private let scrollY: CGFloat
+            private let size: CGSize
+
+            init(_ snapshot: CarRacingSnapshot, size: CGSize) {
+                let angle = CGFloat(-snapshot.carAngle)
+                self.cosine = cos(angle)
+                self.sine = sin(angle)
+                self.zoom = CGFloat(snapshot.zoom)
+                self.scrollX = CGFloat(snapshot.scrollX)
+                self.scrollY = CGFloat(snapshot.scrollY)
+                self.size = size
+            }
+
+            func project(_ point: CGPoint) -> CGPoint {
+                let x = point.x * cosine - point.y * sine
+                let y = point.x * sine + point.y * cosine
+                return CGPoint(
+                    x: x * zoom + scrollX + size.width / 2,
+                    y: size.height - (y * zoom + scrollY + size.height / 4)
+                )
+            }
         }
 
         private static func color(_ rgb: (Float, Float, Float)) -> FrameColor {
