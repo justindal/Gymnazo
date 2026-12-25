@@ -80,17 +80,9 @@
         }
 
         public var body: some View {
-            let frame = BrickBreakerRenderer.frameSize
-            Canvas { context, size in
-                context.scaleBy(x: size.width / frame.width, y: size.height / frame.height)
-                context.withCGContext { cgContext in
-                    BrickBreakerRenderer.draw(
-                        snapshot,
-                        on: FrameCanvas(context: cgContext, size: frame, origin: .topLeft)
-                    )
-                }
+            PosterCanvas(size: Poster.wide) { canvas in
+                Poster.draw(brickBreaker: snapshot, on: canvas)
             }
-            .aspectRatio(frame.width / frame.height, contentMode: .fit)
             .accessibilityLabel("Brick Breaker environment, score \(snapshot.score)")
         }
     }

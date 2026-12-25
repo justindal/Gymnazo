@@ -377,18 +377,14 @@ public final class CliffWalking: Env {
         }
 
         public var body: some View {
-            Canvas { context, size in
-                context.withCGContext { cgContext in
-                    ToyTextImageRenderer.draw(
-                        cliffWalking: snapshot,
-                        on: FrameCanvas(context: cgContext, size: size, origin: .topLeft)
-                    )
-                }
+            PosterCanvas(size: ToyTextImageRenderer.cliffWalkingSize) { canvas in
+                Poster.draw(cliffWalking: snapshot, on: canvas)
             }
             .frame(
                 width: ToyTextImageRenderer.cliffWalkingSize.width,
                 height: ToyTextImageRenderer.cliffWalkingSize.height
             )
+            .accessibilityLabel("CliffWalking environment")
         }
     }
 #endif

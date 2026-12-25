@@ -671,18 +671,14 @@ public final class Taxi: Env {
         }
 
         public var body: some View {
-            Canvas { context, size in
-                context.withCGContext { cgContext in
-                    ToyTextImageRenderer.draw(
-                        taxi: snapshot,
-                        on: FrameCanvas(context: cgContext, size: size, origin: .topLeft)
-                    )
-                }
+            PosterCanvas(size: ToyTextImageRenderer.taxiSize) { canvas in
+                Poster.draw(taxi: snapshot, on: canvas)
             }
             .frame(
                 width: ToyTextImageRenderer.taxiSize.width,
                 height: ToyTextImageRenderer.taxiSize.height
             )
+            .accessibilityLabel("Taxi environment")
         }
     }
 #endif

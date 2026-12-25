@@ -127,17 +127,9 @@
         }
 
         public var body: some View {
-            let frame = KeyDoorRenderer.frameSize(for: snapshot)
-            Canvas { context, size in
-                context.scaleBy(x: size.width / frame.width, y: size.height / frame.height)
-                context.withCGContext { cgContext in
-                    KeyDoorRenderer.draw(
-                        snapshot,
-                        on: FrameCanvas(context: cgContext, size: frame, origin: .topLeft)
-                    )
-                }
+            PosterCanvas(size: KeyDoorRenderer.frameSize(for: snapshot)) { canvas in
+                Poster.draw(keyDoor: snapshot, on: canvas)
             }
-            .aspectRatio(1, contentMode: .fit)
             .accessibilityLabel(
                 snapshot.hasKey
                     ? "Key and Door environment, key collected"

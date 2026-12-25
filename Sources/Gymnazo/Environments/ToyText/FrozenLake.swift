@@ -621,15 +621,11 @@ public final class FrozenLake: Env {
         }
 
         public var body: some View {
-            Canvas { context, size in
-                context.withCGContext { cgContext in
-                    ToyTextImageRenderer.draw(
-                        frozenLake: snapshot,
-                        on: FrameCanvas(context: cgContext, size: size, origin: .topLeft)
-                    )
-                }
+            PosterCanvas(size: Poster.frozenLakeSize(rows: snapshot.rows, cols: snapshot.cols)) {
+                canvas in
+                Poster.draw(frozenLake: snapshot, on: canvas)
             }
-            .aspectRatio(CGFloat(snapshot.cols) / CGFloat(snapshot.rows), contentMode: .fit)
+            .accessibilityLabel("FrozenLake environment")
         }
     }
 #endif

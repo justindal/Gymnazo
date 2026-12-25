@@ -8,7 +8,6 @@
     /// A SwiftUI view that draws a MountainCar snapshot.
     public struct MountainCarView: View {
         let snapshot: MountainCarSnapshot
-        @State private var scene = MountainCarScene()
 
         /// Creates a view of `snapshot`.
         public init(snapshot: MountainCarSnapshot) {
@@ -16,27 +15,15 @@
         }
 
         public var body: some View {
-            if #available(iOS 17.0, macOS 14.0, *) {
-                GeometryReader { geometry in
-                    SpriteView(scene: scene)
-                        .onChange(of: snapshot) {
-                            scene.updateSnapshot(snapshot)
-                        }
-                        .onChange(of: geometry.size) {
-                            scene.resize(to: geometry.size)
-                        }
-                        .onAppear {
-                            scene.resize(to: geometry.size)
-                            scene.updateSnapshot(snapshot)
-                        }
-                }
-            } else {
-                SwiftUI.Text("Unsupported")
+            PosterCanvas(size: Poster.wide) { canvas in
+                Poster.draw(mountainCar: snapshot, on: canvas)
             }
+            .accessibilityLabel("MountainCar environment")
         }
     }
 
-    /// The SpriteKit scene behind ``MountainCarView``.
+    /// A SpriteKit scene that draws a MountainCar snapshot.
+    @available(*, deprecated, message: "Use MountainCarView, which no longer draws with SpriteKit.")
     public class MountainCarScene: SKScene {
         var snapshot: MountainCarSnapshot = .zero
 

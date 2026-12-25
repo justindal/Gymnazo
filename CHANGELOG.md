@@ -4,6 +4,7 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 
 ## Unreleased
 
+- feat: redraw the live views of 15 environments in a flat poster style. `rgb_array` frames and observations are unchanged
 - metrics have typed names: `metrics[.loss]` finds the loss of every algorithm that reports one, and loggers accept the same names. strings still work
 - `space.sample(using:)` draws random actions from a generator such as `SeededGenerator`, so there is no key to split. it also takes a mask or probabilities
 - `learn(environments:)` works when the agent's observation space is a `uint8` box. DQN, SAC and TD3 threw, and PPO trained on unscaled pixels, so image agents that PPO trained this way need retraining
@@ -19,6 +20,11 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 
 - `FeaturesExtractor` requires `callAsFunction(_:)`. an extractor without it was skipped before, and the policy got the plain observation
 - `FeaturesExtractorConfig` has a new case, `custom`, so a `switch` over it without a `default` needs one more case
+
+### Behavior changes
+
+- `MountainCarView` and `AcrobotView` keep the proportions of their drawing instead of stretching to fill the space they are given
+- `MountainCarScene`, `AcrobotScene` and `LunarLanderScene` are deprecated, because the views no longer draw with SpriteKit
 
 ## [v0.17.0](https://github.com/justindal/Gymnazo/compare/v0.16.2...v0.17.0) (2026-12-25)
 
