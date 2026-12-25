@@ -47,3 +47,12 @@ let env = try await Gymnazo.make("CliffWalking", options: [
 ```
 
 - `render_mode` (String, optional): `"ansi"`, `"human"`, or `"rgb_array"`.
+
+## Topics
+
+### Environment Types
+
+- ``CliffWalking``
+- ``CliffWalkingValueEnvironment``
+- ``CliffWalkingRenderSnapshot``
+- ``CliffWalkingCanvasView``

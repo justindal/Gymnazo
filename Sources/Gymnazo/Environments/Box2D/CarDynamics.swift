@@ -53,30 +53,30 @@ public enum CarConstants {
 }
 
 /// State for a single wheel of the car.
-public struct WheelState {
+struct WheelState {
     /// The wheel body.
-    public var bodyId: b2BodyId
+    var bodyId: b2BodyId
     /// The joint that attaches the wheel to the hull.
-    public var jointId: b2JointId
+    var jointId: b2JointId
     /// The wheel radius, in world units.
-    public var wheelRadius: Float
+    var wheelRadius: Float
     /// The throttle, from 0 to 1.
-    public var gas: Float = 0
+    var gas: Float = 0
     /// The brake, from 0 to 1.
-    public var brake: Float = 0
+    var brake: Float = 0
     /// The steering input, from -1 to 1.
-    public var steer: Float = 0
+    var steer: Float = 0
     /// The wheel's rotation angle.
-    public var phase: Float = 0
+    var phase: Float = 0
     /// The wheel's angular velocity.
-    public var omega: Float = 0
+    var omega: Float = 0
     /// Where the current skid mark started, or `nil` when not skidding.
-    public var skidStart: b2Vec2?
+    var skidStart: b2Vec2?
     /// The indices of the road tiles under the wheel.
-    public var tiles: Set<Int> = []
+    var tiles: Set<Int> = []
 
     /// Creates the state of a wheel.
-    public init(bodyId: b2BodyId, jointId: b2JointId, wheelRadius: Float) {
+    init(bodyId: b2BodyId, jointId: b2JointId, wheelRadius: Float) {
         self.bodyId = bodyId
         self.jointId = jointId
         self.wheelRadius = wheelRadius
@@ -84,18 +84,18 @@ public struct WheelState {
 }
 
 /// A skid particle for visual trail effects.
-public struct SkidParticle {
+struct SkidParticle {
     /// The particle color.
-    public var color: (UInt8, UInt8, UInt8)
+    var color: (UInt8, UInt8, UInt8)
     /// The remaining lifetime, in seconds.
-    public var ttl: Float
+    var ttl: Float
     /// The trail points.
-    public var poly: [(Float, Float)]
+    var poly: [(Float, Float)]
     /// Whether the skid is on grass.
-    public var grass: Bool
+    var grass: Bool
 
     /// Creates a particle.
-    public init(color: (UInt8, UInt8, UInt8), ttl: Float, poly: [(Float, Float)], grass: Bool) {
+    init(color: (UInt8, UInt8, UInt8), ttl: Float, poly: [(Float, Float)], grass: Bool) {
         self.color = color
         self.ttl = ttl
         self.poly = poly
@@ -104,20 +104,20 @@ public struct SkidParticle {
 }
 
 /// The car physics model matching Gymnasium's Car class from car_dynamics.py.
-public struct Car {
+struct Car {
     /// The Box2D world the car lives in.
-    public private(set) var worldId: b2WorldId
+    private(set) var worldId: b2WorldId
     /// The hull body.
-    public private(set) var hullId: b2BodyId
+    private(set) var hullId: b2BodyId
     /// The four wheels.
-    public var wheels: [WheelState]
+    var wheels: [WheelState]
     /// The fuel used so far.
-    public private(set) var fuelSpent: Float = 0
+    private(set) var fuelSpent: Float = 0
     /// The skid particles.
-    public private(set) var particles: [SkidParticle] = []
+    private(set) var particles: [SkidParticle] = []
 
     /// The hull color.
-    public var hullColor: (Float, Float, Float) = (0.8, 0.0, 0.0)
+    var hullColor: (Float, Float, Float) = (0.8, 0.0, 0.0)
 
     /// Creates a car in `worldId`.
     ///
@@ -126,7 +126,7 @@ public struct Car {
     ///   - initAngle: The starting heading, in radians.
     ///   - initX: The starting x position.
     ///   - initY: The starting y position.
-    public init(worldId: b2WorldId, initAngle: Float, initX: Float, initY: Float) {
+    init(worldId: b2WorldId, initAngle: Float, initX: Float, initY: Float) {
         self.worldId = worldId
         self.wheels = []
 
@@ -218,7 +218,7 @@ public struct Car {
     }
 
     /// Apply gas to rear wheels (indices 2 and 3).
-    public mutating func gas(_ gasInput: Float) {
+    mutating func gas(_ gasInput: Float) {
         let clampedGas = min(max(gasInput, 0), 1)
         for i in 2...3 {
             let diff = min(clampedGas - wheels[i].gas, 0.1)
@@ -231,20 +231,20 @@ public struct Car {
     }
 
     /// Apply brakes to all wheels.
-    public mutating func brake(_ brakeInput: Float) {
+    mutating func brake(_ brakeInput: Float) {
         for i in 0..<wheels.count {
             wheels[i].brake = brakeInput
         }
     }
 
     /// Set steering target for front wheels (indices 0 and 1).
-    public mutating func steer(_ steerInput: Float) {
+    mutating func steer(_ steerInput: Float) {
         wheels[0].steer = steerInput
         wheels[1].steer = steerInput
     }
 
     /// Perform one physics step for the car dynamics.
-    public mutating func step(dt: Float, tileFrictions: [Int: Float]) {
+    mutating func step(dt: Float, tileFrictions: [Int: Float]) {
         for i in 0..<wheels.count {
             let jointAngle = b2RevoluteJoint_GetAngle(wheels[i].jointId)
             let diff = wheels[i].steer - jointAngle
@@ -341,7 +341,7 @@ public struct Car {
     }
 
     /// Destroy all car bodies from the world.
-    public mutating func destroy() {
+    mutating func destroy() {
         for i in 0..<wheels.count {
             if b2Body_IsValid(wheels[i].bodyId) {
                 b2DestroyBody(wheels[i].bodyId)

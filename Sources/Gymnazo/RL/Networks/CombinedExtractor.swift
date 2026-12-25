@@ -3,8 +3,8 @@ import MLXNN
 
 /// Combined features extractor for Dict observation spaces.
 /// Builds a features extractor for each key of the space.
-public final class CombinedExtractor: Module, DictFeaturesExtractor {
-    public let featuresDim: Int
+final class CombinedExtractor: Module, DictFeaturesExtractor {
+    let featuresDim: Int
 
     private let keys: [String]
     private let normalizedImage: Bool
@@ -21,7 +21,7 @@ public final class CombinedExtractor: Module, DictFeaturesExtractor {
     ///   - featuresDim: The size of the combined output.
     ///   - normalizedImage: Whether image observations are already normalized.
     ///   - cnnOutputDim: The output size of each image extractor.
-    public init(
+    init(
         observationSpace: Dict,
         featuresDim: Int,
         normalizedImage: Bool = false,
@@ -68,7 +68,7 @@ public final class CombinedExtractor: Module, DictFeaturesExtractor {
         super.init()
     }
 
-    public func callAsFunction(_ observations: [String: MLXArray]) -> MLXArray {
+    func callAsFunction(_ observations: [String: MLXArray]) -> MLXArray {
         var encoded: [MLXArray] = []
         encoded.reserveCapacity(keys.count)
 

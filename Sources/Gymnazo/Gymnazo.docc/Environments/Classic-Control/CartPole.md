@@ -67,8 +67,9 @@ Note: `"rgb_array"` is currently not implemented for this environment and return
 
 ## Topics
 
-### Supporting Types
+### Environment Types
 
+- ``CartPole``
+- ``CartPoleValueEnvironment``
 - ``CartPoleSnapshot``
-
-
+- ``CartPoleView``

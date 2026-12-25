@@ -56,3 +56,12 @@ let env = try await Gymnazo.make("Blackjack", options: [
 - `render_mode` (String, optional): `"human"` or `"rgb_array"`.
 - `natural` (Bool, default `false`): whether to pay out additional reward for a natural blackjack.
 - `sab` (Bool, default `false`): Sutton & Barto rules; if `true`, `natural` is ignored.
+
+## Topics
+
+### Environment Types
+
+- ``Blackjack``
+- ``BlackjackValueEnvironment``
+- ``BlackjackRenderSnapshot``
+- ``BlackjackCanvasView``

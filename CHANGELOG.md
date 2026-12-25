@@ -15,16 +15,18 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 - `.custom("name")` as the `featuresExtractor` trains DQN, PPO, SAC and TD3 with your own network, registered with `FeaturesExtractorRegistry`
 - an example ios app in `Examples/CartPoleTrainer` trains ppo on cartpole and shows it playing while it learns
 - `PPO` answers `act` while it updates its networks, so an app that shows the agent playing during training no longer freezes
+- the api reference is grouped by task, and every public type is on the page of its guide or environment
 
 ### Breaking
 
 - `FeaturesExtractor` requires `callAsFunction(_:)`. an extractor without it was skipped before, and the policy got the plain observation
 - `FeaturesExtractorConfig` has a new case, `custom`, so a `switch` over it without a `default` needs one more case
+- types that only gymnazo's own algorithms use are no longer public, such as the policy, critic and distribution classes, `RolloutBuffer`, and the parts that build carracing's track and car. `evaluatePolicy` and the `policy:` initializers of `EvalCallback` and `CheckpointCallback` needed these types, so they are no longer public either. use `evaluate(on:)`, or pass the callback to `learn`
+- `MountainCarScene`, `AcrobotScene` and `LunarLanderScene` are removed, because the views no longer draw with SpriteKit. use `MountainCarView`, `AcrobotView` and `LunarLanderView`
 
 ### Behavior changes
 
 - `MountainCarView` and `AcrobotView` keep the proportions of their drawing instead of stretching to fill the space they are given
-- `MountainCarScene`, `AcrobotScene` and `LunarLanderScene` are deprecated, because the views no longer draw with SpriteKit
 
 ## [v0.17.0](https://github.com/justindal/Gymnazo/compare/v0.16.2...v0.17.0) (2026-12-25)
 

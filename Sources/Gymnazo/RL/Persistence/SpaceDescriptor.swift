@@ -4,9 +4,9 @@ import MLX
 ///
 /// Checkpoints store descriptors so algorithms can rebuild their spaces when loading,
 /// without a live environment.
-public struct SpaceDescriptor: Codable, Sendable, Equatable {
+struct SpaceDescriptor: Codable, Sendable, Equatable {
     /// Spaces that can be serialized and reconstructed.
-    public enum Kind: String, Codable, Sendable {
+    enum Kind: String, Codable, Sendable {
         case box
         case discrete
         case multiDiscrete
@@ -17,36 +17,36 @@ public struct SpaceDescriptor: Codable, Sendable, Equatable {
     }
 
     /// Encoded space family.
-    public let kind: Kind
+    let kind: Kind
     /// The shape, for spaces that have one.
-    public let shape: [Int]?
+    let shape: [Int]?
     /// The lower bounds of a box.
-    public let low: [Float]?
+    let low: [Float]?
     /// The upper bounds of a box.
-    public let high: [Float]?
+    let high: [Float]?
     /// The data type name.
-    public let dtype: String?
+    let dtype: String?
     /// The size of a discrete space.
-    public let n: Int?
+    let n: Int?
     /// The start of a discrete space.
-    public let start: Int?
+    let start: Int?
     /// The sizes of a multi-discrete space.
-    public let nvec: [Int]?
+    let nvec: [Int]?
     /// The starts of a multi-discrete space, or `nil` when they are all 0.
-    public let starts: [Int]?
+    let starts: [Int]?
     /// The shortest length of a text space.
-    public let minLength: Int?
+    let minLength: Int?
     /// The longest length of a text space.
-    public let maxLength: Int?
+    let maxLength: Int?
     /// The characters of a text space.
-    public let charset: String?
+    let charset: String?
     /// The sub-spaces of a tuple space.
-    public let tupleItems: [SpaceDescriptor]?
+    let tupleItems: [SpaceDescriptor]?
     /// The sub-spaces of a dictionary space.
-    public let dictItems: [String: SpaceDescriptor]?
+    let dictItems: [String: SpaceDescriptor]?
 
     /// Creates a descriptor. Fields that do not apply to `kind` stay `nil`.
-    public init(
+    init(
         kind: Kind,
         shape: [Int]? = nil,
         low: [Float]? = nil,
@@ -79,7 +79,7 @@ public struct SpaceDescriptor: Codable, Sendable, Equatable {
     }
 
     /// Builds a descriptor from a concrete Gymnazo ``Space`` value.
-    public static func from(space: any Space) throws -> SpaceDescriptor {
+    static func from(space: any Space) throws -> SpaceDescriptor {
         if let erased = space as? AnySpace {
             return try from(space: erased.base)
         }
@@ -149,7 +149,7 @@ public struct SpaceDescriptor: Codable, Sendable, Equatable {
     }
 
     /// Reconstructs a concrete Gymnazo ``Space`` from this descriptor.
-    public func makeSpace() throws -> any Space {
+    func makeSpace() throws -> any Space {
         switch kind {
         case .box:
             guard let shape, let low, let high else {
@@ -231,7 +231,7 @@ extension SpaceDescriptor {
     /// Whether a network built for `other` can use weights trained for this space.
     ///
     /// Bounds and starts are ignored. The kind, shape, data type and sizes must match.
-    public func isStructurallyCompatible(with other: SpaceDescriptor) -> Bool {
+    func isStructurallyCompatible(with other: SpaceDescriptor) -> Bool {
         guard kind == other.kind, shape == other.shape, dtype == other.dtype,
             n == other.n, nvec == other.nvec
         else { return false }

@@ -36,22 +36,22 @@ public enum TrackConstants {
 }
 
 /// A road tile on the track.
-public final class RoadTile {
+final class RoadTile {
     /// The tile index along the track.
-    public let idx: Int
+    let idx: Int
     /// The tile's friction.
-    public var roadFriction: Float
+    var roadFriction: Float
     /// Whether the car has driven over the tile.
-    public var roadVisited: Bool
+    var roadVisited: Bool
     /// The tile color.
-    public var color: (Float, Float, Float)
+    var color: (Float, Float, Float)
     /// The tile polygon.
-    public let vertices: [(Float, Float)]
+    let vertices: [(Float, Float)]
     /// The tile's Box2D shape, once added to a world.
-    public var shapeId: b2ShapeId?
+    var shapeId: b2ShapeId?
 
     /// Creates a road tile.
-    public init(
+    init(
         idx: Int, roadFriction: Float, color: (Float, Float, Float), vertices: [(Float, Float)]
     ) {
         self.idx = idx
@@ -63,18 +63,18 @@ public final class RoadTile {
 }
 
 /// Track generation result containing all road data.
-public struct TrackData {
+struct TrackData {
     /// The track points: checkpoint angle, heading and position.
-    public var track: [(alpha: Float, beta: Float, x: Float, y: Float)]
+    var track: [(alpha: Float, beta: Float, x: Float, y: Float)]
     /// The road tiles.
-    public var tiles: [RoadTile]
+    var tiles: [RoadTile]
     /// The road and curb polygons with their colors.
-    public var roadPoly: [(vertices: [(Float, Float)], color: (Float, Float, Float))]
+    var roadPoly: [(vertices: [(Float, Float)], color: (Float, Float, Float))]
     /// The angle where the lap starts.
-    public var startAlpha: Float
+    var startAlpha: Float
 
     /// Creates empty track data.
-    public init() {
+    init() {
         self.track = []
         self.tiles = []
         self.roadPoly = []
@@ -83,10 +83,10 @@ public struct TrackData {
 }
 
 /// Track generator matching Gymnasium's _create_track() logic.
-public struct TrackGenerator {
+struct TrackGenerator {
 
     /// Generates a random track using the provided Swift generator.
-    public static func createTrack(
+    static func createTrack(
         generator: inout SeededGenerator,
         roadColor: (Float, Float, Float),
         verbose: Bool = false
@@ -324,7 +324,7 @@ public struct TrackGenerator {
     }
 
     /// Create Box2D sensor shapes for all tiles and attach userData.
-    public static func createTileBodies(
+    static func createTileBodies(
         worldId: b2WorldId,
         tiles: inout [RoadTile]
     ) {

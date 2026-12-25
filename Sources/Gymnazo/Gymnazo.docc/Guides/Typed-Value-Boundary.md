@@ -106,21 +106,6 @@ let action = try await agent.act(observation: reset.obs.materialized())
 let step = try env.step(action)
 ```
 
-## Topics
-
-- ``ValueEnvironment``
-- ``ValueSpace``
-- ``SpaceValue``
-- ``AnyValueEnvironment``
-- ``AnyValueVectorEnvironment``
-- ``ValueCollectionSession``
-- ``ReshapeObservationValueEnvironment``
-- ``MaxAndSkipObservationValueEnvironment``
-- ``StickyActionValueEnvironment``
-- ``FilterDictionaryObservationValueEnvironment``
-- ``TensorValue``
-- ``MLXValueCodec``
-
 ## Batched training
 
 DQN, PPO, SAC, and TD3 accept homogeneous typed environments directly. Each vector
@@ -164,3 +149,76 @@ training step, gSDE included, runs through MLX compilation and captures the mode
 and optimizer state. Evaluation
 occurs outside compiled functions at update boundaries, including optimizer state;
 metrics are read only for callbacks or PPO's KL early-stopping decision.
+
+## Topics
+
+### Environments
+
+- ``ValueEnvironment``
+- ``ValueReset``
+- ``ValueStep``
+- ``ValueResetOptions``
+- ``ValueInfo``
+- ``AnyValueEnvironment``
+- ``CheckedValueEnvironment``
+- ``MLXValueCodec``
+- ``TensorValue``
+
+### Spaces
+
+- ``ValueSpace``
+- ``DiscreteValueSpace``
+- ``BoxValueSpace``
+- ``MultiDiscreteValueSpace``
+- ``MultiBinaryValueSpace``
+- ``TextValueSpace``
+- ``DictionaryValueSpace``
+- ``TupleValueSpace``
+- ``OneOfValueSpace``
+- ``OneOfValue``
+- ``SequenceValueSpace``
+- ``GraphValueSpace``
+- ``GraphValue``
+- ``GraphEdge``
+
+### Values of Any Space
+
+- ``AnyValueSpace``
+- ``SpaceValue``
+- ``GraphSpaceValue``
+- ``GraphSpaceEdgeValue``
+- ``SpaceValueConvertible``
+- ``ValueBatch``
+- ``ValueBatchingSpace``
+- ``ValueFlatteningSpace``
+- ``FlattenedValue``
+- ``FlattenedGraphValue``
+- ``FlattenedGraphEdge``
+
+### Episode Wrappers
+
+- ``TimeLimitValueEnvironment``
+- ``AutoResetValueEnvironment``
+- ``RecordEpisodeStatisticsValueEnvironment``
+
+### Observation, Action and Reward Wrappers
+
+- ``TransformObservationValueEnvironment``
+- ``TransformActionValueEnvironment``
+- ``TransformRewardValueEnvironment``
+- ``ReshapeObservationValueEnvironment``
+- ``DtypeObservationValueEnvironment``
+- ``DelayObservationValueEnvironment``
+- ``TimeAwareObservationValueEnvironment``
+- ``FilterDictionaryObservationValueEnvironment``
+- ``FilterTupleObservationValueEnvironment``
+- ``MaxAndSkipObservationValueEnvironment``
+- ``StickyActionValueEnvironment``
+- ``ClipRewardValueEnvironment``
+
+### Vectors
+
+- ``AnyValueVectorEnvironment``
+- ``ValueCollectionSession``
+- ``ValueCollection``
+- ``ValueCollectionFrame``

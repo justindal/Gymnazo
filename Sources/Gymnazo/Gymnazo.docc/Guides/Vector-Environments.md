@@ -418,19 +418,31 @@ func trainWithVectorEnv() async throws {
 
 ## Topics
 
-### Vector Environment Types
+### Vectors of MLX Environments
 
 - ``VectorEnv``
 - ``SyncVectorEnv``
 - ``AsyncVectorEnv``
+- ``VectorStepResult``
+- ``VectorResetResult``
+
+### Vectors of Typed Environments
+
 - ``ValueVectorEnvironment``
-- ``AnyValueVectorEnvironment``
-- ``TransformAnyValueVectorEnvironment``
 - ``SyncValueVectorEnvironment``
 - ``ParallelValueVectorEnvironment``
+- ``AnyValueVectorEnvironment``
+- ``ValueVectorReset``
+- ``ValueVectorStep``
 - ``ValueCollectionSession``
 
-### Vector Wrappers
+### Settings
+
+- ``AutoresetMode``
+- ``VectorizationMode``
+- ``ValueVectorMode``
+
+### Wrappers
 
 - ``VectorWrapper``
 - ``VectorObservationWrapper``
@@ -439,15 +451,17 @@ func trainWithVectorEnv() async throws {
 - ``VectorWrappers``
 - ``VectorFrameTiling``
 
-### Configuration
+### Typed Wrappers
 
-- ``AutoresetMode``
-- ``VectorizationMode``
-- ``ValueVectorMode``
-
-### Result Types
-
-- ``VectorStepResult``
-- ``VectorResetResult``
-- ``Step``
-- ``Reset``
+- ``NormalizeObservationValueVectorEnvironment``
+- ``NormalizeRewardValueVectorEnvironment``
+- ``RecordEpisodeStatisticsValueVectorEnvironment``
+- ``TransformAnyValueVectorEnvironment``
+- ``ClipActionValueVectorEnvironment``
+- ``RescaleActionValueVectorEnvironment``
+- ``ClipRewardValueVectorEnvironment``
+- ``FlattenObservationValueVectorEnvironment``
+- ``ReshapeObservationValueVectorEnvironment``
+- ``RescaleObservationValueVectorEnvironment``
+- ``DtypeObservationValueVectorEnvironment``
+- ``FilterObservationValueVectorEnvironment``

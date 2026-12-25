@@ -2,18 +2,18 @@ import MLX
 import MLXNN
 
 /// Q-Network for DQN that outputs Q-values for all discrete actions.
-public final class DQNPolicy: Module, Policy {
-    public let observationSpace: any Space
-    public let actionSpace: any Space
+final class DQNPolicy: Module, Policy {
+    let observationSpace: any Space
+    let actionSpace: any Space
     /// Whether image observations are divided by 255.
-    public let normalizeImages: Bool
+    let normalizeImages: Bool
     /// The hidden layer sizes of each network.
-    public let netArch: [Int]
+    let netArch: [Int]
     /// The number of discrete actions.
-    public let nActions: Int
+    let nActions: Int
 
     /// The network that extracts features from observations.
-    public let featuresExtractor: any FeaturesExtractor
+    let featuresExtractor: any FeaturesExtractor
 
     @ModuleInfo private var qNet: Sequential
 
@@ -23,7 +23,7 @@ public final class DQNPolicy: Module, Policy {
     ///   - observationSpace: The observation space.
     ///   - nActions: Number of discrete actions.
     ///   - config: Configuration for the Q-Network.
-    public init(
+    init(
         observationSpace: any Space,
         nActions: Int,
         config: DQNPolicyConfig = DQNPolicyConfig(),
@@ -64,7 +64,7 @@ public final class DQNPolicy: Module, Policy {
     ///   - observationSpace: The observation space.
     ///   - actionSpace: The discrete action space.
     ///   - config: Configuration for the Q-Network.
-    public convenience init(
+    convenience init(
         observationSpace: any Space,
         actionSpace: Discrete,
         config: DQNPolicyConfig = DQNPolicyConfig(),
@@ -87,7 +87,7 @@ public final class DQNPolicy: Module, Policy {
     ///   - featuresExtractor: The features extractor to use.
     ///   - normalizeImages: Whether to normalize images.
     ///   - activation: Activation function factory.
-    public init(
+    init(
         observationSpace: any Space,
         nActions: Int,
         netArch: [Int] = [64, 64],
@@ -128,11 +128,11 @@ public final class DQNPolicy: Module, Policy {
         }
     }
 
-    public func makeFeatureExtractor() -> any FeaturesExtractor {
+    func makeFeatureExtractor() -> any FeaturesExtractor {
         FlattenExtractor(featuresDim: observationSpace.shape?.reduce(1, *) ?? 1)
     }
 
-    public func callAsFunction(_ observation: MLXArray, deterministic: Bool) -> MLXArray {
+    func callAsFunction(_ observation: MLXArray, deterministic: Bool) -> MLXArray {
         let qValues = qNet(observation)
         return MLX.argMax(qValues, axis: -1)
     }
@@ -141,7 +141,7 @@ public final class DQNPolicy: Module, Policy {
     ///
     /// - Parameter obs: The observation tensor.
     /// - Returns: Q-values for all actions with shape [batch, nActions].
-    public func callAsFunction(obs: MLXArray) -> MLXArray {
+    func callAsFunction(obs: MLXArray) -> MLXArray {
         let features = extractFeatures(obs: obs, featuresExtractor: featuresExtractor)
         return qNet(features)
     }
@@ -150,7 +150,7 @@ public final class DQNPolicy: Module, Policy {
     ///
     /// - Parameter obs: The Dict observation.
     /// - Returns: Q-values for all actions.
-    public func callAsFunction(obs: [String: MLXArray]) -> MLXArray {
+    func callAsFunction(obs: [String: MLXArray]) -> MLXArray {
         guard let dictExtractor = featuresExtractor as? any DictFeaturesExtractor else {
             preconditionFailure(
                 "callAsFunction(obs: [String: MLXArray]) requires a DictFeaturesExtractor")
@@ -165,7 +165,7 @@ public final class DQNPolicy: Module, Policy {
     ///   - observation: The observation tensor.
     ///   - deterministic: Ignored for DQN (always deterministic from Q-values).
     /// - Returns: The action index as an MLXArray.
-    public func predict(observation: MLXArray, deterministic: Bool = true) -> MLXArray {
+    func predict(observation: MLXArray, deterministic: Bool = true) -> MLXArray {
         setTrainingMode(false)
         let features = extractFeatures(obs: observation, featuresExtractor: featuresExtractor)
         let qValues = qNet(features)
@@ -178,7 +178,7 @@ public final class DQNPolicy: Module, Policy {
     ///   - observation: The Dict observation.
     ///   - deterministic: Ignored for DQN.
     /// - Returns: The action index as an MLXArray.
-    public func predict(observation: [String: MLXArray], deterministic: Bool = true) -> MLXArray {
+    func predict(observation: [String: MLXArray], deterministic: Bool = true) -> MLXArray {
         setTrainingMode(false)
         guard let dictExtractor = featuresExtractor as? any DictFeaturesExtractor else {
             preconditionFailure(

@@ -53,5 +53,7 @@ let env = try await Gymnazo.make("FlappyBird", options: [
 ### Environment Types
 
 - ``FlappyBird``
-- ``FlappyBirdSnapshot``
 - ``FlappyBirdValueEnvironment``
+- ``FlappyBirdSnapshot``
+- ``FlappyBirdPipeSnapshot``
+- ``FlappyBirdView``

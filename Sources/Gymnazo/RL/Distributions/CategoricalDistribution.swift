@@ -5,7 +5,7 @@ import MLXNN
 ///
 /// Used when the action space is a finite set of discrete choices.
 /// The distribution is parameterized by logits (unnormalized log probabilities).
-public final class CategoricalDistribution: Distribution, DistributionWithNet {
+final class CategoricalDistribution: Distribution, DistributionWithNet {
     private let actionDim: Int
     private var logits: MLXArray
     private var probs: MLXArray
@@ -13,7 +13,7 @@ public final class CategoricalDistribution: Distribution, DistributionWithNet {
     /// Creates a CategoricalDistribution.
     ///
     /// - Parameter actionDim: Number of discrete actions.
-    public init(actionDim: Int) {
+    init(actionDim: Int) {
         self.actionDim = actionDim
         self.logits = MLXArray([])
         self.probs = MLXArray([])
@@ -25,7 +25,7 @@ public final class CategoricalDistribution: Distribution, DistributionWithNet {
     ///   - latentDim: Dimension of the latent features.
     ///   - logStdInit: Unused for categorical (required by protocol).
     /// - Returns: Action network and nil (no log_std for categorical).
-    public static func probaDistributionNet(
+    static func probaDistributionNet(
         latentDim: Int,
         logStdInit: Float = 0.0
     ) -> (any UnaryLayer, MLXArray?) {
@@ -38,7 +38,7 @@ public final class CategoricalDistribution: Distribution, DistributionWithNet {
     ///   - latentDim: Dimension of the latent features.
     ///   - actionDim: Number of discrete actions.
     /// - Returns: Action network.
-    public static func probaDistributionNet(
+    static func probaDistributionNet(
         latentDim: Int,
         actionDim: Int
     ) -> Linear {
@@ -50,33 +50,33 @@ public final class CategoricalDistribution: Distribution, DistributionWithNet {
     /// - Parameter actionLogits: Unnormalized log probabilities.
     /// - Returns: Self for chaining.
     @discardableResult
-    public func probaDistribution(actionLogits: MLXArray) -> Self {
+    func probaDistribution(actionLogits: MLXArray) -> Self {
         self.logits = actionLogits
         self.probs = MLX.softmax(actionLogits, axis: -1)
         return self
     }
 
-    public func logProb(_ actions: MLXArray) -> MLXArray {
+    func logProb(_ actions: MLXArray) -> MLXArray {
         let logProbs = logSoftmax(logits, axis: -1)
         let actionIndices = actions.asType(.int32)
         return MLX.takeAlong(logProbs, actionIndices.expandedDimensions(axis: -1), axis: -1)
             .squeezed(axis: -1)
     }
 
-    public func entropy() -> MLXArray? {
+    func entropy() -> MLXArray? {
         let logProbs = logSoftmax(logits, axis: -1)
         let entropy = -MLX.sum(probs * logProbs, axis: -1)
         return entropy
     }
 
-    public func sample(key: MLXArray? = nil) -> MLXArray {
+    func sample(key: MLXArray? = nil) -> MLXArray {
         if let key = key {
             return MLX.categorical(logits, axis: -1, key: key)
         }
         return MLX.categorical(logits, axis: -1)
     }
 
-    public func mode() -> MLXArray {
+    func mode() -> MLXArray {
         return MLX.argMax(logits, axis: -1)
     }
 }
@@ -92,14 +92,14 @@ private func logSoftmax(_ x: MLXArray, axis: Int) -> MLXArray {
 /// Multi-categorical distribution for multi-discrete action spaces.
 ///
 /// Used when the action space consists of multiple independent discrete choices.
-public final class MultiCategoricalDistribution: Distribution {
+final class MultiCategoricalDistribution: Distribution {
     private let actionDims: [Int]
     private var distributions: [CategoricalDistribution]
 
     /// Creates a MultiCategoricalDistribution.
     ///
     /// - Parameter actionDims: Array of sizes for each discrete dimension.
-    public init(actionDims: [Int]) {
+    init(actionDims: [Int]) {
         self.actionDims = actionDims
         self.distributions = actionDims.map { CategoricalDistribution(actionDim: $0) }
     }
@@ -110,7 +110,7 @@ public final class MultiCategoricalDistribution: Distribution {
     ///   - latentDim: Dimension of the latent features.
     ///   - actionDims: Array of sizes for each discrete dimension.
     /// - Returns: Action network producing concatenated logits.
-    public static func probaDistributionNet(
+    static func probaDistributionNet(
         latentDim: Int,
         actionDims: [Int]
     ) -> Linear {
@@ -123,7 +123,7 @@ public final class MultiCategoricalDistribution: Distribution {
     /// - Parameter actionLogits: Flattened logits for all dimensions.
     /// - Returns: Self for chaining.
     @discardableResult
-    public func probaDistribution(actionLogits: MLXArray) -> Self {
+    func probaDistribution(actionLogits: MLXArray) -> Self {
         var offset = 0
         for (i, dim) in actionDims.enumerated() {
             let sliceLogits = actionLogits[.ellipsis, offset..<(offset + dim)]
@@ -133,7 +133,7 @@ public final class MultiCategoricalDistribution: Distribution {
         return self
     }
 
-    public func logProb(_ actions: MLXArray) -> MLXArray {
+    func logProb(_ actions: MLXArray) -> MLXArray {
         var totalLogProb = MLXArray(0.0)
         for (i, dist) in distributions.enumerated() {
             let action = actions[.ellipsis, i]
@@ -142,7 +142,7 @@ public final class MultiCategoricalDistribution: Distribution {
         return totalLogProb
     }
 
-    public func entropy() -> MLXArray? {
+    func entropy() -> MLXArray? {
         var totalEntropy = MLXArray(0.0)
         for dist in distributions {
             if let e = dist.entropy() {
@@ -152,7 +152,7 @@ public final class MultiCategoricalDistribution: Distribution {
         return totalEntropy
     }
 
-    public func sample(key: MLXArray? = nil) -> MLXArray {
+    func sample(key: MLXArray? = nil) -> MLXArray {
         if let key = key {
             var currentKey = key
             var samples: [MLXArray] = []
@@ -166,7 +166,7 @@ public final class MultiCategoricalDistribution: Distribution {
         return MLX.stacked(distributions.map { $0.sample() }, axis: -1)
     }
 
-    public func mode() -> MLXArray {
+    func mode() -> MLXArray {
         let modes = distributions.map { $0.mode() }
         return MLX.stacked(modes, axis: -1)
     }

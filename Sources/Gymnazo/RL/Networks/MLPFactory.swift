@@ -2,7 +2,7 @@ import MLX
 import MLXNN
 
 /// Builds multi-layer perceptrons.
-public enum MLPFactory {
+enum MLPFactory {
     /// Creates a multi-layer perceptron (MLP), a
     /// collection of fully connected layers each followed
     /// by an activation function.
@@ -16,7 +16,7 @@ public enum MLPFactory {
     ///   - withBias: Whether the linear layers learn an additive bias.
     ///   - preLinear: Creates a layer to add before each linear layer, given its input size.
     ///   - postLinear: Creates a layer to add after each linear layer, given its output size.
-    public static func make(
+    static func make(
         inputDim: Int,
         outputDim: Int,
         hiddenLayers: [Int],

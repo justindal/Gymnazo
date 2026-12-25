@@ -4,16 +4,16 @@ import MLXNN
 /// The deterministic actor network for ``TD3``.
 ///
 /// Outputs a tanh-squashed action in `[-1, 1]` for each action dimension.
-public final class TD3Actor: Module, Policy {
-    public let observationSpace: any Space
-    public let actionSpace: any Space
+final class TD3Actor: Module, Policy {
+    let observationSpace: any Space
+    let actionSpace: any Space
     /// The hidden layer sizes of the networks.
-    public let netArch: NetArch
+    let netArch: NetArch
     /// The network that extracts features from observations.
-    public let featuresExtractor: any FeaturesExtractor
-    public let featuresDim: Int
+    let featuresExtractor: any FeaturesExtractor
+    let featuresDim: Int
     /// Whether image observations are divided by 255.
-    public let normalizeImages: Bool
+    let normalizeImages: Bool
 
     @ModuleInfo private var mu: Sequential
 
@@ -27,7 +27,7 @@ public final class TD3Actor: Module, Policy {
     ///   - normalizeImages: Whether image observations are divided by 255.
     ///   - activation: Creates the activation placed after each hidden layer.
     /// - Throws: ``GymnazoError`` when the spaces are unsupported.
-    public init(
+    init(
         observationSpace: any Space,
         actionSpace: any Space,
         netArch: NetArch = .shared([400, 300]),
@@ -64,7 +64,7 @@ public final class TD3Actor: Module, Policy {
     }
 
     /// Creates the TD3 actor from a configuration.
-    public convenience init(
+    convenience init(
         observationSpace: any Space,
         actionSpace: any Space,
         config: TD3ActorConfig = TD3ActorConfig()
@@ -82,15 +82,15 @@ public final class TD3Actor: Module, Policy {
         )
     }
 
-    public var squashOutput: Bool { true }
+    var squashOutput: Bool { true }
 
-    public func callAsFunction(_ observation: MLXArray, deterministic _: Bool)
+    func callAsFunction(_ observation: MLXArray, deterministic _: Bool)
         -> MLXArray
     {
         MLX.tanh(mu(observation))
     }
 
-    public func makeFeatureExtractor() -> any FeaturesExtractor {
+    func makeFeatureExtractor() -> any FeaturesExtractor {
         FlattenExtractor(featuresDim: observationSpace.shape?.reduce(1, *) ?? 1)
     }
 }

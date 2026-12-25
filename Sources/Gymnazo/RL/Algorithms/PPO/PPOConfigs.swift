@@ -107,7 +107,7 @@ public struct PPOConfig: Sendable, Codable, Equatable {
     }
 }
 
-/// Network architecture and initialization configuration for ``PPOPolicy``.
+/// Network architecture and initialization configuration for ``PPO``.
 public struct PPOPolicyConfig: Sendable, Codable, Equatable {
     /// MLP network architecture shared between actor and critic heads.
     public let netArch: NetArch

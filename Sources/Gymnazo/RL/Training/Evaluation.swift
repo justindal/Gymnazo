@@ -47,7 +47,7 @@ public struct EvaluationResult: Sendable {
 ///   - deterministic: Whether to use deterministic actions.
 ///   - render: Whether to render the environment during evaluation.
 /// - Returns: Evaluation statistics.
-public func evaluatePolicy(
+func evaluatePolicy(
     policy: some Policy,
     env: inout any Env,
     nEvalEpisodes: Int = 10,
@@ -206,7 +206,7 @@ public final class EpisodeMonitor {
 }
 
 /// A ring buffer for storing recent values.
-public struct RingBuffer<T>: Sequence {
+struct RingBuffer<T>: Sequence {
     private var storage: [T?]
     private var head: Int = 0
     private var _count: Int = 0
@@ -214,7 +214,7 @@ public struct RingBuffer<T>: Sequence {
     /// Creates a ring buffer with specified capacity.
     ///
     /// - Parameter capacity: Maximum number of elements.
-    public init(capacity: Int) {
+    init(capacity: Int) {
         precondition(capacity > 0)
         self.storage = Array(repeating: nil, count: capacity)
     }
@@ -222,7 +222,7 @@ public struct RingBuffer<T>: Sequence {
     /// Appends an element, overwriting oldest if at capacity.
     ///
     /// - Parameter element: The element to append.
-    public mutating func append(_ element: T) {
+    mutating func append(_ element: T) {
         storage[head] = element
         head = (head + 1) % storage.count
         if _count < storage.count {
@@ -231,22 +231,22 @@ public struct RingBuffer<T>: Sequence {
     }
 
     /// Clears all elements.
-    public mutating func clear() {
+    mutating func clear() {
         storage = Array(repeating: nil, count: storage.count)
         head = 0
         _count = 0
     }
 
     /// Number of elements currently stored.
-    public var count: Int { _count }
+    var count: Int { _count }
 
     /// Whether the buffer is empty.
-    public var isEmpty: Bool { _count == 0 }
+    var isEmpty: Bool { _count == 0 }
 
     /// Maximum capacity.
-    public var capacity: Int { storage.count }
+    var capacity: Int { storage.count }
 
-    public func makeIterator() -> AnyIterator<T> {
+    func makeIterator() -> AnyIterator<T> {
         var index = 0
         return AnyIterator {
             guard index < self._count else { return nil }

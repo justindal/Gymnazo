@@ -49,5 +49,6 @@ let env = try await Gymnazo.make("2048", options: [
 ### Environment Types
 
 - ``TwentyFortyEight``
-- ``TwentyFortyEightSnapshot``
 - ``TwentyFortyEightValueEnvironment``
+- ``TwentyFortyEightSnapshot``
+- ``TwentyFortyEightView``

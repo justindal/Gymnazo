@@ -24,7 +24,7 @@ public struct AlgorithmCheckpoint: Codable, Sendable {
     public let currentProgressRemaining: Double
 
     /// The learning rate schedule, if it can be serialized.
-    public let learningRateSchedule: LearningRateScheduleData?
+    let learningRateSchedule: LearningRateScheduleData?
 
     /// SAC and TD3 replay settings.
     public let offPolicyConfig: OffPolicyConfig?
@@ -35,25 +35,25 @@ public struct AlgorithmCheckpoint: Codable, Sendable {
     /// DQN optimizer settings.
     public let dqnOptimizerConfig: DQNOptimizerConfig?
     /// DQN's observation space.
-    public let dqnObservationSpace: SpaceDescriptor?
+    let dqnObservationSpace: SpaceDescriptor?
     /// DQN's action space.
-    public let dqnActionSpace: SpaceDescriptor?
+    let dqnActionSpace: SpaceDescriptor?
     /// TD3 network settings.
     public let td3PolicyConfig: TD3PolicyConfig?
     /// TD3 hyperparameters.
     public let td3AlgorithmConfig: TD3AlgorithmConfig?
     /// TD3's observation space.
-    public let td3ObservationSpace: SpaceDescriptor?
+    let td3ObservationSpace: SpaceDescriptor?
     /// TD3's action space.
-    public let td3ActionSpace: SpaceDescriptor?
+    let td3ActionSpace: SpaceDescriptor?
     /// PPO hyperparameters.
     public let ppoConfig: PPOConfig?
     /// PPO network settings.
     public let ppoPolicyConfig: PPOPolicyConfig?
     /// PPO's observation space.
-    public let ppoObservationSpace: SpaceDescriptor?
+    let ppoObservationSpace: SpaceDescriptor?
     /// PPO's action space.
-    public let ppoActionSpace: SpaceDescriptor?
+    let ppoActionSpace: SpaceDescriptor?
     /// Tabular agent settings.
     public let tabularConfig: TabularConfig?
 
@@ -71,9 +71,9 @@ public struct AlgorithmCheckpoint: Codable, Sendable {
     /// SAC optimizer settings.
     public let sacOptimizerConfig: SACOptimizerConfig?
     /// SAC's observation space.
-    public let sacObservationSpace: SpaceDescriptor?
+    let sacObservationSpace: SpaceDescriptor?
     /// SAC's action space.
-    public let sacActionSpace: SpaceDescriptor?
+    let sacActionSpace: SpaceDescriptor?
 
     /// The tabular agent's number of states.
     public let nStates: Int?
@@ -85,7 +85,7 @@ public struct AlgorithmCheckpoint: Codable, Sendable {
     public let seed: UInt64?
 
     /// Creates checkpoint metadata. Fields for other algorithms stay `nil`.
-    public init(
+    init(
         version: String = "1.0",
         algorithmKind: AlgorithmKind,
         numTimesteps: Int,

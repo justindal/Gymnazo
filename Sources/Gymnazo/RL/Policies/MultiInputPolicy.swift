@@ -7,13 +7,13 @@ import MLXNN
 /// that may contain multiple input types (images, vectors, etc.).
 /// Uses ``CombinedExtractor`` as the default feature extractor, so the observation space must
 /// be a ``Dict``.
-public protocol MultiInputPolicy: ActorCriticPolicy {}
+protocol MultiInputPolicy: ActorCriticPolicy {}
 
 extension MultiInputPolicy {
     /// Creates a CombinedExtractor feature extractor for Dict observations.
     ///
     /// - Returns: A CombinedExtractor configured for the observation space.
-    public func makeFeatureExtractor() -> any FeaturesExtractor {
+    func makeFeatureExtractor() -> any FeaturesExtractor {
         guard let dict = observationSpace as? Dict else {
             preconditionFailure("MultiInputPolicy requires a Dict observation space")
         }

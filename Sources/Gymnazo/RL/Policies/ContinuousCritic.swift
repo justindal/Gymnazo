@@ -9,7 +9,7 @@ import MLXNN
 ///
 /// By default creates two critic networks for clipped Q-learning (TD3/SAC).
 /// The action space must be a ``Box``.
-public protocol ContinuousCritic: Model {
+protocol ContinuousCritic: Model {
     /// The hidden layer sizes of each Q-network.
     var netArch: [Int] { get }
     /// The number of features from the extractor.
@@ -44,11 +44,11 @@ public protocol ContinuousCritic: Model {
 
 extension ContinuousCritic {
     /// The number of Q-networks.
-    public var nCritics: Int { 2 }
+    var nCritics: Int { 2 }
     /// Whether the actor and critic share one features extractor.
-    public var shareFeaturesExtractor: Bool { false }
+    var shareFeaturesExtractor: Bool { false }
 
-    public func callAsFunction(obs: MLXArray, actions: MLXArray) -> [MLXArray] {
+    func callAsFunction(obs: MLXArray, actions: MLXArray) -> [MLXArray] {
         guard let extractor = featuresExtractor else {
             preconditionFailure("ContinuousCritic requires a features extractor")
         }
@@ -59,7 +59,7 @@ extension ContinuousCritic {
         return qNetworks.map { $0(qvalueInput) }
     }
 
-    public func callAsFunction(obs: MLXArray, actions: MLXArray, criticIndex: Int) -> MLXArray {
+    func callAsFunction(obs: MLXArray, actions: MLXArray, criticIndex: Int) -> MLXArray {
         guard let extractor = featuresExtractor else {
             preconditionFailure("ContinuousCritic requires a features extractor")
         }
@@ -80,7 +80,7 @@ extension ContinuousCritic {
 ///   - nCritics: Number of Q-networks to create.
 ///   - activation: Activation function.
 /// - Returns: Array of Q-network modules.
-public func createQNetworks(
+func createQNetworks(
     featuresDim: Int,
     actionDim: Int,
     netArch: [Int],
@@ -103,7 +103,7 @@ public func createQNetworks(
 ///
 /// - Parameter actionSpace: The action space (must be Box).
 /// - Returns: The flattened action dimension.
-public func getActionDim(_ actionSpace: any Space) -> Int {
+func getActionDim(_ actionSpace: any Space) -> Int {
     guard let box = boxSpace(from: actionSpace) else {
         preconditionFailure(
             "ContinuousCritic requires a Box action space, got \(type(of: actionSpace))"

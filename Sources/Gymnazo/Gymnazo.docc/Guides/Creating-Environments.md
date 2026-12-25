@@ -259,6 +259,13 @@ var env = try await Gymnazo.make(restored)
 - ``Gymnazo/register(id:displayName:description:category:metadata:entryPoint:maxEpisodeSteps:rewardThreshold:nondeterministic:autoreset:options:)``
 - ``EnvSpec``
 - ``EnvOptions``
+- ``EnvCategory``
+- ``EnvMetadata``
+- ``WrapperSpec``
+- ``GymnazoRegistry``
+- ``ValueEnvSpec``
+- ``ValueGymnazoRegistry``
+- ``JSONValue``
 
 ### Checking Environments
 

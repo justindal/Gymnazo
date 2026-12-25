@@ -51,3 +51,12 @@ let env = try await Gymnazo.make("BrickBreaker", options: [
 ```
 
 - `render_mode` (String, optional): `"human"` or `"rgb_array"`.
+
+## Topics
+
+### Environment Types
+
+- ``BrickBreaker``
+- ``BrickBreakerValueEnvironment``
+- ``BrickBreakerSnapshot``
+- ``BrickBreakerView``

@@ -3,28 +3,28 @@ import MLX
 /// Squashed Gaussian distribution with diagonal covariance.
 ///
 /// Samples from a diagonal Gaussian and applies `tanh` to bound actions in `[-1, 1]`.
-public final class SquashedDiagGaussianDistribution: Distribution {
+final class SquashedDiagGaussianDistribution: Distribution {
     private let epsilon: Float = 1e-6
 
     private var mean: MLXArray
     private var logStd: MLXArray
 
     /// Creates a distribution with no parameters. Set them with ``probaDistribution(meanActions:logStd:)``.
-    public init() {
+    init() {
         self.mean = MLXArray([])
         self.logStd = MLXArray([])
     }
 
     /// Sets the mean and log standard deviation, and returns the distribution.
     @discardableResult
-    public func probaDistribution(meanActions: MLXArray, logStd: MLXArray) -> Self {
+    func probaDistribution(meanActions: MLXArray, logStd: MLXArray) -> Self {
         self.mean = meanActions
         self.logStd = logStd
         return self
     }
 
     /// Draws squashed actions and returns them with their log probabilities.
-    public func sampleAndLogProb(key: MLXArray? = nil) -> (MLXArray, MLXArray) {
+    func sampleAndLogProb(key: MLXArray? = nil) -> (MLXArray, MLXArray) {
         let std = MLX.exp(logStd)
         let noise: MLXArray
         if let key = key {
@@ -39,24 +39,24 @@ public final class SquashedDiagGaussianDistribution: Distribution {
     }
 
     /// Returns the squashed mode and its log probability.
-    public func modeAndLogProb() -> (MLXArray, MLXArray) {
+    func modeAndLogProb() -> (MLXArray, MLXArray) {
         let preTanh = mean
         let actions = MLX.tanh(preTanh)
         let logProb = logProbFromPreTanh(preTanh, squashedActions: actions)
         return (actions, logProb)
     }
 
-    public func sample(key: MLXArray? = nil) -> MLXArray {
+    func sample(key: MLXArray? = nil) -> MLXArray {
         let (actions, _) = sampleAndLogProb(key: key)
         return actions
     }
 
-    public func mode() -> MLXArray {
+    func mode() -> MLXArray {
         let (actions, _) = modeAndLogProb()
         return actions
     }
 
-    public func logProb(_ actions: MLXArray) -> MLXArray {
+    func logProb(_ actions: MLXArray) -> MLXArray {
         let preTanh = inverseTanh(actions)
         return logProbFromPreTanh(preTanh, squashedActions: actions)
     }
@@ -73,7 +73,7 @@ public final class SquashedDiagGaussianDistribution: Distribution {
         return gaussianLogProb - correction
     }
 
-    public func entropy() -> MLXArray? {
+    func entropy() -> MLXArray? {
         nil
     }
 

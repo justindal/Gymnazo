@@ -20,7 +20,7 @@ public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
     /// Builds the features extractor for `observationSpace`.
     ///
     /// The extractor never divides images by 255. The model that owns it does, when its
-    /// ``Model/normalizeImages`` is `true`.
+    /// `normalizeImages` is `true`.
     ///
     /// - Throws: ``GymnazoError`` when the extractor doesn't support `observationSpace`, or a custom
     ///   one isn't registered or returns features of the wrong shape.
@@ -140,7 +140,7 @@ public enum OptimizerConfig: Sendable, Codable, Equatable {
     }
 }
 
-/// Network and sampling configuration for the ``SAC`` actor (``SACActor``).
+/// Network and sampling configuration for the ``SAC`` actor.
 public struct SACActorConfig: Sendable, Codable, Equatable {
     /// MLP architecture for the actor network.
     public var netArch: NetArch
@@ -181,7 +181,7 @@ public struct SACActorConfig: Sendable, Codable, Equatable {
     }
 }
 
-/// Network configuration for the ``SAC`` critic (``SACCritic``).
+/// Network configuration for the ``SAC`` critic.
 public struct SACCriticConfig: Sendable, Codable, Equatable {
     /// Optional MLP hidden-layer sizes. If `nil`, uses `[256, 256]`.
     public var netArch: [Int]?

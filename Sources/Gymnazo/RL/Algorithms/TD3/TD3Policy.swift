@@ -6,45 +6,45 @@ import MLXOptimizers
 ///
 /// Owns the actor, target actor, critic, and target critic networks, along with their
 /// optimizers. Target networks are initialised as copies of the online networks.
-public final class TD3Policy: Module, Policy {
-    public let observationSpace: any Space
-    public let actionSpace: any Space
+final class TD3Policy: Module, Policy {
+    let observationSpace: any Space
+    let actionSpace: any Space
     /// The learning rate schedule of both optimizers.
-    public let learningRateSchedule: any LearningRateSchedule
+    let learningRateSchedule: any LearningRateSchedule
     /// The hidden layer sizes of the networks.
-    public let netArch: NetArch
+    let netArch: NetArch
     /// The activation placed after each hidden layer.
-    public let activation: ActivationConfig
+    let activation: ActivationConfig
     /// How the features extractors are built.
-    public let featuresExtractorConfig: FeaturesExtractorConfig
+    let featuresExtractorConfig: FeaturesExtractorConfig
     /// Whether image observations are divided by 255.
-    public let normalizeImages: Bool
+    let normalizeImages: Bool
     /// The number of Q-networks.
-    public let nCritics: Int
+    let nCritics: Int
     /// Whether the actor and critic share one features extractor.
-    public let shareFeaturesExtractor: Bool
+    let shareFeaturesExtractor: Bool
     /// The actor optimizer settings.
-    public let actorOptimizerConfig: OptimizerConfig
+    let actorOptimizerConfig: OptimizerConfig
     /// The critic optimizer settings.
-    public let criticOptimizerConfig: OptimizerConfig
+    let criticOptimizerConfig: OptimizerConfig
 
     /// The actor.
-    @ModuleInfo public var actor: TD3Actor
+    @ModuleInfo var actor: TD3Actor
     /// The target actor.
-    @ModuleInfo public var actorTarget: TD3Actor
+    @ModuleInfo var actorTarget: TD3Actor
     /// The critic.
-    @ModuleInfo public var critic: SACCritic
+    @ModuleInfo var critic: SACCritic
     /// The target critic.
-    @ModuleInfo public var criticTarget: SACCritic
+    @ModuleInfo var criticTarget: SACCritic
 
     /// The actor optimizer.
-    public var actorOptimizer: Adam
+    var actorOptimizer: Adam
     /// The critic optimizer.
-    public var criticOptimizer: Adam
+    var criticOptimizer: Adam
 
     /// The network that extracts features from observations.
-    public var featuresExtractor: any FeaturesExtractor { actor.featuresExtractor }
-    public var squashOutput: Bool { true }
+    var featuresExtractor: any FeaturesExtractor { actor.featuresExtractor }
+    var squashOutput: Bool { true }
 
     /// Creates the TD3 actor, critic and their targets.
     ///
@@ -62,7 +62,7 @@ public final class TD3Policy: Module, Policy {
     ///   - criticOptimizer: The critic optimizer settings.
     ///   - initializationSeed: The seed for weight initialization, or `nil` for a random one.
     /// - Throws: ``GymnazoError`` when the spaces are unsupported.
-    public init(
+    init(
         observationSpace: any Space,
         actionSpace: any Space,
         learningRateSchedule: any LearningRateSchedule = ConstantLearningRate(1e-3),
@@ -130,7 +130,7 @@ public final class TD3Policy: Module, Policy {
     }
 
     /// Creates the TD3 networks from a configuration.
-    public convenience init(
+    convenience init(
         observationSpace: any Space,
         actionSpace: any Space,
         learningRateSchedule: any LearningRateSchedule = ConstantLearningRate(1e-3),
@@ -153,21 +153,21 @@ public final class TD3Policy: Module, Policy {
         )
     }
 
-    public func callAsFunction(_ observation: MLXArray, deterministic: Bool) -> MLXArray {
+    func callAsFunction(_ observation: MLXArray, deterministic: Bool) -> MLXArray {
         actor(observation, deterministic: deterministic)
     }
 
     /// Returns the actor's actions for an observation.
-    public func predict(observation: MLXArray, deterministic: Bool = true) -> MLXArray {
+    func predict(observation: MLXArray, deterministic: Bool = true) -> MLXArray {
         actor.predict(observation: observation, deterministic: deterministic)
     }
 
     /// Returns the actor's actions for a dictionary observation.
-    public func predict(observation: [String: MLXArray], deterministic: Bool = true) -> MLXArray {
+    func predict(observation: [String: MLXArray], deterministic: Bool = true) -> MLXArray {
         actor.predict(observation: observation, deterministic: deterministic)
     }
 
-    public func makeFeatureExtractor() -> any FeaturesExtractor {
+    func makeFeatureExtractor() -> any FeaturesExtractor {
         (try? featuresExtractorConfig.make(
             observationSpace: observationSpace,
             normalizeImages: normalizeImages
@@ -175,7 +175,7 @@ public final class TD3Policy: Module, Policy {
     }
 
     /// Puts every network in training or evaluation mode.
-    public func setTrainingMode(_ mode: Bool) {
+    func setTrainingMode(_ mode: Bool) {
         actor.train(mode)
         critic.train(mode)
         actorTarget.train(false)
@@ -183,14 +183,14 @@ public final class TD3Policy: Module, Policy {
     }
 
     /// Sets both optimizers' learning rates for the remaining training progress.
-    public func updateOptimizers(progressRemaining: Double) {
+    func updateOptimizers(progressRemaining: Double) {
         let lr = Float(learningRateSchedule.value(at: progressRemaining))
         actorOptimizer.learningRate = lr
         criticOptimizer.learningRate = lr
     }
 
     /// Copies the actor and critic weights into their targets.
-    public func syncTargetsFromOnline() throws {
+    func syncTargetsFromOnline() throws {
         do {
             try actorTarget.update(parameters: actor.parameters(), verify: .noUnusedKeys)
             try criticTarget.update(parameters: critic.parameters(), verify: .noUnusedKeys)

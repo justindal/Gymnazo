@@ -6,7 +6,7 @@ import MLXNN
 ///
 /// For policies, the prediction is an action.
 /// For critics, the prediction is the estimated value of the observation.
-public protocol Model: Module {
+protocol Model: Module {
     /// The observation space of the environment.
     var observationSpace: any Space { get }
     /// The action space of the environment.
@@ -32,10 +32,10 @@ public protocol Model: Module {
 
 extension Model {
     /// Whether image observations are divided by 255.
-    public var normalizeImages: Bool { true }
+    var normalizeImages: Bool { true }
 
     /// The network that extracts features from observations.
-    public var featuresExtractor: (any FeaturesExtractor)? { nil }
+    var featuresExtractor: (any FeaturesExtractor)? { nil }
 
     /// Preprocesses the observation and extracts features using the provided extractor.
     ///
@@ -46,7 +46,7 @@ extension Model {
     ///   - obs: The observation to process.
     ///   - featuresExtractor: The features extractor to use.
     /// - Returns: The extracted features.
-    public func extractFeatures(obs: MLXArray, featuresExtractor: any FeaturesExtractor) -> MLXArray
+    func extractFeatures(obs: MLXArray, featuresExtractor: any FeaturesExtractor) -> MLXArray
     {
         var preprocessed = obs
 
@@ -77,7 +77,7 @@ extension Model {
     ///   - obs: The Dict observation to process.
     ///   - featuresExtractor: The DictFeaturesExtractor to use.
     /// - Returns: The extracted features.
-    public func extractFeatures(
+    func extractFeatures(
         obs: [String: MLXArray],
         featuresExtractor: any DictFeaturesExtractor
     ) -> MLXArray {
@@ -95,7 +95,7 @@ extension Model {
     /// Sets the model to training or evaluation mode.
     ///
     /// - Parameter mode: If `true`, set to training mode; otherwise, evaluation mode.
-    public func setTrainingMode(_ mode: Bool) {
+    func setTrainingMode(_ mode: Bool) {
         self.train(mode)
     }
 
@@ -110,7 +110,7 @@ extension Model {
     ///
     /// - Parameter url: The file URL to save to.
     /// - Throws: An error if saving fails.
-    public func save(to url: URL) throws {
+    func save(to url: URL) throws {
         let flattened = self.parameters().flattened()
         let weights = Dictionary(uniqueKeysWithValues: flattened)
         try MLX.save(arrays: weights, url: url)
@@ -120,7 +120,7 @@ extension Model {
     ///
     /// - Parameter url: The file URL to load from.
     /// - Throws: An error if loading fails.
-    public func load(from url: URL) throws {
+    func load(from url: URL) throws {
         let loaded = try MLX.loadArrays(url: url)
         try self.update(parameters: ModuleParameters.unflattened(loaded), verify: .noUnusedKeys)
     }

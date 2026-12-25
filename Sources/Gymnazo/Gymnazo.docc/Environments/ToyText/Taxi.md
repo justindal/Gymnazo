@@ -55,3 +55,12 @@ let env = try await Gymnazo.make("Taxi", options: [
 ```
 
 - `render_mode` (String, optional): `"ansi"`, `"human"`, or `"rgb_array"`.
+
+## Topics
+
+### Environment Types
+
+- ``Taxi``
+- ``TaxiValueEnvironment``
+- ``TaxiRenderSnapshot``
+- ``TaxiCanvasView``

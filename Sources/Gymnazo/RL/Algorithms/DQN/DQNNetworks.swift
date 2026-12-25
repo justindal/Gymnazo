@@ -2,24 +2,24 @@ import MLX
 import MLXNN
 
 /// Container for DQN networks (Q-network and target network).
-public struct DQNNetworks {
+struct DQNNetworks {
     /// The online Q-network.
-    public let qNet: DQNPolicy
+    let qNet: DQNPolicy
     /// The target Q-network.
-    public let qNetTarget: DQNPolicy
+    let qNetTarget: DQNPolicy
 
     /// Creates DQN networks from an existing policy.
     ///
     /// - Parameters:
     ///   - qNet: The Q-network policy.
     ///   - qNetTarget: The target Q-network policy.
-    public init(qNet: DQNPolicy, qNetTarget: DQNPolicy) {
+    init(qNet: DQNPolicy, qNetTarget: DQNPolicy) {
         self.qNet = qNet
         self.qNetTarget = qNetTarget
     }
 
     /// Synchronizes the target network parameters from the Q-network.
-    public func syncTargetFromQNet() throws {
+    func syncTargetFromQNet() throws {
         do {
             try qNetTarget.update(parameters: qNet.parameters(), verify: .noUnusedKeys)
         } catch {
@@ -36,7 +36,7 @@ public struct DQNNetworks {
     ///   - observationSpace: The observation space.
     ///   - nActions: Number of discrete actions.
     ///   - config: Configuration for the Q-network.
-    public init(
+    init(
         observationSpace: any Space,
         nActions: Int,
         config: DQNPolicyConfig = DQNPolicyConfig(),
@@ -64,7 +64,7 @@ public struct DQNNetworks {
     ///   - observationSpace: The observation space.
     ///   - actionSpace: The discrete action space.
     ///   - config: Configuration for the Q-network.
-    public init(
+    init(
         observationSpace: any Space,
         actionSpace: Discrete,
         config: DQNPolicyConfig = DQNPolicyConfig(),
@@ -81,7 +81,7 @@ public struct DQNNetworks {
     /// Creates DQN networks from an existing Q-network.
     ///
     /// - Parameter qNet: The Q-network to use and create a target from.
-    public init(qNet: DQNPolicy) throws {
+    init(qNet: DQNPolicy) throws {
         self.qNet = qNet
 
         self.qNetTarget = try DQNPolicy(

@@ -64,3 +64,12 @@ Numbers may be `Double`, `Float` or `Int`. Non-numeric values, non-finite values
 Note: `"rgb_array"` is currently not implemented for this environment and returns `nil`.
 
  
+
+## Topics
+
+### Environment Types
+
+- ``MountainCarContinuous``
+- ``MountainCarContinuousValueEnvironment``
+- ``MountainCarSnapshot``
+- ``MountainCarView``
