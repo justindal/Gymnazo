@@ -10,6 +10,8 @@ Vector environments allow you to manage multiple instances of an environment wit
 - **AsyncVectorEnv**: Preserves the compatibility async API while serializing compatibility environment access through the main actor.
 - **AnyValueVectorEnvironment**: Owns typed environments and supports sequential or actor-owned parallel collection.
 
+``SyncVectorEnv`` and ``AsyncVectorEnv`` are isolated to the main actor, so use them from `@MainActor` code.
+
 ## Creating Vector Environments
 
 ### Using makeVec() (Compatibility API)
@@ -90,12 +92,12 @@ let infos = reset.infos
 
 ### Step
 
-Step takes an `MLXArray` of actions (one per environment) and returns batched results:
+Step takes an array of actions, one `MLXArray` per environment, and returns batched results:
 
 ```swift
 import MLX
 
-let actions = MLXArray([1, 0, 1, 0])  // One action per environment
+let actions = [1, 0, 1, 0].map { MLXArray(Int32($0)) }  // One action per environment
 let result = try syncEnv.step(actions)
 
 // Access results
@@ -309,17 +311,19 @@ Both normalization wrappers have `statistics` and `setStatistics(_:)`, which cop
 `AsyncVectorEnv` preserves the compatibility API for existing `Env` clients. It provides both synchronous and asynchronous entry points while keeping compatibility environment access serialized:
 
 ```swift
+import Gymnazo
 import MLX
 
 let asyncEnv = try await Gymnazo.makeVecAsync("CartPole", numEnvs: 4)
 
 // Synchronous API (runs parallel internally but blocks)
 let reset = try asyncEnv.reset(seed: 42)
-let result = try asyncEnv.step(MLXArray([1, 0, 1, 0]))
+let actions = [1, 0, 1, 0].map { MLXArray(Int32($0)) }
+let result = try asyncEnv.step(actions)
 
 // Asynchronous API (truly non-blocking)
 let resetAsync = try await asyncEnv.resetAsync(seed: 42)
-let resultAsync = try await asyncEnv.stepAsync(MLXArray([1, 0, 1, 0]))
+let resultAsync = try await asyncEnv.stepAsync(actions)
 ```
 
 ### When to Use Typed Parallel Collection
@@ -373,12 +377,9 @@ func trainWithVectorEnv() async throws {
             key = newKey
             actions.append(actionSpace.sample(key: sampleKey))
         }
-        
-        // Stack actions into single MLXArray
-        let batchedActions = MLX.stacked(actions)
 
         // Step all environments
-        let result = try env.step(batchedActions)
+        let result = try env.step(actions)
         observations = result.observations
 
         // Process rewards, check terminations, etc.

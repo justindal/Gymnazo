@@ -57,7 +57,9 @@ var env = try CartPole(renderMode: .rgbArray).humanRendered(stream: stream)
 FrameStreamView(stream: stream)
 
 // Or consume frames directly:
-for await frame in stream.frames() { … }
+for await frame in stream.frames() {
+    print(frame)
+}
 ```
 
 ## Pixel Observations

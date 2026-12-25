@@ -18,6 +18,8 @@ Gymnazo is a reinforcement learning toolkit written in Swift for Apple platforms
 - Apple Silicon (M-series or A-series chips)
 - Swift 6.0+
 
+MLX doesn't run in the iOS Simulator, so run environments and agents that use `MLXArray` on a Mac or a device. Typed environments such as `CartPoleValueEnvironment` also run in the Simulator.
+
 ## Installation
 
 ### Xcode
@@ -30,7 +32,7 @@ Add Gymnazo to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/justindal/Gymnazo.git", from: "0.12.0")
+    .package(url: "https://github.com/justindal/Gymnazo.git", from: "0.16.1")
 ]
 ```
 
@@ -46,7 +48,7 @@ Then add it to your target:
 ```
 ## Building & Testing
 
-> **Note**: Gymnazo might not fully build with the Swift Package Manager command line (`swift build`) as SPM cannot build Metal shaders. Build with Xcode or `xcodebuild`.
+> **Note**: `swift build` needs Xcode 27.3 or later, because older versions don't build MLX's Metal shaders from the command line. Otherwise, build with Xcode or `xcodebuild`.
 
 ```bash
 xcodebuild \
@@ -129,15 +131,20 @@ _ = (reset.observations, step.rewards)
 try await vector.close()
 ```
 
-The compatibility vector APIs remain available for existing `Env`/`MLXArray` integrations:
+The compatibility vector APIs remain available for existing `Env`/`MLXArray` integrations. They run on the main actor and take one action per environment:
 
 ```swift
+import Gymnazo
 import MLX
 
-let syncEnv = try await Gymnazo.makeVec("CartPole", numEnvs: 4)
-let actions = MLXArray([1, 0, 1, 0])
-let step = try syncEnv.step(actions)
-_ = step.rewards
+@MainActor
+func stepVector() async throws {
+    let syncEnv = try await Gymnazo.makeVec("CartPole", numEnvs: 4)
+    _ = try syncEnv.reset(seed: 42)
+    let actions = [1, 0, 1, 0].map { MLXArray(Int32($0)) }
+    let step = try syncEnv.step(actions)
+    print(step.rewards)
+}
 ```
 
 `AsyncVectorEnv` preserves the compatibility API but serializes access through the main actor. Use `makeValueVec(..., mode: .parallel)` for actor-owned parallel collection.
@@ -209,6 +216,7 @@ See the [documentation](https://swiftpackageindex.com/justindal/gymnazo/main/doc
 Every bundled environment supports `rgb_array` rendering, returning a `CGImage` drawn with CoreGraphics (no main actor required). Use it to record videos, show live frames, or train on pixels:
 
 ```swift
+import Foundation
 import Gymnazo
 
 let folder = URL.documentsDirectory.appending(path: "videos")
@@ -240,15 +248,17 @@ Gymnazo includes common reinforcement learning algorithm implementations inspire
 | `TD3` | Twin Delayed DDPG | Continuous |
 | `TabularAgent` | Q-Learning / SARSA | Discrete (small) |
 
+An agent takes ownership of its environment, so make a new one for each agent:
+
 ```swift
+import Foundation
 import Gymnazo
 
-let env = try await Gymnazo.make("CartPole")
-let model = try DQN(env: env)
+let model = try DQN(env: try await Gymnazo.make("CartPole"))
 try await model.learn(totalTimesteps: 50_000, callbacks: nil)
 
 let ppo = try PPO(
-    env: env,
+    env: try await Gymnazo.make("CartPole"),
     config: PPOConfig(nSteps: 128, batchSize: 32, nEpochs: 4)
 )
 try await ppo.learn(totalTimesteps: 50_000, callbacks: nil)
@@ -256,7 +266,7 @@ try await ppo.learn(totalTimesteps: 50_000, callbacks: nil)
 // save and load checkpoints
 let url = URL.documentsDirectory.appending(path: "my-agent")
 try await model.save(to: url)
-let loaded = try await DQN.load(from: url, env: env)
+let loaded = try await DQN.load(from: url, env: try await Gymnazo.make("CartPole"))
 ```
 
 Checkpoint loaders accept replacement learning settings while preserving learned

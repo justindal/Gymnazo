@@ -79,7 +79,7 @@ print("Episode finished with reward: \(totalReward)")
 
 For parallel training, use vector environments to run multiple instances simultaneously.
 
-The easiest way is with `Gymnazo.makeVec(...)`:
+The easiest way is with `Gymnazo.makeVec(...)`. These vector environments run on the main actor, so use them from `@MainActor` code:
 
 ```swift
 import Gymnazo
@@ -92,8 +92,8 @@ let vecEnv = try await Gymnazo.makeVec("CartPole", numEnvs: 4)
 let reset = try vecEnv.reset(seed: 42)
 // reset.observations.shape == [4, 4] for 4 envs with 4-dimensional observations
 
-// Step all environments with batched actions (MLXArray)
-let actions = MLXArray([1, 0, 1, 0])
+// Step all environments with one action each
+let actions = [1, 0, 1, 0].map { MLXArray(Int32($0)) }
 let result = try vecEnv.step(actions)
 ```
 
@@ -105,8 +105,9 @@ import MLX
 
 let asyncEnv = try await Gymnazo.makeVecAsync("CartPole", numEnvs: 4)
 
-// Use stepAsync for parallel execution
-let actions = MLXArray([1, 0, 1, 0])
+_ = try await asyncEnv.resetAsync(seed: 42)
+
+let actions = [1, 0, 1, 0].map { MLXArray(Int32($0)) }
 let result = try await asyncEnv.stepAsync(actions)
 ```
 
