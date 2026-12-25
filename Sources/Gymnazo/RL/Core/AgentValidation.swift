@@ -3,8 +3,10 @@ import MLX
 /// Throws unless the deep RL algorithms can train on observations from `space`.
 ///
 /// ``Dict``, ``Tuple`` and ``OneOf`` samples arrive packed in one array, which no built-in network
-/// can take apart, and spaces such as ``Graph`` have no fixed size.
+/// can take apart, and spaces such as ``Graph`` have no fixed size. Every deep RL agent calls this
+/// before it creates its networks, so it also throws where MLX can't run.
 func requireTrainableObservations(_ space: any Space) throws {
+    try requireMLX()
     let base = (space as? AnySpace)?.base ?? space
     if base is Dict || base is Tuple || base is OneOf {
         throw GymnazoError.invalidConfiguration(

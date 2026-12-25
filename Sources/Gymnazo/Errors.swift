@@ -37,6 +37,8 @@ public enum GymnazoError: Error, LocalizedError, Sendable, Equatable {
     case invalidFeatureExtractorConfiguration(config: String, observationSpace: String)
     case unsupportedDistributionSpace(spaceType: String)
     case invalidPolicyActionSpace(operation: String, expected: String, actual: String)
+    /// The platform can't run what was asked for, such as MLX in the iOS Simulator.
+    case unsupportedPlatform(String)
 
     /// A description of the error.
     public var errorDescription: String? {
@@ -59,7 +61,8 @@ public enum GymnazoError: Error, LocalizedError, Sendable, Equatable {
         case .invalidEnvironmentType(let expected, let actual):
             return "Expected an environment of type \(expected), got \(actual)."
         case .invalidAction(let reason), .invalidState(let reason),
-            .invalidConfiguration(let reason), .operationFailed(let reason):
+            .invalidConfiguration(let reason), .operationFailed(let reason),
+            .unsupportedPlatform(let reason):
             return reason
         case .actionOutsideSpace(let id):
             return "The action is outside the action space\(Self.owner(id))."

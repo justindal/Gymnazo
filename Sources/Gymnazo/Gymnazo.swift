@@ -772,6 +772,7 @@ private func buildEnv(
     recordStatsKey: String,
     options: EnvOptions
 ) throws -> any Env {
+    try requireMLX()
     guard recordBufferLength > 0 else {
         throw GymnazoError.invalidRecordBufferLength(recordBufferLength)
     }

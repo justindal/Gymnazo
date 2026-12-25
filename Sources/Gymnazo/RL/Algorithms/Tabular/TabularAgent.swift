@@ -122,6 +122,7 @@ public actor TabularAgent: QueuedAgent {
         config: TabularConfig = TabularConfig(),
         seed: UInt64? = nil
     ) throws {
+        try requireMLX()
         guard let act = env.actionSpace as? Discrete else {
             throw GymnazoError.invalidActionType(
                 expected: "Discrete",

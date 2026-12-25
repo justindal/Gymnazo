@@ -43,6 +43,7 @@ extension TabularAgent {
         env: sending (any Env)? = nil,
         config overrideConfig: TabularConfig? = nil
     ) throws -> TabularAgent {
+        try requireMLX()
         let checkpoint = try AlgorithmCheckpoint.read(from: directory)
 
         guard checkpoint.algorithmKind == .qLearning || checkpoint.algorithmKind == .sarsa else {

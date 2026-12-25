@@ -55,6 +55,7 @@ extension PPO {
         config overrideConfig: PPOConfig? = nil,
         learningRate overrideLearningRate: (any LearningRateSchedule)? = nil
     ) async throws -> PPO {
+        try requireMLX()
         let checkpoint = try AlgorithmCheckpoint.read(from: directory)
 
         guard checkpoint.algorithmKind == .ppo else {
