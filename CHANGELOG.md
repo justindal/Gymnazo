@@ -4,9 +4,9 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 
 ## Unreleased
 
+- fix: train and evaluate ppo on continuous-action environments from `make`
 - feat: follow action masks in q-learning and sarsa
 - feat: add falling blocks environment
-- fix: train and evaluate ppo on continuous-action environments from `make`
 
 ### Behavior changes
 
