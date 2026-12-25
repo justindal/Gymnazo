@@ -119,11 +119,15 @@ protocol CallbackTraining: Actor {
     var isSessionRunning: Bool { get }
     var timesteps: Int { get }
     var callbackRunner: CallbackRunner? { get set }
+    /// The observation space of the agent's networks, or `nil` for an agent without networks.
+    var networkObservationSpace: (any Space)? { get }
     func inferenceAction(observation: MLXArray, deterministic: Bool) -> MLXArray
     func writeCheckpoint(to directory: URL, includeBuffer: Bool) throws
 }
 
 extension CallbackTraining {
+    var networkObservationSpace: (any Space)? { nil }
+
     func startCallbacks(
         _ callbacks: [any Callback], logger: (any Logger)?, logInterval: Int,
         totalTimesteps: Int, resetProgress: Bool, environment: (any Env)? = nil
@@ -135,6 +139,7 @@ extension CallbackTraining {
             logger: logger,
             episodes: EpisodeMonitor(),
             environment: environment,
+            observationSpace: networkObservationSpace,
             predict: { self.inferenceAction(observation: $0, deterministic: $1) },
             save: { try self.writeCheckpoint(to: $0, includeBuffer: false) }
         )

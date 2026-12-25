@@ -13,6 +13,7 @@ public final class TrainingAgent {
     public let episodes: EpisodeMonitor
 
     private let environment: (any Env)?
+    private let observationSpace: (any Space)?
     private let predictAction: (MLXArray, Bool) -> MLXArray
     private let saveCheckpoint: (URL) throws -> Void
 
@@ -20,12 +21,14 @@ public final class TrainingAgent {
         logger: (any Logger)?,
         episodes: EpisodeMonitor,
         environment: (any Env)?,
+        observationSpace: (any Space)?,
         predict: @escaping (MLXArray, Bool) -> MLXArray,
         save: @escaping (URL) throws -> Void
     ) {
         self.logger = logger
         self.episodes = episodes
         self.environment = environment
+        self.observationSpace = observationSpace
         self.predictAction = predict
         self.saveCheckpoint = save
     }
@@ -51,13 +54,18 @@ public final class TrainingAgent {
     ///   - deterministic: Whether to use deterministic actions.
     ///   - render: Whether to render the environment during evaluation.
     /// - Returns: Evaluation statistics.
+    /// - Throws: ``GymnazoError`` when the environment's observations don't fit the agent.
     public func evaluate(
         on env: inout any Env,
         episodes: Int = 10,
         deterministic: Bool = true,
         render: Bool = false
     ) throws -> EvaluationResult {
-        try NormalizationCheckpoint.withStatistics(of: environment, on: &env) { env in
+        if let observationSpace {
+            try requireMatchingSpace(
+                env.observationSpace, agent: observationSpace, role: "observation")
+        }
+        return try NormalizationCheckpoint.withStatistics(of: environment, on: &env) { env in
             try runEvaluation(env: &env, episodes: episodes, render: render) {
                 predictAction($0, deterministic)
             }

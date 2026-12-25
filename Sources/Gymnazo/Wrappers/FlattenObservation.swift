@@ -33,7 +33,10 @@ public struct FlattenObservation: Wrapper {
         if let box = space as? Box {
             return observation.reshaped([-1]).asType(box.dtype ?? .float32)
         }
-        let flattened = try flatten(space: space, sample: observation)
+        // Composite samples arrive packed in one array, but `flatten` takes them apart by structure.
+        let isComposite = space is Dict || space is Tuple || space is OneOf
+        let sample: Any = isComposite ? try unpackSample(observation, space: space) : observation
+        let flattened = try flatten(space: space, sample: sample)
         guard let flatObs = flattened as? MLXArray else {
             throw GymnazoError.invalidObservationType(
                 expected: String(describing: MLXArray.self),

@@ -124,7 +124,7 @@ public struct Box: Space {
         if dtype?.isInteger == true, !x.dtype.isInteger {
             return false
         }
-        let xC = x.asType(dtype ?? .float32)
+        let xC = x.withoutFloat64.asType(dtype ?? .float32)
 
         let geLow = xC .>= low
         let leHigh = xC .<= high

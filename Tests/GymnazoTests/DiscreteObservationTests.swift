@@ -67,7 +67,9 @@ struct DiscreteObservationTests {
 
         let states = try [3, 14].map { try TensorValue([Float($0)], shape: [1]) }
         let batched = try await model.act(observations: states)
-        let single = [await model.act(observation: [3]), await model.act(observation: [14])]
+        let single = [
+            try await model.act(observation: [3]), try await model.act(observation: [14]),
+        ]
         #expect(batched == single)
     }
 
@@ -85,7 +87,9 @@ struct DiscreteObservationTests {
 
         let states = try [3, 14].map { try TensorValue([Float($0)], shape: [1]) }
         let batched = try await model.act(observations: states)
-        let single = [await model.act(observation: [3]), await model.act(observation: [14])]
+        let single = [
+            try await model.act(observation: [3]), try await model.act(observation: [14]),
+        ]
         #expect(batched == single)
     }
 }

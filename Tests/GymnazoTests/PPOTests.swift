@@ -216,7 +216,7 @@ struct PPOTests {
         let observationValues = try evalEnv.reset(seed: 77).obs
             .reshaped([-1])
             .asArray(Float.self)
-        let actionValues = await ppo.actionValues(
+        let actionValues = try await ppo.actionValues(
             observation: observationValues,
             deterministic: true
         )

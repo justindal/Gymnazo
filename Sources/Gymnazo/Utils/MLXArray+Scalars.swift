@@ -20,4 +20,12 @@ extension MLXArray {
         )
         return item(type)
     }
+
+    /// Returns the array as `float32` when it is `float64`, and unchanged otherwise.
+    ///
+    /// Swift reads `[2.0]` as `[Double]`, and MLX stops the process when it computes with
+    /// `float64` on the GPU. The conversion runs on the CPU for the same reason.
+    var withoutFloat64: MLXArray {
+        dtype == .float64 ? asType(.float32, stream: .cpu) : self
+    }
 }

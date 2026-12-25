@@ -11,7 +11,7 @@ import MLXOptimizers
 /// ```swift
 /// let model = try DQN(env: try await Gymnazo.make("CartPole"))
 /// try await model.learn(totalTimesteps: 100_000, callbacks: nil)
-/// let action = await model.act(observation: [0, 0, 0, 0])
+/// let action = try await model.act(observation: [0, 0, 0, 0])
 /// ```
 public actor DQN: QueuedAgent {
     nonisolated let queue = DispatchSerialQueue(label: "Gymnazo.DQN")
@@ -60,7 +60,8 @@ public actor DQN: QueuedAgent {
     ///   - config: DQN hyperparameters.
     ///   - optimizerConfig: Optimizer settings.
     ///   - seed: The PRNG seed, or `nil` for a random one.
-    /// - Throws: ``GymnazoError`` when the action space is not ``Discrete``.
+    /// - Throws: ``GymnazoError`` when the action space is not ``Discrete``, or the observation space
+    ///   can't be trained on.
     public init(
         env: sending any Env,
         learningRate: any LearningRateSchedule = ConstantLearningRate(1e-4),
@@ -76,6 +77,7 @@ public actor DQN: QueuedAgent {
             )
         }
 
+        try requireTrainableObservations(env.observationSpace)
         let networks = try DQNNetworks(
             observationSpace: env.observationSpace,
             nActions: discrete.n,
@@ -112,6 +114,7 @@ public actor DQN: QueuedAgent {
         optimizerConfig: DQNOptimizerConfig = DQNOptimizerConfig(),
         seed: UInt64? = nil
     ) throws {
+        try requireTrainableObservations(observationSpace)
         let networks = try DQNNetworks(
             observationSpace: observationSpace,
             nActions: actionSpace.n,
@@ -200,6 +203,7 @@ public actor DQN: QueuedAgent {
         var lastObs = try environment.reset(
             seed: environmentSeed(randomSeed, timesteps: timesteps), options: nil
         ).obs
+        try requireObservation(lastObs, in: policy.observationSpace)
         var collectedSteps = 0
         var collectedEpisodes = 0
         var stepsSinceTrain = 0
@@ -319,6 +323,7 @@ public actor DQN: QueuedAgent {
         for _ in 0..<episodes {
             try Task.checkCancellation()
             var obs = try environment.reset().obs
+            try requireObservation(obs, in: policy.observationSpace)
             var done = false
             var episodeReward: Double = 0
             var episodeLength: Int = 0
@@ -365,12 +370,16 @@ public actor DQN: QueuedAgent {
     }
 
     /// Returns the action for an observation.
+    ///
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
+    ///   space.
     public func act(
         observation: [Float],
         deterministic: Bool = true
-    ) -> PolicyAction {
+    ) throws -> PolicyAction {
         let action = inferenceAction(
-            observation: MLXArray(observation), deterministic: deterministic)
+            observation: try policyInput(MLXArray(observation), for: policy.observationSpace),
+            deterministic: deterministic)
         return .discrete(Int(action.reshaped([-1]).asArray(Int32.self)[0]))
     }
 
@@ -381,7 +390,7 @@ public actor DQN: QueuedAgent {
     ) throws -> [PolicyAction] {
         guard !observations.isEmpty else { return [] }
         return try batchActions(
-            obs: MLXValueCodec.encodeBatch(observations), count: observations.count,
+            obs: policyInput(observations, for: policy.observationSpace), count: observations.count,
             deterministic: deterministic)
     }
 
@@ -424,12 +433,16 @@ public actor DQN: QueuedAgent {
 
     /// Attaches the environment used for training and evaluation.
     ///
-    /// - Throws: ``GymnazoError/invalidState(_:)`` while training or evaluation is running.
+    /// - Throws: ``GymnazoError`` when the environment's spaces don't fit the agent, or while training
+    ///   or evaluation is running.
     public func setEnv(_ environment: sending any Env) throws {
         guard !isSessionRunning else {
             throw GymnazoError.invalidState(
                 "Cannot replace an environment during training or evaluation.")
         }
+        try requireMatchingSpaces(
+            of: environment, observationSpace: policy.observationSpace,
+            actionSpace: policy.actionSpace)
         env = environment
     }
 

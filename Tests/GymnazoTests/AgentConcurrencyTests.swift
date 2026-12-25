@@ -96,7 +96,7 @@ struct AgentConcurrencyTests {
                 env: SeededDiscreteTrainingEnvironment(),
                 policyConfig: PPOPolicyConfig(netArch: .shared([8]), featuresExtractor: .flatten),
                 config: PPOConfig(nSteps: 8, batchSize: 4, nEpochs: 1), seed: 1),
-            TabularAgent(env: EndlessEnvironment(), updateRule: .qLearning, seed: 1),
+            try TabularAgent(env: EndlessEnvironment(), updateRule: .qLearning, seed: 1),
         ]
     }
 
@@ -161,7 +161,7 @@ struct AgentConcurrencyTests {
 
     @Test(.timeLimit(.minutes(1)))
     func stopEndsEvaluationWithoutCallbacks() async throws {
-        let agent = TabularAgent(env: EndlessEnvironment(), updateRule: .qLearning, seed: 1)
+        let agent = try TabularAgent(env: EndlessEnvironment(), updateRule: .qLearning, seed: 1)
         let evaluation = Task { try await agent.evaluate(episodes: 1) }
         // Stopping before the evaluation has started has no effect, so keep asking.
         let stopping = Task {

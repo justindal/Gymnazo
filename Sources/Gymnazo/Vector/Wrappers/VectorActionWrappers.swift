@@ -74,7 +74,8 @@ extension VectorWrappers {
                 return try actions.map(slotTransform)
             }
             guard let batchTransform, !actions.isEmpty else { return actions }
-            let transformed = try batchTransform(MLX.stacked(actions, axis: 0))
+            let batch = MLX.stacked(actions.map(\.withoutFloat64), axis: 0)
+            let transformed = try batchTransform(batch)
             return (0..<actions.count).map { transformed[$0] }
         }
     }

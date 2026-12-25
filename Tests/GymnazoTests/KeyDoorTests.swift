@@ -183,7 +183,7 @@ struct KeyDoorTests {
     @Test
     func qLearningAgentFindsTheShortestRoute() async throws {
         let environment = try await Gymnazo.make("KeyDoor", options: ["size": 6])
-        let agent = TabularAgent(
+        let agent = try TabularAgent(
             env: environment,
             updateRule: .qLearning,
             config: TabularConfig(learningRate: 1, epsilonDecay: 0.8),

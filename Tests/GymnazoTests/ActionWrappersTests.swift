@@ -128,4 +128,37 @@ struct ActionWrappersTests {
         let discrete: any Env = RescaleAction(env: DummyDiscreteEnv())
         #expect(discrete.actionSpace is Discrete)
     }
+
+    @Test
+    func doubleActionsAreConverted() throws {
+        let action = MLXArray([4.0, -0.5])
+        #expect(action.dtype == .float64)
+
+        let base = DummyBoxEnv(low: -2.0, high: 2.0, shape: [2])
+        let clipped = try base.actionsClipped().step(action).obs
+        #expect(clipped.dtype == .float32)
+        #expect(clipped.asArray(Float.self) == [2, -0.5])
+
+        let rescaled = try base.actionsRescaled().step(action).obs
+        #expect(rescaled.asArray(Float.self) == [2, -1])
+
+        #expect(!base.actionSpace.contains(action))
+        #expect(base.actionSpace.contains(MLXArray([1.0, -0.5])))
+    }
+
+    @Test
+    @MainActor
+    func vectorWrappersConvertDoubleActions() throws {
+        let vector = try SyncVectorEnv(envFns: [
+            { DummyBoxEnv(low: -2.0, high: 2.0, shape: [2]) },
+            { DummyBoxEnv(low: -2.0, high: 2.0, shape: [2]) },
+        ])
+        let actions = [MLXArray([4.0, -0.5]), MLXArray([0.0, -4.0])]
+        #expect(
+            try vector.actionsClipped().actions(actions).map { $0.asArray(Float.self) }
+                == [[2, -0.5], [0, -2]])
+        #expect(
+            try vector.actionsRescaled().actions(actions).map { $0.asArray(Float.self) }
+                == [[2, -1], [0, -2]])
+    }
 }

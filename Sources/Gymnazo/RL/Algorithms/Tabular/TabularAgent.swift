@@ -6,7 +6,7 @@ import MLX
 /// The observation space must be ``Discrete`` or a ``Tuple`` of ``Discrete`` spaces.
 ///
 /// ```swift
-/// let agent = TabularAgent(env: try await Gymnazo.make("FrozenLake"), updateRule: .qLearning)
+/// let agent = try TabularAgent(env: try await Gymnazo.make("FrozenLake"), updateRule: .qLearning)
 /// try await agent.learn(totalTimesteps: 100_000, callbacks: nil)
 /// ```
 public actor TabularAgent: QueuedAgent {
@@ -115,17 +115,21 @@ public actor TabularAgent: QueuedAgent {
     ///   - updateRule: The temporal-difference update.
     ///   - config: Learning and exploration settings.
     ///   - seed: The PRNG seed, or `nil` for a random one.
+    /// - Throws: ``GymnazoError`` when the environment's spaces don't fit a table.
     public init(
         env: sending any Env,
         updateRule: UpdateRule,
         config: TabularConfig = TabularConfig(),
         seed: UInt64? = nil
-    ) {
+    ) throws {
         guard let act = env.actionSpace as? Discrete else {
-            preconditionFailure("TabularAgent requires a Discrete action space.")
+            throw GymnazoError.invalidActionType(
+                expected: "Discrete",
+                actual: String(describing: type(of: env.actionSpace))
+            )
         }
 
-        let info = Self.stateSpaceInfo(from: env.observationSpace)
+        let info = try Self.stateSpaceInfo(from: env.observationSpace)
 
         self.env = env
         self.updateRule = updateRule
@@ -141,25 +145,28 @@ public actor TabularAgent: QueuedAgent {
     }
 
     /// Returns the number of states for an observation space and the strides that map a ``Tuple`` observation to a state index.
+    ///
+    /// - Throws: ``GymnazoError/invalidObservationType(expected:actual:)`` when the space is neither
+    ///   ``Discrete`` nor a ``Tuple`` of ``Discrete`` spaces.
     public static func stateSpaceInfo(
         from observationSpace: any Space
-    ) -> (numStates: Int, strides: [Int]) {
+    ) throws -> (numStates: Int, strides: [Int]) {
         if let discrete = observationSpace as? Discrete {
             return (discrete.n, [])
         }
-        if let tuple = observationSpace as? Tuple {
-            let dims = tuple.spaces.compactMap { ($0 as? Discrete)?.n }
-            precondition(
-                dims.count == tuple.spaces.count,
-                "All Tuple components must be Discrete for tabular methods.")
-            var strides = Array(repeating: 1, count: dims.count)
-            for i in stride(from: dims.count - 2, through: 0, by: -1) {
-                strides[i] = strides[i + 1] * dims[i + 1]
-            }
-            return (dims.reduce(1, *), strides)
+        let spaces = (observationSpace as? Tuple)?.spaces ?? []
+        let dims = spaces.compactMap { ($0 as? Discrete)?.n }
+        guard !dims.isEmpty, dims.count == spaces.count else {
+            throw GymnazoError.invalidObservationType(
+                expected: "Discrete or a Tuple of Discrete spaces",
+                actual: String(describing: type(of: observationSpace))
+            )
         }
-        preconditionFailure(
-            "TabularAgent requires Discrete or Tuple(Discrete...) observation space.")
+        var strides = Array(repeating: 1, count: dims.count)
+        for i in stride(from: dims.count - 2, through: 0, by: -1) {
+            strides[i] = strides[i + 1] * dims[i + 1]
+        }
+        return (dims.reduce(1, *), strides)
     }
 
     /// Trains the agent for `totalTimesteps` environment steps.
@@ -381,11 +388,20 @@ public actor TabularAgent: QueuedAgent {
 
     /// Attaches the environment used by ``learn(totalTimesteps:callbacks:resetProgress:)`` and ``evaluate(episodes:deterministic:callbacks:)``.
     ///
-    /// - Throws: ``GymnazoError/invalidState(_:)`` while training or evaluation is running.
+    /// - Throws: ``GymnazoError`` when the environment's spaces don't fit the table, or while training
+    ///   or evaluation is running.
     public func setEnv(_ environment: sending any Env) throws {
         guard !isSessionRunning else {
             throw GymnazoError.invalidState(
                 "Cannot replace an environment during training or evaluation.")
+        }
+        let states = try Self.stateSpaceInfo(from: environment.observationSpace)
+        guard states.numStates == numStates, states.strides == stateStrides,
+            (environment.actionSpace as? Discrete)?.n == numActions
+        else {
+            throw GymnazoError.invalidConfiguration(
+                "The environment does not fit the agent's table of \(numStates) states and "
+                    + "\(numActions) actions.")
         }
         env = environment
     }

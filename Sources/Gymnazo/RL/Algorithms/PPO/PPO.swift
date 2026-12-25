@@ -14,7 +14,7 @@ import MLXOptimizers
 /// ```swift
 /// let model = try PPO(env: try await Gymnazo.make("CartPole"))
 /// try await model.learn(totalTimesteps: 100_000, callbacks: nil)
-/// let action = await model.act(observation: [0, 0, 0, 0])
+/// let action = try await model.act(observation: [0, 0, 0, 0])
 /// ```
 public actor PPO: QueuedAgent {
     nonisolated let queue = DispatchSerialQueue(label: "Gymnazo.PPO")
@@ -110,6 +110,7 @@ public actor PPO: QueuedAgent {
         config: PPOConfig = PPOConfig(),
         seed: UInt64? = nil
     ) throws {
+        try requireTrainableObservations(observationSpace)
         if config.useSDE && boxSpace(from: actionSpace) == nil {
             throw GymnazoError.invalidConfiguration("PPO useSDE requires a Box action space.")
         }
@@ -201,6 +202,7 @@ public actor PPO: QueuedAgent {
         var lastObs = try environment.reset(
             seed: environmentSeed(randomSeed, timesteps: timesteps), options: nil
         ).obs
+        try requireObservation(lastObs, in: policy.observationSpace)
         var lastEpisodeStart: Float = 1.0
         var episodeReward: Double = 0.0
         var episodeLength: Int = 0
@@ -341,6 +343,7 @@ public actor PPO: QueuedAgent {
         for _ in 0..<episodes {
             try Task.checkCancellation()
             var obs = try environment.reset().obs
+            try requireObservation(obs, in: policy.observationSpace)
             var done = false
             var episodeReward: Double = 0.0
             var episodeLength: Int = 0
@@ -392,12 +395,15 @@ public actor PPO: QueuedAgent {
     ///   - observation: The current environment observation.
     ///   - deterministic: If `true` (default), returns the mode action.
     /// - Returns: The selected action. Continuous actions are clipped to the action space.
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
+    ///   space.
     public func act(
         observation: [Float],
         deterministic: Bool = true
-    ) -> PolicyAction {
+    ) throws -> PolicyAction {
         let envAction = inferenceAction(
-            observation: MLXArray(observation), deterministic: deterministic)
+            observation: try policyInput(MLXArray(observation), for: policy.observationSpace),
+            deterministic: deterministic)
         if policy.actionSpace is Discrete {
             return .discrete(Int(envAction.reshaped([-1]).asArray(Int32.self)[0]))
         }
@@ -416,7 +422,7 @@ public actor PPO: QueuedAgent {
         deterministic: Bool = true
     ) throws -> [PolicyAction] {
         guard !observations.isEmpty else { return [] }
-        let batch = try MLXValueCodec.encodeBatch(observations)
+        let batch = try policyInput(observations, for: policy.observationSpace)
         policy.ensureTrainingMode(false)
         let raw = policy.forward(
             obs: batch,
@@ -562,11 +568,16 @@ public actor PPO: QueuedAgent {
     /// Attaches an environment to the agent.
     ///
     /// - Parameter env: The environment to attach.
+    /// - Throws: ``GymnazoError`` when the environment's spaces don't fit the agent, or while training
+    ///   or evaluation is running.
     public func setEnv(_ environment: sending any Env) throws {
         guard !isSessionRunning else {
             throw GymnazoError.invalidState(
                 "Cannot replace an environment during training or evaluation.")
         }
+        try requireMatchingSpaces(
+            of: environment, observationSpace: policy.observationSpace,
+            actionSpace: policy.actionSpace)
         env = environment
     }
 
@@ -778,8 +789,8 @@ public actor PPO: QueuedAgent {
         return action
     }
 
-    func actionValues(observation: [Float], deterministic: Bool) -> [Float] {
-        switch act(observation: observation, deterministic: deterministic) {
+    func actionValues(observation: [Float], deterministic: Bool) throws -> [Float] {
+        switch try act(observation: observation, deterministic: deterministic) {
         case .discrete(let action):
             return [Float(action)]
         case .multiDiscrete(let actions):
