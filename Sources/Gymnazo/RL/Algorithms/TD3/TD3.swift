@@ -432,7 +432,7 @@ public actor TD3: QueuedAgent {
 
     /// Attaches an environment to the agent.
     ///
-    /// - Parameter env: The environment to attach.
+    /// - Parameter environment: The environment to attach.
     /// - Throws: ``GymnazoError`` when the environment's spaces don't fit the agent, or while training
     ///   or evaluation is running.
     public func setEnv(_ environment: sending any Env) throws {

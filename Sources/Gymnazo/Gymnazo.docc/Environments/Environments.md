@@ -10,34 +10,34 @@ Create any of them by id with ``Gymnazo/make(_:renderMode:maxEpisodeSteps:autore
 
 ### Classic Control
 
-- <doc:CartPole>
-- <doc:MountainCar>
-- <doc:MountainCarContinuous>
-- <doc:Acrobot>
-- <doc:Pendulum>
-- <doc:Drone>
+- <doc:CartPole-Environment>
+- <doc:MountainCar-Environment>
+- <doc:MountainCarContinuous-Environment>
+- <doc:Acrobot-Environment>
+- <doc:Pendulum-Environment>
+- <doc:Drone-Environment>
 
 ### Box2D
 
-- <doc:LunarLander>
-- <doc:LunarLanderContinuous>
-- <doc:CarRacing>
+- <doc:LunarLander-Environment>
+- <doc:LunarLanderContinuous-Environment>
+- <doc:CarRacing-Environment>
 
 ### ToyText
 
-- <doc:FrozenLake>
-- <doc:Taxi>
-- <doc:CliffWalking>
-- <doc:KeyDoor>
-- <doc:Blackjack>
+- <doc:FrozenLake-Environment>
+- <doc:Taxi-Environment>
+- <doc:CliffWalking-Environment>
+- <doc:KeyDoor-Environment>
+- <doc:Blackjack-Environment>
 
 ### Arcade
 
-- <doc:BrickBreaker>
-- <doc:FlappyBird>
-- <doc:Snake>
-- <doc:TwentyFortyEight>
-- <doc:MetroRunner>
+- <doc:BrickBreaker-Environment>
+- <doc:FlappyBird-Environment>
+- <doc:Snake-Environment>
+- <doc:TwentyFortyEight-Environment>
+- <doc:MetroRunner-Environment>
 
 ### Environment Types
 

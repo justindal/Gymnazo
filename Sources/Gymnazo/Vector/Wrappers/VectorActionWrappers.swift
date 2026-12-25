@@ -97,7 +97,7 @@ extension VectorWrappers {
     /// Rescales actions from `[sourceLow, sourceHigh]` into the inner ``Box`` action space's
     /// bounds, then clips them to those bounds.
     ///
-    /// Vector form of `RescaleAction`. The exposed ``singleActionSpace`` is the source range.
+    /// Vector form of `RescaleAction`. The exposed `singleActionSpace` is the source range.
     @MainActor
     public final class RescaleAction: TransformAction {
         /// The lower bound of incoming actions.

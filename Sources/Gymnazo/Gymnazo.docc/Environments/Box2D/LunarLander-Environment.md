@@ -4,7 +4,7 @@ A classic rocket trajectory optimization problem from the Box2D suite.
 
 ## Overview
 
-Land a rocket on the landing pad smoothly. This is the **discrete-action** variant. For continuous actions, see <doc:LunarLanderContinuous>.
+Land a rocket on the landing pad smoothly. This is the **discrete-action** variant. For continuous actions, see <doc:LunarLanderContinuous-Environment>.
 
 ## Action Space
 

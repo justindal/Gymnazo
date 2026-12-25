@@ -15,7 +15,7 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 - `.custom("name")` as the `featuresExtractor` trains DQN, PPO, SAC and TD3 with your own network, registered with `FeaturesExtractorRegistry`
 - an example ios app in `Examples/CartPoleTrainer` trains ppo on cartpole and shows it playing while it learns
 - `PPO` answers `act` while it updates its networks, so an app that shows the agent playing during training no longer freezes
-- the api reference is grouped by task, and every public type is on the page of its guide or environment
+- the api reference is grouped by task, and every public type is on the page of its guide or environment. environment types such as `CartPole` have their own page again, next to the article about them
 
 ### Breaking
 
