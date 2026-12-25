@@ -373,7 +373,6 @@ public actor DQN: QueuedAgent {
     public var numTimesteps: Int { timesteps }
     /// The current exploration rate.
     public var epsilon: Double { explorationRate }
-    var valueObservationSpace: any Space { policy.observationSpace }
     var qNet: DQNPolicy { policy }
     var qNetTarget: DQNPolicy { targetPolicy }
 
