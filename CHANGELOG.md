@@ -8,6 +8,7 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 - `space.sample(using:)` draws random actions from a generator such as `SeededGenerator`, so there is no key to split. it also takes a mask or probabilities
 - `learn(environments:)` works when the agent's observation space is a `uint8` box. DQN, SAC and TD3 threw, and PPO trained on unscaled pixels, so image agents that PPO trained this way need retraining
 - `ValueEnvAdapter` makes a typed environment usable wherever an `Env` is accepted, and `renderValue(mode:)` lets a typed environment draw itself
+- `Gymnazo.registerValue(id:entryPoint:)` registers a typed environment for both `make` and `makeValue`
 
 ## [v0.17.0](https://github.com/justindal/Gymnazo/compare/v0.16.2...v0.17.0) (2026-12-25)
 

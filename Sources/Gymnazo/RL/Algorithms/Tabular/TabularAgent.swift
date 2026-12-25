@@ -43,7 +43,7 @@ public actor TabularAgent: QueuedAgent {
     private var explorationRate: Double
     private(set) var timesteps: Int = 0
     private var totalTimesteps: Int = 0
-    private var shouldContinue: Bool = true
+    var shouldContinue: Bool = true
     private(set) var isSessionRunning = false
     var callbackRunner: CallbackRunner?
 
@@ -293,68 +293,19 @@ public actor TabularAgent: QueuedAgent {
         deterministic: Bool = true,
         callbacks: EvaluateCallbacks? = nil
     ) async throws -> EvaluationResult {
-        try beginSession()
-        defer { endSession() }
-        guard var environment = env else {
-            throw GymnazoError.invalidState("TabularAgent.evaluate requires an environment.")
-        }
-
-        shouldContinue = true
-        var recorder = EvaluationRecorder()
-        for _ in 0..<episodes {
-            try Task.checkCancellation()
-            var obs = try environment.reset().obs
-            var done = false
-            var episodeReward: Double = 0
-            var episodeLength: Int = 0
-            var episodeSuccess: Bool?
-
-            while !done {
-                try Task.checkCancellation()
-                await runWaitingCalls()
-                guard shouldContinue else {
-                    self.env = environment
-                    return recorder.result
-                }
-                let state = Int32(try stateIndex(for: obs))
-                let action = MLXArray(predict(state: state, deterministic: deterministic))
-
-                let step = try environment.step(action)
-                episodeReward += step.reward
-                episodeLength += 1
-                done = step.terminated || step.truncated
-                obs = step.obs
-                episodeSuccess = step.info["is_success"]?.bool ?? episodeSuccess
-
-                if let onSnapshot = callbacks?.onSnapshot {
-                    if let output = try? environment.render() {
-                        if case .other(let snapshot) = output {
-                            await onSnapshot(snapshot)
-                        }
-                    }
-                }
-
-                if let onStep = callbacks?.onStep {
-                    if !(await onStep()) {
-                        self.env = environment
-                        return recorder.result
-                    }
-                }
-            }
-
-            recorder.append(
-                reward: episodeReward, length: episodeLength, success: episodeSuccess)
-            await callbacks?.onEpisodeEnd?(episodeReward, episodeLength)
-        }
-
-        self.env = environment
-        return recorder.result
+        try await evaluateAttachedEnvironment(
+            episodes: episodes, deterministic: deterministic, callbacks: callbacks)
     }
 
     /// Returns the greedy action for `state`, or an epsilon-greedy one when `deterministic` is `false`.
     public func predict(state: Int32, deterministic: Bool = true) -> Int32 {
         let state = Int(state)
         return Int32(deterministic ? greedyAction(state: state) : selectAction(state: state))
+    }
+
+    func evaluationAction(observation: MLXArray, deterministic: Bool) throws -> MLXArray {
+        let state = Int32(try stateIndex(for: observation))
+        return MLXArray(predict(state: state, deterministic: deterministic))
     }
 
     func inferenceAction(observation: MLXArray, deterministic: Bool) -> MLXArray {
@@ -397,6 +348,11 @@ public actor TabularAgent: QueuedAgent {
             throw GymnazoError.invalidState(
                 "Cannot replace an environment during training or evaluation.")
         }
+        try checkSpaces(of: environment)
+        env = environment
+    }
+
+    func checkSpaces(of environment: any Env) throws {
         let states = try Self.stateSpaceInfo(from: environment.observationSpace)
         guard states.numStates == numStates, states.strides == stateStrides,
             (environment.actionSpace as? Discrete)?.n == numActions
@@ -405,7 +361,6 @@ public actor TabularAgent: QueuedAgent {
                 "The environment does not fit the agent's table of \(numStates) states and "
                     + "\(numActions) actions.")
         }
-        env = environment
     }
 
     /// Replaces the timestep counter, exploration rate and Q-table.
@@ -417,14 +372,14 @@ public actor TabularAgent: QueuedAgent {
         self.qValues = Self.values(of: qTable, numStates: numStates, numActions: numActions)
     }
 
-    private func beginSession() throws {
+    func beginSession() throws {
         guard !isSessionRunning else {
             throw GymnazoError.invalidState("Training or evaluation is already running.")
         }
         isSessionRunning = true
     }
 
-    private func endSession() {
+    func endSession() {
         isSessionRunning = false
     }
 
