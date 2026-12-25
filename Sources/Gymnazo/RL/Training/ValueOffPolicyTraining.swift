@@ -13,6 +13,7 @@ protocol ValueOffPolicyTraining: QueuedAgent {
     var buffer: ReplayBuffer? { get set }
     var randomSeed: UInt64? { get }
     var callbackRunner: CallbackRunner? { get }
+    var gradientRounds: GradientRounds { get set }
     var valueConfig: OffPolicyConfig { get }
     var valueExplorationRate: Double { get }
     var valueObservationShape: [Int]? { get }
@@ -31,6 +32,17 @@ protocol ValueOffPolicyTraining: QueuedAgent {
 
 extension ValueOffPolicyTraining {
     func collectedTransitions(_ count: Int) throws {}
+
+    func reportTraining(_ metrics: [String: Double]?, callbacks: LearnCallbacks?) async {
+        guard let metrics else { return }
+        await callbacks?.onTrain?(metrics)
+        callbackRunner?.trained(metrics)
+    }
+
+    /// Waits for the gradient steps that are still running and reports the last round.
+    func finishGradientRounds(callbacks: LearnCallbacks?) async throws {
+        await reportTraining(try gradientRounds.finish(), callbacks: callbacks)
+    }
 
     func learnValues<Environment: ValueEnvironment>(
         environments: [Environment],
@@ -87,7 +99,7 @@ extension ValueOffPolicyTraining {
                 })
             try buffer?.addBatch(
                 obs: obs,
-                actions: actions.replay.reshaped([vector.numEnvs, -1]),
+                actions: actions.replay.reshaped([vector.numEnvs, -1], stream: .cpu),
                 rewards: MLXArray(result.rewards.map(Float.init)),
                 nextObs: nextObs,
                 terminations: result.terminations,
@@ -140,6 +152,7 @@ extension ValueOffPolicyTraining {
                 }
             }
         }
+        try await finishGradientRounds(callbacks: callbacks)
     }
 }
 

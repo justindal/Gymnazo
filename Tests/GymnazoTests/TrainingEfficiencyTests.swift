@@ -119,6 +119,47 @@ struct TrainingEfficiencyTests {
     }
 
     @Test
+    func gradientRoundsReportEveryRoundOnceAndInOrder() throws {
+        var rounds = GradientRounds()
+        var reported: [Double] = []
+        for round in 0..<5 {
+            var losses: [MLXArray] = []
+            for step in 0..<3 {
+                let loss = MLXArray(Float(round)) + Float(step)
+                try rounds.start([loss], loss: loss)
+                losses.append(loss)
+            }
+            let previous = rounds.exchangeMetrics { ["loss": scalarMean(losses) ?? .nan] }
+            if let loss = previous?["loss"] { reported.append(loss) }
+            #expect(reported.count == round)
+        }
+        if let loss = try rounds.finish()?["loss"] { reported.append(loss) }
+
+        #expect(reported == [1, 2, 3, 4, 5])
+        #expect(try rounds.finish() == nil)
+    }
+
+    @Test
+    func compiledTargetUpdateMatchesTheUncompiledOne() {
+        let source = Linear(3, 2)
+        let target = Linear(3, 2)
+        let expected = polyakUpdate(
+            target: target.parameters(), source: source.parameters(), tau: 0.1
+        ).flattenedValues()
+        eval(expected)
+
+        let step = compile(inputs: [source, target], outputs: [target]) { (arrays: [MLXArray]) in
+            polyakUpdate(target, toward: source, tau: 0.1)
+            return arrays
+        }
+        eval(step([MLXArray(0)]), target)
+
+        for (updated, value) in zip(target.parameters().flattenedValues(), expected) {
+            #expect(MLX.allClose(updated, value, atol: 1e-6).item(Bool.self))
+        }
+    }
+
+    @Test
     func preparedRolloutPreservesSamplesAcrossEpochsAndPartialBatches() throws {
         var buffer = RolloutBuffer(
             bufferSize: 3, observationSpace: Box(low: -10, high: 10, shape: [1]),
