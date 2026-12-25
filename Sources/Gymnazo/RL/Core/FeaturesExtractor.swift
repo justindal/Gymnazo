@@ -12,14 +12,14 @@ public protocol FeaturesExtractor: UnaryLayer {
 }
 
 /// Protocol for a Features Extractor that operates on Dict observation spaces.
-public protocol DictFeaturesExtractor: FeaturesExtractor {
+protocol DictFeaturesExtractor: FeaturesExtractor {
     /// Extracts features from a dictionary of observations.
     func callAsFunction(_ observations: [String: MLXArray]) -> MLXArray
 }
 
 extension DictFeaturesExtractor {
     /// Stops the process, because this extractor needs one array for each key.
-    public func callAsFunction(_ x: MLXArray) -> MLXArray {
+    func callAsFunction(_ x: MLXArray) -> MLXArray {
         preconditionFailure("\(type(of: self)) takes a dictionary of observations, not one array.")
     }
 }

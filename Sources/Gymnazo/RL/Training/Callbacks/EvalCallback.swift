@@ -96,7 +96,7 @@ public final class EvalCallback: Callback {
         self.logger = logger
     }
 
-    /// Creates a callback that evaluates a given policy, for custom training loops.
+    /// Creates a callback that evaluates a given policy.
     ///
     /// - Parameters:
     ///   - evalEnv: Environment for evaluation (separate from training).
@@ -104,7 +104,7 @@ public final class EvalCallback: Callback {
     ///   - config: Evaluation configuration.
     ///   - bestModelSavePath: File for the best policy weights (optional).
     ///   - logger: Logger for recording evaluation metrics.
-    public init<P: Policy>(
+    init<P: Policy>(
         evalEnv: any Env,
         policy: P,
         config: EvalCallbackConfig = EvalCallbackConfig(),

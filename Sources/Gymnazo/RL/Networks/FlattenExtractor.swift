@@ -2,7 +2,7 @@ import MLX
 import MLXNN
 
 /// A space whose samples can be flattened to a vector.
-public protocol FlattenableSpace {
+protocol FlattenableSpace {
     var shape: [Int]? { get }
 }
 
@@ -18,7 +18,7 @@ public class FlattenExtractor: Module, FeaturesExtractor {
     }
 
     /// Creates an extractor whose output size is the number of elements in `observationSpace`.
-    public convenience init<S: FlattenableSpace>(_ observationSpace: S) {
+    convenience init<S: FlattenableSpace>(_ observationSpace: S) {
         guard let shape = observationSpace.shape, !shape.isEmpty else {
             preconditionFailure("")
         }

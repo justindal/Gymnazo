@@ -8,158 +8,91 @@ Gymnazo provides a collection of environments and utilities for developing and t
 
 ## Topics
 
-### Introduction
+### Get started
 
 - <doc:Getting-Started>
-
-### Guides
-
 - <doc:Core-Concepts>
-- <doc:Creating-Environments>
-- <doc:Reinforcement-Learning>
-- <doc:Custom-Networks>
-- <doc:Spaces>
-- <doc:Typed-Value-Boundary>
-- <doc:Wrappers-Gym>
-- <doc:Vector-Environments>
-- <doc:Rendering-and-Video>
-- <doc:Play-and-Benchmarks>
-
-### Environment Catalog
-
 - <doc:Environments>
 
-### Core Protocols
+### Use an environment
 
+- ``Gymnazo``
 - ``Env``
-- ``Space``
-- ``TensorSpace``
-- ``Wrapper``
-
-### Steps and Results
-
 - ``Step``
 - ``Reset``
 - ``Info``
 - ``InfoValue``
 - ``EnvInfoKey``
-- ``RenderMode``
-- ``RenderOutput``
+- ``SeededGenerator``
 - ``GymnazoError``
 
-### Space Types
+### Describe observations and actions
 
-- ``Discrete``
+- <doc:Spaces>
+- ``Space``
 - ``Box``
+- ``Discrete``
 - ``MultiDiscrete``
 - ``MultiBinary``
-- ``TextSpace``
-- ``Tuple``
 - ``Dict``
-- ``SequenceSpace``
-- ``Graph``
-- ``OneOf``
-- ``AnySpace``
+- ``Tuple``
 
-### Space Utilities
+### Write your own environment
 
-- ``flatten_space(_:)``
-- ``flatdim(_:)``
-- ``flatten(space:sample:)``
-- ``unflatten(space:flattened:)``
-- ``batchSpace(_:n:)``
-- ``concatenate(space:items:)``
-- ``iterate(space:items:)``
-- ``createEmptyArray(space:n:)``
-- ``packSample(_:space:)``
-- ``unpackSample(_:space:)``
-
-### Typed Values
-
+- <doc:Creating-Environments>
+- <doc:Typed-Value-Boundary>
 - ``ValueEnvironment``
 - ``ValueEnvAdapter``
-- ``ValueSpace``
-- ``SpaceValue``
-- ``AnyValueEnvironment``
-- ``AnyValueSpace``
-- ``MLXValueCodec``
+- ``TensorValue``
+- ``ValueStep``
+- ``ValueReset``
 
-### Vector Environment Types
+### Change an environment with wrappers
 
+- <doc:Wrappers-Gym>
+- ``Wrapper``
+- ``ObservationWrapper``
+- ``ActionWrapper``
+- ``RewardWrapper``
+
+### Run many environments at once
+
+- <doc:Vector-Environments>
 - ``VectorEnv``
 - ``SyncVectorEnv``
 - ``AsyncVectorEnv``
-- ``AutoresetMode``
-- ``VectorizationMode``
-- ``VectorStepResult``
-- ``VectorResetResult``
-- ``VectorWrapper``
-- ``AnyValueVectorEnvironment``
-- ``SyncValueVectorEnvironment``
 - ``ParallelValueVectorEnvironment``
-- ``ValueCollectionSession``
-- ``ValueVectorMode``
 
-### Common Wrappers
+### Train an agent
 
-- ``TimeLimit``
-- ``OrderEnforcing``
-- ``PassiveEnvChecker``
-- ``RecordEpisodeStatistics``
-- ``AutoReset``
-
-### Observation Wrappers
-
-- ``TransformObservation``
-- ``NormalizeObservation``
-- ``FlattenObservation``
-- ``FilterObservation``
-- ``ReshapeObservation``
-- ``ResizeObservation``
-- ``RescaleObservation``
-- ``GrayscaleObservation``
-- ``DtypeObservation``
-- ``FrameStackObservation``
-- ``MaxAndSkipObservation``
-- ``DelayObservation``
-- ``TimeAwareObservation``
-- ``DiscretizeObservation``
-
-### Action and Reward Wrappers
-
-- ``ClipAction``
-- ``RescaleAction``
-- ``TransformAction``
-- ``DiscretizeAction``
-- ``StickyAction``
-- ``RepeatAction``
-- ``FrameSkip``
-- ``TransformReward``
-- ``NormalizeReward``
-- ``ShapeReward``
-
-### Rendering Wrappers
-
-- ``RenderCollection``
-- ``RecordVideo``
-- ``HumanRendering``
-- ``AddRenderObservation``
-
-### Reinforcement Learning
-
+- <doc:Reinforcement-Learning>
 - ``DQN``
-- ``SAC``
 - ``PPO``
+- ``SAC``
 - ``TD3``
 - ``TabularAgent``
 
-### Registration
+### Follow and stop training
 
-- ``Gymnazo``
-- ``GymnazoRegistry``
-- ``EnvSpec``
-- ``EnvOptions``
-- ``EnvCategory``
-- ``EnvCheckError``
-- ``ValueEnvSpec``
-- ``ValueGymnazoRegistry``
+- ``LearnCallbacks``
+- ``MetricKey``
+- ``Callback``
+- ``EvalCallback``
+- ``CheckpointCallback``
+- ``Logger``
+
+### Use your own network
+
+- <doc:Custom-Networks>
+- ``FeaturesExtractor``
+- ``FeaturesExtractorRegistry``
+
+### Draw, record and play
+
+- <doc:Rendering-and-Video>
+- <doc:Play-and-Benchmarks>
+- ``RenderMode``
+- ``RenderOutput``
+- ``RecordVideo``
+- ``HumanRendering``
+- ``PlayView``

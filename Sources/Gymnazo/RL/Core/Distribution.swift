@@ -5,7 +5,7 @@ import MLXNN
 ///
 /// Action distributions are used in policy gradient methods to represent
 /// the stochastic policy and compute log probabilities and entropy.
-public protocol Distribution {
+protocol Distribution {
     /// Returns the log probability of taking the given actions.
     ///
     /// - Parameter actions: The actions to evaluate.
@@ -39,12 +39,12 @@ public protocol Distribution {
 
 extension Distribution {
     /// Default implementation without explicit key (non-deterministic).
-    public func sample() -> MLXArray {
+    func sample() -> MLXArray {
         sample(key: nil)
     }
 
     /// Returns the mode when `deterministic` is `true`, otherwise a sample drawn with `key`.
-    public func getActions(deterministic: Bool, key: MLXArray? = nil) -> MLXArray {
+    func getActions(deterministic: Bool, key: MLXArray? = nil) -> MLXArray {
         if deterministic {
             return mode()
         }
@@ -53,7 +53,7 @@ extension Distribution {
 }
 
 /// Protocol for distributions that can create their network layers.
-public protocol DistributionWithNet: Distribution {
+protocol DistributionWithNet: Distribution {
     /// Creates the network layers for the distribution.
     ///
     /// - Parameters:

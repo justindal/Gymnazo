@@ -47,6 +47,7 @@ let env = try await Gymnazo.make("Snake", options: [
 ### Environment Types
 
 - ``Snake``
+- ``SnakeValueEnvironment``
 - ``SnakeSnapshot``
 - ``SnakeCell``
-- ``SnakeValueEnvironment``
+- ``SnakeView``

@@ -6,22 +6,22 @@ import MLXNN
 /// `PPOPolicy` owns the MLP feature extractor, action distribution, and value head.
 /// It supports discrete, continuous (Gaussian / SDE), multi-discrete, and multi-binary
 /// action spaces.
-public final class PPOPolicy: Module, ActorCriticPolicy {
-    public let observationSpace: any Space
-    public let actionSpace: any Space
+final class PPOPolicy: Module, ActorCriticPolicy {
+    let observationSpace: any Space
+    let actionSpace: any Space
     /// The hidden layer sizes of the networks.
-    public let netArch: NetArch
+    let netArch: NetArch
     /// Whether image observations are divided by 255.
-    public let normalizeImages: Bool
+    let normalizeImages: Bool
     /// Whether the actor and critic share one features extractor.
-    public let shareFeatureExtractor: Bool
-    public let featuresDim: Int
+    let shareFeatureExtractor: Bool
+    let featuresDim: Int
     /// The network that extracts features from observations.
-    public let featuresExtractor: any FeaturesExtractor
+    let featuresExtractor: any FeaturesExtractor
     /// The features extractor of the actor.
-    public let piFeatureExtractor: any FeaturesExtractor
+    let piFeatureExtractor: any FeaturesExtractor
     /// The features extractor of the critic.
-    public let vfFeatureExtractor: any FeaturesExtractor
+    let vfFeatureExtractor: any FeaturesExtractor
 
     private let activation: ActivationConfig
     private let featuresExtractorConfig: FeaturesExtractorConfig
@@ -40,28 +40,28 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     /// The action distribution of the latest forward pass.
     ///
     /// Training leaves it alone, except when it collects steps with gSDE.
-    public let actionDist: any Distribution
+    let actionDist: any Distribution
 
     /// Whether layers use orthogonal initialization.
-    public var orthoInit: Bool { orthoInitValue }
+    var orthoInit: Bool { orthoInitValue }
     /// Whether the policy uses generalized State-Dependent Exploration (gSDE).
-    public var useSDE: Bool { useSDEValue }
+    var useSDE: Bool { useSDEValue }
     /// The initial log standard deviation of continuous actions.
-    public var logStdInit: Float { logStdInitValue }
+    var logStdInit: Float { logStdInitValue }
     /// Whether gSDE uses one standard deviation per feature and action.
-    public var fullStd: Bool { fullStdValue }
+    var fullStd: Bool { fullStdValue }
     /// The hidden layers of the actor and critic.
-    public var mlpExtractor: MLPExtractor { mlpExtractorModule }
+    var mlpExtractor: MLPExtractor { mlpExtractorModule }
     /// The layer that outputs action distribution parameters.
-    public var actionNet: any UnaryLayer { actionLinear }
+    var actionNet: any UnaryLayer { actionLinear }
     /// The layer that outputs the state value.
-    public var valueNet: Linear { valueLinear }
+    var valueNet: Linear { valueLinear }
 
     /// The log standard deviation of continuous actions, or `nil` for discrete action spaces.
     ///
     /// A new value must have the shape of the current one. Setting it on a policy with a discrete
     /// action space does nothing.
-    public var logStd: MLXArray? {
+    var logStd: MLXArray? {
         get {
             guard case .box = actionSpaceKind else { return nil }
             return useSDE ? sdeLogStd : diagLogStd
@@ -90,7 +90,7 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     ///   - useSDE: Whether to use State-Dependent Exploration.
     ///   - logStdInit: Initial log-std for continuous distributions.
     ///   - fullStd: Whether to use a full-covariance SDE noise matrix.
-    public init(
+    init(
         observationSpace: any Space,
         actionSpace: any Space,
         netArch: NetArch = .shared([64, 64]),
@@ -218,7 +218,7 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     }
 
     /// Creates the policy from a configuration.
-    public convenience init(
+    convenience init(
         observationSpace: any Space,
         actionSpace: any Space,
         config: PPOPolicyConfig,
@@ -260,7 +260,7 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
                 ? ["piFeatureExtractor", "vfFeatureExtractor"] : ["featuresExtractor"])
     }
 
-    public func makeFeatureExtractor() -> any FeaturesExtractor {
+    func makeFeatureExtractor() -> any FeaturesExtractor {
         (try? featuresExtractorConfig.make(
             observationSpace: observationSpace,
             normalizeImages: normalizeImages
@@ -273,7 +273,7 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     ///   - obs: The current observation.
     ///   - deterministic: If `true`, returns the mode action.
     /// - Returns: A tuple of `(actions, values, logProbs)`.
-    public func callAsFunction(obs: MLXArray, deterministic: Bool) -> (MLXArray, MLXArray, MLXArray)
+    func callAsFunction(obs: MLXArray, deterministic: Bool) -> (MLXArray, MLXArray, MLXArray)
     {
         let output = forward(obs: obs, deterministic: deterministic, key: nil)
         return (output.actions, output.values, output.logProb)
@@ -285,7 +285,7 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     ///   - obs: The observations at which actions were taken.
     ///   - actions: The actions to evaluate.
     /// - Returns: A tuple of `(values, logProbs, entropy)` where `entropy` may be `nil`.
-    public func evaluateActions(obs: MLXArray, actions: MLXArray) -> (MLXArray, MLXArray, MLXArray?)
+    func evaluateActions(obs: MLXArray, actions: MLXArray) -> (MLXArray, MLXArray, MLXArray?)
     {
         let (latentPi, latentVf) = latentFeatures(obs: obs)
         let distribution = Self.makeDistribution(
@@ -306,7 +306,7 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     ///
     /// - Parameter obs: The current observation.
     /// - Returns: The parameterized action distribution.
-    public func getDistribution(obs: MLXArray) -> any Distribution {
+    func getDistribution(obs: MLXArray) -> any Distribution {
         let (latentPi, _) = latentFeatures(obs: obs)
         prepare(actionDist, latentPi: latentPi)
         return actionDist
@@ -316,7 +316,7 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     ///
     /// - Parameter obs: The current observation.
     /// - Returns: The estimated state value.
-    public func predictValues(obs: MLXArray) -> MLXArray {
+    func predictValues(obs: MLXArray) -> MLXArray {
         let (_, latentVf) = latentFeatures(obs: obs)
         return valueLinear(latentVf)
     }
@@ -324,7 +324,7 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     /// Resets the SDE exploration noise using an internally generated key.
     ///
     /// - Parameter nEnvs: Number of parallel environments.
-    public func resetNoise(nEnvs: Int) {
+    func resetNoise(nEnvs: Int) {
         resetNoise(nEnvs: nEnvs, key: nil)
     }
 
@@ -333,7 +333,7 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     /// - Parameters:
     ///   - nEnvs: Number of parallel environments.
     ///   - key: Optional PRNG key. Passes `nil` to use a random key.
-    public func resetNoise(nEnvs: Int, key: MLXArray?) {
+    func resetNoise(nEnvs: Int, key: MLXArray?) {
         guard useSDE, let sde = actionDist as? StateDependentNoiseDistribution else {
             return
         }
@@ -347,7 +347,7 @@ public final class PPOPolicy: Module, ActorCriticPolicy {
     ///   - deterministic: Whether to return the mode action instead of a sample.
     ///   - key: The PRNG key for sampling, or `nil` for a random one.
     /// - Returns: The actions, the value estimates and the actions' log probabilities.
-    public func forward(
+    func forward(
         obs: MLXArray,
         deterministic: Bool = false,
         key: MLXArray? = nil

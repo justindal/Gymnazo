@@ -8,7 +8,7 @@ import MLXNN
 ///
 /// The exploration noise depends on the current state features, providing
 /// smoother and more consistent exploration compared to action-space noise.
-public final class StateDependentNoiseDistribution: Distribution {
+final class StateDependentNoiseDistribution: Distribution {
     private let actionDim: Int
     private let latentSDEDim: Int
     private let fullStd: Bool
@@ -30,7 +30,7 @@ public final class StateDependentNoiseDistribution: Distribution {
     ///   - squashOutput: If true, squash output using tanh.
     ///   - learnFeatures: If true, learn features for exploration.
     ///   - latentSDEDim: Dimension of the latent SDE features (defaults to actionDim).
-    public init(
+    init(
         actionDim: Int,
         fullStd: Bool = true,
         squashOutput: Bool = false,
@@ -57,7 +57,7 @@ public final class StateDependentNoiseDistribution: Distribution {
     ///   - logStdInit: Initial value for log standard deviation.
     ///   - fullStd: If true, use (latent_dim x action_dim) parameters for std.
     /// - Returns: Action network and trainable log_std parameter.
-    public static func probaDistributionNet(
+    static func probaDistributionNet(
         latentDim: Int,
         actionDim: Int,
         logStdInit: Float = -2.0,
@@ -85,7 +85,7 @@ public final class StateDependentNoiseDistribution: Distribution {
     ///   - latentSDE: Latent features for state-dependent exploration.
     /// - Returns: Self for chaining.
     @discardableResult
-    public func probaDistribution(
+    func probaDistribution(
         meanActions: MLXArray,
         logStd: MLXArray,
         latentSDE: MLXArray
@@ -125,12 +125,12 @@ public final class StateDependentNoiseDistribution: Distribution {
     /// - Parameters:
     ///   - batchSize: Number of environments.
     ///   - key: Optional RNG key for reproducible sampling.
-    public func sampleWeights(batchSize: Int = 1, key: MLXArray? = nil) {
+    func sampleWeights(batchSize: Int = 1, key: MLXArray? = nil) {
         sampleWeights(logStd: logStd, batchSize: batchSize, key: key)
     }
 
     /// Gets the standard deviation from log_std.
-    public func getStd(logStd: MLXArray) -> MLXArray {
+    func getStd(logStd: MLXArray) -> MLXArray {
         getStdInternal(logStd)
     }
 
@@ -140,7 +140,7 @@ public final class StateDependentNoiseDistribution: Distribution {
     ///   - logStd: Log standard deviation parameter.
     ///   - batchSize: Number of environments.
     ///   - key: Optional RNG key for reproducible sampling.
-    public func sampleWeights(logStd: MLXArray, batchSize: Int = 1, key: MLXArray? = nil) {
+    func sampleWeights(logStd: MLXArray, batchSize: Int = 1, key: MLXArray? = nil) {
         let std = getStdInternal(logStd)
         explorationMatrix =
             sampleStandardNormal([batchSize, latentSDEDim, actionDim], key: key) * std
@@ -177,7 +177,7 @@ public final class StateDependentNoiseDistribution: Distribution {
         return noise
     }
 
-    public func logProb(_ actions: MLXArray) -> MLXArray {
+    func logProb(_ actions: MLXArray) -> MLXArray {
         var actionsForLogProb = actions
 
         if squashOutput {
@@ -202,7 +202,7 @@ public final class StateDependentNoiseDistribution: Distribution {
         return logProb
     }
 
-    public func entropy() -> MLXArray? {
+    func entropy() -> MLXArray? {
         if squashOutput {
             return nil
         }
@@ -215,7 +215,7 @@ public final class StateDependentNoiseDistribution: Distribution {
         return entropy
     }
 
-    public func sample(key: MLXArray? = nil) -> MLXArray {
+    func sample(key: MLXArray? = nil) -> MLXArray {
         let noise = getExplorationNoise(key: key)
         var actions = mean + noise
 
@@ -226,7 +226,7 @@ public final class StateDependentNoiseDistribution: Distribution {
         return actions
     }
 
-    public func mode() -> MLXArray {
+    func mode() -> MLXArray {
         var actions = mean
 
         if squashOutput {

@@ -56,8 +56,9 @@ Note: `"rgb_array"` is currently not implemented for this environment and return
 
 ## Topics
 
-### Supporting Types
+### Environment Types
 
+- ``Pendulum``
+- ``PendulumValueEnvironment``
 - ``PendulumSnapshot``
-
-
+- ``PendulumView``

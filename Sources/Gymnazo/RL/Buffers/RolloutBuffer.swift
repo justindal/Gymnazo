@@ -1,14 +1,14 @@
 import MLX
 
 /// Stores on-policy rollouts for ``PPO`` and computes returns and advantages with GAE.
-public struct RolloutBuffer: RolloutBuffering {
-    public let bufferSize: Int
-    public let observationSpace: any Space
-    public let actionSpace: any Space
+struct RolloutBuffer: RolloutBuffering {
+    let bufferSize: Int
+    let observationSpace: any Space
+    let actionSpace: any Space
     /// The number of sub-environments.
-    public let numEnvs: Int
+    let numEnvs: Int
 
-    public private(set) var count: Int = 0
+    private(set) var count: Int = 0
 
     private let actionDim: Int
     private var observations: [MLXArray]
@@ -30,7 +30,7 @@ public struct RolloutBuffer: RolloutBuffering {
     ///   - numEnvs: The number of parallel environments.
     /// - Throws: ``GymnazoError/invalidConfiguration(_:)`` unless `bufferSize` and `numEnvs` are
     ///   positive.
-    public init(
+    init(
         bufferSize: Int,
         observationSpace: any Space,
         actionSpace: any Space,
@@ -63,7 +63,7 @@ public struct RolloutBuffer: RolloutBuffering {
         self.returns.reserveCapacity(bufferSize * numEnvs)
     }
 
-    public mutating func reset() {
+    mutating func reset() {
         count = 0
         observations.removeAll(keepingCapacity: true)
         actions.removeAll(keepingCapacity: true)
@@ -75,7 +75,7 @@ public struct RolloutBuffer: RolloutBuffering {
         returns.removeAll(keepingCapacity: true)
     }
 
-    public mutating func append(_ step: RolloutStep) {
+    mutating func append(_ step: RolloutStep) {
         // Costs nothing when the caller has evaluated the step already.
         eval(
             step.observation, step.action, step.reward,
@@ -126,7 +126,7 @@ public struct RolloutBuffer: RolloutBuffering {
         count += 1
     }
 
-    public mutating func computeReturnsAndAdvantages(
+    mutating func computeReturnsAndAdvantages(
         lastValues: MLXArray,
         dones: MLXArray,
         gamma: Double,
@@ -164,7 +164,7 @@ public struct RolloutBuffer: RolloutBuffering {
         }
     }
 
-    public func batches(batchSize: Int) -> [RolloutBatch] {
+    func batches(batchSize: Int) -> [RolloutBatch] {
         var generator = SeededGenerator(seed: UInt64.random(in: 0...UInt64.max))
         return batches(batchSize: batchSize, generator: &generator)
     }
@@ -194,7 +194,7 @@ public struct RolloutBuffer: RolloutBuffering {
     }
 
     /// The stored value estimates and returns, flattened.
-    public func valuesAndReturns() -> (values: [Float], returns: [Float]) {
+    func valuesAndReturns() -> (values: [Float], returns: [Float]) {
         (values: values, returns: returns)
     }
 

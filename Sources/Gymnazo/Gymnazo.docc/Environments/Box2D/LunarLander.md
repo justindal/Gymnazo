@@ -70,8 +70,8 @@ let env = try await Gymnazo.make("LunarLander", options: [
 
 ## Topics
 
-### Supporting Types
+### Environment Types
 
+- ``LunarLander``
 - ``LunarLanderSnapshot``
-
-
+- ``LunarLanderView``

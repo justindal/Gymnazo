@@ -42,7 +42,7 @@ public final class CheckpointCallback: Callback {
         self.verbose = verbose
     }
 
-    /// Creates a callback that saves a given policy's weights, for custom training loops.
+    /// Creates a callback that saves a given policy's weights.
     ///
     /// - Parameters:
     ///   - policy: The policy to save.
@@ -50,7 +50,7 @@ public final class CheckpointCallback: Callback {
     ///   - savePath: Directory to save checkpoints.
     ///   - namePrefix: Prefix for checkpoint filenames.
     ///   - verbose: Verbosity level (0=failures only, 1=info).
-    public init<P: Policy>(
+    init<P: Policy>(
         policy: P,
         saveFreq: Int,
         savePath: URL,

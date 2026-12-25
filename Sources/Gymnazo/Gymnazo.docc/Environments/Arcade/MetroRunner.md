@@ -215,3 +215,20 @@ sample's position/time and refuses to overwrite an existing output. The strict
 comparator checks full coverage, positions/velocities, grounded/flight flags and
 attempted action timing. Synthetic tests of the codec are not original-game
 validation. See `Tools/MetroRunner/README.md` for commands and scope.
+
+## Topics
+
+### Environment Types
+
+- ``MetroRunner``
+- ``MetroRunnerValueEnvironment``
+- ``MetroRunnerConfig``
+- ``MetroRunnerCurriculum``
+- ``MetroRunnerSpawnProfile``
+- ``MetroRunnerReward``
+- ``MetroRunnerAction``
+- ``MetroRunnerObservation``
+- ``MetroRunnerSnapshot``
+- ``MetroRunnerEntitySnapshot``
+- ``MetroRunnerEntityKind``
+- ``MetroRunnerMotionReplay``

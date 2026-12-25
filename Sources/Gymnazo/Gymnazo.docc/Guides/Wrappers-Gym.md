@@ -420,38 +420,43 @@ var env: any Env = CartPole().autoReset(mode: .sameStep)
 
 ## Topics
 
-### Core Protocol
+### Write Your Own
 
 - ``Wrapper``
+- ``ObservationWrapper``
+- ``ActionWrapper``
+- ``RewardWrapper``
 
-### Time and Episode Management
+### Episodes
 
 - ``TimeLimit``
-- ``RecordEpisodeStatistics``
 - ``AutoReset``
-- ``TimeAwareObservation``
+- ``RecordEpisodeStatistics``
 
-### Validation
+### Checks
 
 - ``OrderEnforcing``
 - ``PassiveEnvChecker``
 
-### Observation Wrappers
+### Change Observations
 
 - ``TransformObservation``
 - ``NormalizeObservation``
 - ``FlattenObservation``
-- ``DelayObservation``
 - ``FilterObservation``
+- ``ReshapeObservation``
+- ``ResizeObservation``
+- ``RescaleObservation``
+- ``GrayscaleObservation``
+- ``DtypeObservation``
+- ``FrameStackObservation``
+- ``FrameStackPadding``
 - ``MaxAndSkipObservation``
+- ``DelayObservation``
+- ``TimeAwareObservation``
 - ``DiscretizeObservation``
 
-### Reward Wrappers
-
-- ``TransformReward``
-- ``NormalizeReward``
-
-### Action Wrappers
+### Change Actions
 
 - ``ClipAction``
 - ``RescaleAction``
@@ -459,10 +464,22 @@ var env: any Env = CartPole().autoReset(mode: .sameStep)
 - ``DiscretizeAction``
 - ``StickyAction``
 - ``RepeatAction``
+- ``FrameSkip``
 
-### Rendering Wrappers
+### Change Rewards
+
+- ``TransformReward``
+- ``NormalizeReward``
+- ``ShapeReward``
+
+### Drawing and Video
 
 - ``RecordVideo``
 - ``HumanRendering``
 - ``AddRenderObservation``
 - ``RenderCollection``
+
+### Running Statistics
+
+- ``RunningMeanStd``
+- ``RunningMeanStdMLX``

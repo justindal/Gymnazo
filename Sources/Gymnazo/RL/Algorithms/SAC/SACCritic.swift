@@ -5,25 +5,25 @@ import MLXNN
 ///
 /// Takes observations and scaled actions (in [-1, 1]) and outputs Q-values
 /// from multiple critic networks for clipped double Q-learning.
-public final class SACCritic: Module, ContinuousCritic {
-    public let observationSpace: any Space
+final class SACCritic: Module, ContinuousCritic {
+    let observationSpace: any Space
     private let _actionSpace: any Space
-    public var actionSpace: any Space { _actionSpace }
+    var actionSpace: any Space { _actionSpace }
     /// Whether image observations are divided by 255.
-    public let normalizeImages: Bool
+    let normalizeImages: Bool
     /// The hidden layer sizes of each network.
-    public let netArch: [Int]
-    public let featuresDim: Int
+    let netArch: [Int]
+    let featuresDim: Int
     /// The number of Q-networks.
-    public let nCritics: Int
+    let nCritics: Int
     /// Whether the actor and critic share one features extractor.
-    public let shareFeaturesExtractor: Bool
+    let shareFeaturesExtractor: Bool
 
     /// The network that extracts features from observations.
-    public let featuresExtractor: (any FeaturesExtractor)?
+    let featuresExtractor: (any FeaturesExtractor)?
 
     /// Features extractor accessor.
-    public var extractor: any FeaturesExtractor {
+    var extractor: any FeaturesExtractor {
         guard let ext = featuresExtractor else {
             preconditionFailure("SACCritic requires a features extractor")
         }
@@ -31,10 +31,10 @@ public final class SACCritic: Module, ContinuousCritic {
     }
 
     /// The Q-networks.
-    @ModuleInfo public var qNetworks: [Sequential]
+    @ModuleInfo var qNetworks: [Sequential]
 
     /// Creates the critic networks.
-    public init(
+    init(
         observationSpace: any Space,
         actionSpace: any Space,
         normalizeImages: Bool = true,
@@ -83,7 +83,7 @@ public final class SACCritic: Module, ContinuousCritic {
         }
     }
 
-    public func makeFeatureExtractor() -> any FeaturesExtractor {
+    func makeFeatureExtractor() -> any FeaturesExtractor {
         FlattenExtractor(featuresDim: observationSpace.shape?.reduce(1, *) ?? 1)
     }
 }

@@ -57,3 +57,13 @@ let env = try await Gymnazo.make("FrozenLake", options: [
 - `desc` ([String], optional): custom map layout (rows of characters).
 
  
+
+## Topics
+
+### Environment Types
+
+- ``FrozenLake``
+- ``FrozenLakeValueEnvironment``
+- ``FrozenLakeRewardSchedule``
+- ``FrozenLakeRenderSnapshot``
+- ``FrozenLakeCanvasView``

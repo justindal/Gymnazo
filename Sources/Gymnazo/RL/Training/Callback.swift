@@ -1,14 +1,5 @@
 import Foundation
 
-/// Event types that can trigger callback invocations.
-public enum CallbackEvent: Sendable {
-    case trainingStart
-    case step
-    case rolloutStart
-    case rolloutEnd
-    case trainingEnd
-}
-
 /// Locals passed to callbacks containing current training state.
 public struct CallbackLocals: Sendable {
     /// The number of timesteps taken so far.

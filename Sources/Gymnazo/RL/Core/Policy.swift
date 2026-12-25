@@ -2,7 +2,7 @@ import MLX
 import MLXNN
 
 /// A ``Model`` that predicts actions.
-public protocol Policy: Model {
+protocol Policy: Model {
     /// The features extractor. Unlike ``Model/featuresExtractor``, a policy always has one.
     var featuresExtractor: any FeaturesExtractor { get }
     /// For continuous actions, whether the output is squashed with `tanh`. Defaults to `false`.
@@ -17,9 +17,9 @@ public protocol Policy: Model {
 }
 
 extension Policy {
-    public var squashOutput: Bool { false }
+    var squashOutput: Bool { false }
 
-    public func predict(
+    func predict(
         observation: MLXArray,
         deterministic: Bool = false
     ) -> MLXArray {
@@ -38,7 +38,7 @@ extension Policy {
         return actionsInSpace(actions)
     }
 
-    public func predict(
+    func predict(
         observation: [String: MLXArray],
         deterministic: Bool = false
     ) -> MLXArray {
@@ -74,7 +74,7 @@ extension Policy {
     ///
     /// - Parameter action: Action to scale.
     /// - Returns: Scaled action in [-1, 1].
-    public func scaleAction(_ action: MLXArray) throws -> MLXArray {
+    func scaleAction(_ action: MLXArray) throws -> MLXArray {
         guard let box = boxSpace(from: actionSpace) else {
             throw GymnazoError.invalidPolicyActionSpace(
                 operation: "scaleAction",
@@ -92,7 +92,7 @@ extension Policy {
     ///
     /// - Parameter scaledAction: Action in [-1, 1] to unscale.
     /// - Returns: Unscaled action in [low, high].
-    public func unscaleAction(_ scaledAction: MLXArray) throws -> MLXArray {
+    func unscaleAction(_ scaledAction: MLXArray) throws -> MLXArray {
         guard let box = boxSpace(from: actionSpace) else {
             throw GymnazoError.invalidPolicyActionSpace(
                 operation: "unscaleAction",
@@ -130,7 +130,7 @@ func requireFiniteActionBounds(_ actionSpace: any Space) throws {
 /// - Parameters:
 ///   - module: The module to initialize.
 ///   - gain: The scaling factor for the weights.
-public func initWeightsOrthogonal(
+func initWeightsOrthogonal(
     _ module: Module,
     gain: Float = 1.0,
     key: MLXArray? = nil

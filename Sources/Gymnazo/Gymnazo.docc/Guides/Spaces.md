@@ -100,19 +100,51 @@ Use ``flatten_space(_:)`` to transform many structured spaces into a flat ``Box`
 
 ## Topics
 
+### Basics
+
 - ``Space``
-- ``Discrete``
+- ``TensorSpace``
+- ``AnySpace``
+
+### Numbers
+
 - ``Box``
+- ``Discrete``
 - ``MultiDiscrete``
 - ``MultiBinary``
+
+### Text, Sequences and Graphs
+
 - ``TextSpace``
-- ``Tuple``
-- ``Dict``
-- ``OneOf``
 - ``SequenceSpace``
+- ``SequenceSample``
+- ``AnySequenceSpace``
 - ``Graph``
+- ``GraphSample``
+- ``AnyGraphSpace``
+
+### Combined Spaces
+
+- ``Dict``
+- ``Tuple``
+- ``OneOf``
+- ``OneOfSample``
+- ``packSample(_:space:)``
+- ``unpackSample(_:space:)``
+
+### Flatten Samples
+
 - ``flatten_space(_:)``
+- ``flatdim(_:)``
+- ``flatten(space:sample:)``
+- ``unflatten(space:flattened:)``
+- ``flattenSpaceToBox(_:)``
+- ``boxSpace(from:)``
+
+### Batches
+
 - ``batchSpace(_:n:)``
+- ``batchedBox(space:numEnvs:)``
 - ``iterate(space:items:)``
 - ``concatenate(space:items:)``
 - ``createEmptyArray(space:n:)``

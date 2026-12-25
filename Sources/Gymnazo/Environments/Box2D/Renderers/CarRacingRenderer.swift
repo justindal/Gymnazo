@@ -28,10 +28,10 @@
     /// Renderer for producing CGImage outputs from CarRacing snapshots.
     ///
     /// Drawing uses CoreGraphics directly, so every method works on any thread.
-    public struct CarRacingRenderer {
+    struct CarRacingRenderer {
 
         /// Render the snapshot to a CGImage at the specified size.
-        public static func render(snapshot: CarRacingSnapshot, size: CGSize) -> CGImage? {
+        static func render(snapshot: CarRacingSnapshot, size: CGSize) -> CGImage? {
             FrameCanvas.image(
                 width: Int(size.width),
                 height: Int(size.height),
@@ -42,12 +42,12 @@
         }
 
         /// Render the snapshot to rgb_array format (600x400).
-        public static func renderRGBArray(snapshot: CarRacingSnapshot) -> CGImage? {
+        static func renderRGBArray(snapshot: CarRacingSnapshot) -> CGImage? {
             return render(snapshot: snapshot, size: CGSize(width: 600, height: 400))
         }
 
         /// Render the snapshot to state_pixels format (96x96).
-        public static func renderStatePixels(snapshot: CarRacingSnapshot) -> CGImage? {
+        static func renderStatePixels(snapshot: CarRacingSnapshot) -> CGImage? {
             guard let fullImage = render(snapshot: snapshot, size: CGSize(width: 600, height: 400))
             else {
                 return nil
@@ -56,7 +56,7 @@
         }
 
         /// Render the snapshot to an MLXArray observation in HWC format `[96, 96, 3]` uint8.
-        public static func renderObservation(snapshot: CarRacingSnapshot) -> MLXArray? {
+        static func renderObservation(snapshot: CarRacingSnapshot) -> MLXArray? {
             guard let stateImage = renderStatePixels(snapshot: snapshot) else {
                 return nil
             }
@@ -64,7 +64,7 @@
         }
 
         /// Render the snapshot to the RGB bytes of a 96x96 observation in HWC order.
-        public static func renderObservationBytes(snapshot: CarRacingSnapshot) -> [UInt8]? {
+        static func renderObservationBytes(snapshot: CarRacingSnapshot) -> [UInt8]? {
             guard let stateImage = renderStatePixels(snapshot: snapshot) else {
                 return nil
             }

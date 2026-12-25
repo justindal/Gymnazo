@@ -56,8 +56,8 @@ let env = try await Gymnazo.make("LunarLanderContinuous", options: [
 
 ## Topics
 
-### Supporting Types
+### Environment Types
 
+- ``LunarLanderContinuous``
 - ``LunarLanderSnapshot``
-
-
+- ``LunarLanderView``

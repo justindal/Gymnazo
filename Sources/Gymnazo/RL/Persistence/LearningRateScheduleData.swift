@@ -1,7 +1,7 @@
 import Foundation
 
 /// Serializable representation of a learning rate schedule.
-public enum LearningRateScheduleData: Codable, Sendable {
+enum LearningRateScheduleData: Codable, Sendable {
     case constant(value: Double)
     case linear(initialValue: Double, finalValue: Double)
     case exponential(initialValue: Double, decayRate: Double)
@@ -14,7 +14,7 @@ public enum LearningRateScheduleData: Codable, Sendable {
     )
 
     /// Recreates the schedule.
-    public func makeSchedule() -> any LearningRateSchedule {
+    func makeSchedule() -> any LearningRateSchedule {
         switch self {
         case .constant(let value):
             return ConstantLearningRate(value)
@@ -36,7 +36,7 @@ public enum LearningRateScheduleData: Codable, Sendable {
     }
 
     /// Returns the serializable form of `schedule`, or `nil` for custom schedules.
-    public static func from(_ schedule: any LearningRateSchedule) -> LearningRateScheduleData? {
+    static func from(_ schedule: any LearningRateSchedule) -> LearningRateScheduleData? {
         switch schedule {
         case let s as ConstantLearningRate:
             return .constant(value: s.value)

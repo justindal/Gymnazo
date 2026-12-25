@@ -113,9 +113,11 @@ Original environment created by Oleg Klimov. Swift port by Gymnazo.
 
 ## Topics
 
-### Supporting Types
+### Environment Types
 
+- ``CarRacing``
+- ``CarRacingDiscrete``
 - ``CarRacingSnapshot``
-- ``Car``
-- ``RoadTile``
-- ``TrackData``
+- ``CarRacingView``
+- ``CarConstants``
+- ``TrackConstants``

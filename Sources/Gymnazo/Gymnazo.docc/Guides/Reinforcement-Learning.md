@@ -401,71 +401,113 @@ await evaluationEnvs.setUpdateRunningMean(false)
 ### Algorithms
 
 - ``DQN``
-- ``SAC``
 - ``PPO``
+- ``SAC``
 - ``TD3``
 - ``TabularAgent``
+- ``PolicyAction``
+- ``PolicyActionValue``
 
-### Algorithm Configuration
+### DQN Settings
 
 - ``DQNConfig``
 - ``DQNPolicyConfig``
 - ``DQNOptimizerConfig``
+
+### PPO Settings
+
+- ``PPOConfig``
+- ``PPOPolicyConfig``
+
+### SAC Settings
+
 - ``OffPolicyConfig``
-- ``TrainFrequency``
-- ``TrainFrequencyUnit``
-- ``GradientSteps``
 - ``SACNetworksConfig``
 - ``SACActorConfig``
 - ``SACCriticConfig``
 - ``SACOptimizerConfig``
 - ``EntropyCoef``
-- ``PPOConfig``
-- ``PPOPolicyConfig``
+
+### TD3 Settings
+
 - ``TD3PolicyConfig``
 - ``TD3AlgorithmConfig``
 - ``TD3ActorConfig``
 - ``TD3ActionNoiseConfig``
+
+### Tabular Settings
+
 - ``TabularConfig``
 
-### Core Protocols
+### Shared Settings
 
-- ``Model``
-- ``Policy``
-- ``FeaturesExtractor``
-- ``FeaturesExtractorRegistry``
-- ``Distribution``
-
-### Networks
-
-- ``FlattenExtractor``
-- ``NatureCNN``
-- ``CombinedExtractor``
-- ``MLPExtractor``
+- ``TrainFrequency``
+- ``TrainFrequencyUnit``
+- ``GradientSteps``
 - ``NetArch``
+- ``ActivationConfig``
+- ``OptimizerConfig``
 - ``FeaturesExtractorConfig``
 
-### Buffers
+### Learning Rate Schedules
 
-- ``Buffer``
-- ``ReplayBuffer``
-- ``RolloutBuffering``
-- ``RolloutBuffer``
-
-### Persistence
-
-- ``AlgorithmCheckpoint``
-- ``NormalizationStatistics``
-- ``AlgorithmKind``
-
-### Callbacks and Schedules
-
-- ``LearnCallbacks``
-- ``EvaluateCallbacks``
-- ``Callback``
-- ``TrainingAgent``
-- ``EvalCallback``
-- ``CheckpointCallback``
-- ``EvaluationResult``
 - ``LearningRateSchedule``
 - ``ConstantLearningRate``
+- ``LinearSchedule``
+- ``ExponentialSchedule``
+- ``StepSchedule``
+- ``CosineAnnealingSchedule``
+- ``WarmupSchedule``
+- ``ScheduleFunction``
+
+### Follow Training
+
+- ``LearnCallbacks``
+- ``MetricKey``
+- ``TrainingPhase``
+- ``ReplayBufferAllocationInfo``
+- ``EvaluateCallbacks``
+- ``EvaluationResult``
+
+### Callbacks
+
+- ``Callback``
+- ``CallbackLocals``
+- ``TrainingAgent``
+- ``EpisodeMonitor``
+- ``CallbackList``
+- ``FunctionCallback``
+- ``EvalCallback``
+- ``EvalCallbackConfig``
+- ``CheckpointCallback``
+- ``BestModelCallback``
+- ``ProgressCallback``
+- ``ConsoleLogCallback``
+
+### Stop Early
+
+- ``StopTrainingOnRewardThreshold``
+- ``StopTrainingOnNoImprovement``
+- ``StopTrainingOnMaxTimesteps``
+- ``StopTrainingOnTimeout``
+
+### Logging
+
+- ``Logger``
+- ``StandardLogger``
+- ``LogFormat``
+- ``LogKey``
+
+### Save and Load
+
+- ``AlgorithmCheckpoint``
+- ``AlgorithmKind``
+- ``NormalizationStatistics``
+- ``PersistenceError``
+
+### Replay Buffer
+
+- ``ReplayBuffer``
+- ``Buffer``
+- ``ReplayActionValue``
+- ``ReplayScalarValue``

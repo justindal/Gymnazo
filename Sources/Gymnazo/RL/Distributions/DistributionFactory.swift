@@ -2,16 +2,16 @@ import MLX
 import MLXNN
 
 /// Configuration for State-Dependent Exploration (gSDE).
-public struct SDEConfig {
+struct SDEConfig {
     /// Whether gSDE uses one standard deviation per feature and action.
-    public let fullStd: Bool
+    let fullStd: Bool
     /// Whether actions are squashed with `tanh`.
-    public let squashOutput: Bool
+    let squashOutput: Bool
     /// Whether gradients flow from the noise into the features.
-    public let learnFeatures: Bool
+    let learnFeatures: Bool
 
     /// Creates a gSDE configuration.
-    public init(
+    init(
         fullStd: Bool = true,
         squashOutput: Bool = false,
         learnFeatures: Bool = false
@@ -23,7 +23,7 @@ public struct SDEConfig {
 }
 
 /// Enum representing different distribution types.
-public enum DistributionType {
+enum DistributionType {
     case diagGaussian(actionDim: Int)
     case categorical(actionDim: Int)
     case multiCategorical(actionDims: [Int])
@@ -32,7 +32,7 @@ public enum DistributionType {
 }
 
 /// Factory for creating action distributions based on action space.
-public enum DistributionFactory {
+enum DistributionFactory {
     /// Creates an appropriate distribution for the given action space.
     ///
     /// - Parameters:
@@ -40,7 +40,7 @@ public enum DistributionFactory {
     ///   - useSDE: Whether to use State-Dependent Exploration.
     ///   - sdeConfig: Configuration for gSDE (if useSDE is true).
     /// - Returns: A distribution matching the action space.
-    public static func makeProbaDistribution(
+    static func makeProbaDistribution(
         actionSpace: any Space,
         useSDE: Bool = false,
         sdeConfig: SDEConfig? = nil
@@ -84,7 +84,7 @@ public enum DistributionFactory {
     ///
     /// - Parameter distType: The distribution type to create.
     /// - Returns: The created distribution.
-    public static func makeDistribution(_ distType: DistributionType) -> any Distribution {
+    static func makeDistribution(_ distType: DistributionType) -> any Distribution {
         switch distType {
         case .diagGaussian(let actionDim):
             return DiagGaussianDistribution(actionDim: actionDim)

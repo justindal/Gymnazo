@@ -26,7 +26,7 @@ extension Buffer {
 }
 
 /// Persistence support for buffers.
-public protocol BufferPersisting: Buffer {
+protocol BufferPersisting: Buffer {
     /// Writes the buffer's contents to `url`.
     func save(to url: URL) throws
     /// Replaces the buffer's contents with those saved at `url`.
@@ -34,22 +34,22 @@ public protocol BufferPersisting: Buffer {
 }
 
 /// A single rollout step.
-public struct RolloutStep {
+struct RolloutStep {
     /// The observation the action was taken in.
-    public let observation: MLXArray
+    let observation: MLXArray
     /// The action taken.
-    public let action: MLXArray
+    let action: MLXArray
     /// The reward received.
-    public let reward: MLXArray
+    let reward: MLXArray
     /// Whether the observation starts an episode.
-    public let episodeStart: MLXArray
+    let episodeStart: MLXArray
     /// The critic's value estimate for the observation.
-    public let value: MLXArray
+    let value: MLXArray
     /// The log probability of the action.
-    public let logProb: MLXArray
+    let logProb: MLXArray
 
     /// Creates a value from its fields.
-    public init(
+    init(
         observation: MLXArray,
         action: MLXArray,
         reward: MLXArray,
@@ -67,22 +67,22 @@ public struct RolloutStep {
 }
 
 /// A sampled rollout batch.
-public struct RolloutBatch {
+struct RolloutBatch {
     /// The observations in the batch.
-    public let observations: MLXArray
+    let observations: MLXArray
     /// The actions in the batch.
-    public let actions: MLXArray
+    let actions: MLXArray
     /// The value estimates at collection time.
-    public let values: MLXArray
+    let values: MLXArray
     /// The action log probabilities at collection time.
-    public let logProbs: MLXArray
+    let logProbs: MLXArray
     /// The estimated advantages.
-    public let advantages: MLXArray
+    let advantages: MLXArray
     /// The estimated returns.
-    public let returns: MLXArray
+    let returns: MLXArray
 
     /// Creates a value from its fields.
-    public init(
+    init(
         observations: MLXArray,
         actions: MLXArray,
         values: MLXArray,
@@ -100,7 +100,7 @@ public struct RolloutBatch {
 }
 
 /// Rollout buffer protocol for on-policy algorithms.
-public protocol RolloutBuffering: Buffer {
+protocol RolloutBuffering: Buffer {
     mutating func append(_ step: RolloutStep)
 
     mutating func computeReturnsAndAdvantages(

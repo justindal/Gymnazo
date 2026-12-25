@@ -51,3 +51,13 @@ let env = try await Gymnazo.make("KeyDoor", options: [
 - `size` (Int, optional): Cells along each side, `6` or `8`. Default `8`.
 - `key_reward` (Double, optional): Extra reward for picking up the key. Default `0`.
 - `render_mode` (String, optional): `"ansi"`, `"human"`, or `"rgb_array"`.
+
+## Topics
+
+### Environment Types
+
+- ``KeyDoor``
+- ``KeyDoorValueEnvironment``
+- ``KeyDoorSnapshot``
+- ``KeyDoorCell``
+- ``KeyDoorView``
