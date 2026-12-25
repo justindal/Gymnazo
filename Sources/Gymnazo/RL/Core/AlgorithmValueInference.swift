@@ -7,11 +7,13 @@ extension DQN {
     ///   - observation: The typed float observation.
     ///   - deterministic: Whether to disable policy sampling.
     /// - Returns: The selected typed policy action.
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
+    ///   space.
     public func act(
         observation: TensorValue<Float>,
         deterministic: Bool = true
-    ) -> PolicyAction {
-        act(observation: observation.elements, deterministic: deterministic)
+    ) throws -> PolicyAction {
+        try act(observation: observation.elements, deterministic: deterministic)
     }
 
     /// Selects an action for an ``Env`` observation.
@@ -20,7 +22,7 @@ extension DQN {
     /// copy, and it keeps its shape and dtype. The result can be passed to ``Env/step(_:)``.
     ///
     /// ```swift
-    /// let action = await agent.act(observation: reset.obs.materialized())
+    /// let action = try await agent.act(observation: reset.obs.materialized())
     /// let step = try env.step(action)
     /// ```
     ///
@@ -28,11 +30,16 @@ extension DQN {
     ///   - observation: One evaluated observation.
     ///   - deterministic: Whether to disable policy sampling.
     /// - Returns: The selected action.
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
+    ///   space.
     public func act(
         observation: MaterializedArray,
         deterministic: Bool = true
-    ) -> MaterializedArray {
-        inferenceAction(observation: observation, deterministic: deterministic).materialized()
+    ) throws -> MaterializedArray {
+        inferenceAction(
+            observation: try policyInput(observation, for: qNet.observationSpace),
+            deterministic: deterministic
+        ).materialized()
     }
 }
 
@@ -43,11 +50,13 @@ extension PPO {
     ///   - observation: The typed float observation.
     ///   - deterministic: Whether to disable policy sampling.
     /// - Returns: The selected typed policy action.
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
+    ///   space.
     public func act(
         observation: TensorValue<Float>,
         deterministic: Bool = true
-    ) -> PolicyAction {
-        act(observation: observation.elements, deterministic: deterministic)
+    ) throws -> PolicyAction {
+        try act(observation: observation.elements, deterministic: deterministic)
     }
 
     /// Selects an action for an ``Env`` observation.
@@ -56,7 +65,7 @@ extension PPO {
     /// copy, and it keeps its shape and dtype. The result can be passed to ``Env/step(_:)``.
     ///
     /// ```swift
-    /// let action = await agent.act(observation: reset.obs.materialized())
+    /// let action = try await agent.act(observation: reset.obs.materialized())
     /// let step = try env.step(action)
     /// ```
     ///
@@ -64,11 +73,16 @@ extension PPO {
     ///   - observation: One evaluated observation.
     ///   - deterministic: Whether to disable policy sampling.
     /// - Returns: The selected action.
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
+    ///   space.
     public func act(
         observation: MaterializedArray,
         deterministic: Bool = true
-    ) -> MaterializedArray {
-        inferenceAction(observation: observation, deterministic: deterministic).materialized()
+    ) throws -> MaterializedArray {
+        inferenceAction(
+            observation: try policyInput(observation, for: policy.observationSpace),
+            deterministic: deterministic
+        ).materialized()
     }
 }
 
@@ -79,11 +93,13 @@ extension SAC {
     ///   - observation: The typed float observation.
     ///   - deterministic: Whether to disable policy sampling.
     /// - Returns: The selected typed policy action.
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
+    ///   space.
     public func act(
         observation: TensorValue<Float>,
         deterministic: Bool = true
-    ) -> PolicyAction {
-        act(observation: observation.elements, deterministic: deterministic)
+    ) throws -> PolicyAction {
+        try act(observation: observation.elements, deterministic: deterministic)
     }
 
     /// Selects an action for an ``Env`` observation.
@@ -92,7 +108,7 @@ extension SAC {
     /// copy, and it keeps its shape and dtype. The result can be passed to ``Env/step(_:)``.
     ///
     /// ```swift
-    /// let action = await agent.act(observation: reset.obs.materialized())
+    /// let action = try await agent.act(observation: reset.obs.materialized())
     /// let step = try env.step(action)
     /// ```
     ///
@@ -100,11 +116,16 @@ extension SAC {
     ///   - observation: One evaluated observation.
     ///   - deterministic: Whether to disable policy sampling.
     /// - Returns: The selected action.
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
+    ///   space.
     public func act(
         observation: MaterializedArray,
         deterministic: Bool = true
-    ) -> MaterializedArray {
-        inferenceAction(observation: observation, deterministic: deterministic).materialized()
+    ) throws -> MaterializedArray {
+        inferenceAction(
+            observation: try policyInput(observation, for: policy.observationSpace),
+            deterministic: deterministic
+        ).materialized()
     }
 }
 
@@ -115,11 +136,13 @@ extension TD3 {
     ///   - observation: The typed float observation.
     ///   - deterministic: Whether to disable policy sampling.
     /// - Returns: The selected typed policy action.
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
+    ///   space.
     public func act(
         observation: TensorValue<Float>,
         deterministic: Bool = true
-    ) -> PolicyAction {
-        act(observation: observation.elements, deterministic: deterministic)
+    ) throws -> PolicyAction {
+        try act(observation: observation.elements, deterministic: deterministic)
     }
 
     /// Selects an action for an ``Env`` observation.
@@ -128,7 +151,7 @@ extension TD3 {
     /// copy, and it keeps its shape and dtype. The result can be passed to ``Env/step(_:)``.
     ///
     /// ```swift
-    /// let action = await agent.act(observation: reset.obs.materialized())
+    /// let action = try await agent.act(observation: reset.obs.materialized())
     /// let step = try env.step(action)
     /// ```
     ///
@@ -136,11 +159,16 @@ extension TD3 {
     ///   - observation: One evaluated observation.
     ///   - deterministic: Whether to disable policy sampling.
     /// - Returns: The selected action.
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
+    ///   space.
     public func act(
         observation: MaterializedArray,
         deterministic: Bool = true
-    ) -> MaterializedArray {
-        inferenceAction(observation: observation, deterministic: deterministic).materialized()
+    ) throws -> MaterializedArray {
+        inferenceAction(
+            observation: try policyInput(observation, for: policy.observationSpace),
+            deterministic: deterministic
+        ).materialized()
     }
 }
 

@@ -88,6 +88,8 @@ extension TD3 {
             throw PersistenceError.invalidCheckpoint("Missing off-policy config")
         }
 
+        try offPolicyConfig.validate()
+
         guard let environment = env else {
             throw PersistenceError.invalidCheckpoint(
                 "TD3.load requires an environment to reconstruct network architecture"

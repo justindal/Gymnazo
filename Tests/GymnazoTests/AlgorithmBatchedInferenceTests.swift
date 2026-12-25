@@ -20,7 +20,7 @@ struct AlgorithmBatchedInferenceTests {
         let batched = try await model.act(observations: observations)
         var scalar: [PolicyAction] = []
         for observation in observations {
-            scalar.append(await model.act(observation: observation))
+            scalar.append(try await model.act(observation: observation))
         }
 
         #expect(batched == scalar)

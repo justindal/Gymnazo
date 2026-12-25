@@ -130,7 +130,7 @@ struct TabularTests {
             epsilonDecay: 0.5,
             minEpsilon: 0.2
         )
-        let agent = TabularAgent(
+        let agent = try TabularAgent(
             env: env,
             updateRule: .qLearning,
             config: config,

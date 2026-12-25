@@ -87,15 +87,11 @@ public final class NatureCNN: Module, UnaryLayer, FeaturesExtractor {
             ReLU()
         }
 
-        let h1 = convOut(h, 8, 4)
-        let w1 = convOut(w, 8, 4)
-        let h2 = convOut(h1, 4, 2)
-        let w2 = convOut(w1, 4, 2)
-        let h3 = convOut(h2, 3, 1)
-        let w3 = convOut(w2, 3, 1)
+        let h3 = Self.outputSize(h)
+        let w3 = Self.outputSize(w)
         precondition(
             h3 > 0 && w3 > 0,
-            "Input image too small for NatureCNN convolutions (need at least ~36x36)."
+            "Input image too small for NatureCNN convolutions (need at least 36x36)."
         )
 
         let nFlatten = 64 * h3 * w3
@@ -108,6 +104,22 @@ public final class NatureCNN: Module, UnaryLayer, FeaturesExtractor {
         self.nFlatten = nFlatten
 
         super.init()
+    }
+
+    /// The length of an image side after the three convolutions.
+    private static func outputSize(_ side: Int) -> Int {
+        convOut(convOut(convOut(side, 8, 4), 4, 2), 3, 1)
+    }
+
+    /// Throws when the images in `space` are too small for the convolutions.
+    static func requireSupportedImage(_ space: Box) throws {
+        guard let shape = space.shape, shape.count == 3, shape[2] > 0,
+            outputSize(shape[0]) > 0, outputSize(shape[1]) > 0
+        else {
+            throw GymnazoError.invalidConfiguration(
+                "NatureCNN needs [height, width, channels] images of at least 36 by 36 pixels, "
+                    + "got \(space.shape ?? []). Use the .flatten features extractor for smaller ones.")
+        }
     }
 
     public func callAsFunction(_ x: MLXArray) -> MLXArray {

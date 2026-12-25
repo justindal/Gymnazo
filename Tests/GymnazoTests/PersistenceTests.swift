@@ -229,7 +229,7 @@ struct PersistenceTests {
         let loadedNoEnv = try await SAC.load(from: dir)
         #expect(loadedNoEnv.networksConfig == networksConfig)
         #expect(loadedNoEnv.optimizerConfig == optimizerConfig)
-        let action = await loadedNoEnv.actionValues(observation: [0, 0, 0])
+        let action = try await loadedNoEnv.actionValues(observation: [0, 0, 0])
         #expect(action.count == 1)
     }
 
@@ -384,7 +384,7 @@ struct PersistenceTests {
         #expect(loaded.policyConfig == policyConfig)
 
         let loadedNoEnv = try await PPO.load(from: dir)
-        let action = await loadedNoEnv.actionValues(
+        let action = try await loadedNoEnv.actionValues(
             observation: [0, 0, 0, 0],
             deterministic: true
         )

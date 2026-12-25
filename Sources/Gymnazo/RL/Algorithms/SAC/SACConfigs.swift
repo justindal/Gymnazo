@@ -22,6 +22,12 @@ public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
         -> any FeaturesExtractor
     {
         if let dict = observationSpace as? Dict {
+            guard dict.spaces.values.allSatisfy({ boxSpace(from: $0) != nil }) else {
+                throw GymnazoError.invalidFeatureExtractorConfiguration(
+                    config: "combined",
+                    observationSpace: "Dict with sub-spaces other than Box"
+                )
+            }
             switch self {
             case .auto:
                 return CombinedExtractor(
@@ -57,6 +63,7 @@ public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
             switch self {
             case .auto:
                 if isImage {
+                    try NatureCNN.requireSupportedImage(box)
                     return NatureCNN(
                         observationSpace: box,
                         featuresDim: 512,
@@ -73,6 +80,7 @@ public enum FeaturesExtractorConfig: Sendable, Codable, Equatable {
                         observationSpace: String(describing: type(of: observationSpace))
                     )
                 }
+                try NatureCNN.requireSupportedImage(box)
                 return NatureCNN(
                     observationSpace: box,
                     featuresDim: featuresDim,

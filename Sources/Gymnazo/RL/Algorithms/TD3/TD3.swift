@@ -13,7 +13,7 @@ import MLXOptimizers
 /// ```swift
 /// let model = try TD3(env: try await Gymnazo.make("Pendulum"))
 /// try await model.learn(totalTimesteps: 100_000, callbacks: nil)
-/// let action = await model.act(observation: [1, 0, 0])
+/// let action = try await model.act(observation: [1, 0, 0])
 /// ```
 public actor TD3: QueuedAgent {
     nonisolated let queue = DispatchSerialQueue(label: "Gymnazo.TD3")
@@ -111,6 +111,8 @@ public actor TD3: QueuedAgent {
         config: OffPolicyConfig = OffPolicyConfig(sdeSupported: false),
         seed: UInt64? = nil
     ) throws {
+        try requireTrainableObservations(observationSpace)
+        try config.validate()
         let resolvedOffPolicyConfig = Self.sanitizeOffPolicyConfig(config)
         self.env = env
         self.offPolicyConfig = resolvedOffPolicyConfig
@@ -198,6 +200,7 @@ public actor TD3: QueuedAgent {
         var lastObs = try environment.reset(
             seed: environmentSeed(randomSeed, timesteps: timesteps), options: nil
         ).obs
+        try requireObservation(lastObs, in: policy.observationSpace)
         var collectedSteps = 0
         var collectedEpisodes = 0
         var stepsSinceTrain = 0
@@ -351,6 +354,7 @@ public actor TD3: QueuedAgent {
         for _ in 0..<episodes {
             try Task.checkCancellation()
             var obs = try environment.reset().obs
+            try requireObservation(obs, in: policy.observationSpace)
             var done = false
             var episodeReward: Double = 0
             var episodeLength: Int = 0
@@ -405,12 +409,15 @@ public actor TD3: QueuedAgent {
     ///   - observation: The current environment observation.
     ///   - deterministic: If `true` (default), returns the mode action without exploration noise.
     /// - Returns: The unscaled action clipped to the environment action space.
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
+    ///   space.
     public func act(
         observation: [Float],
         deterministic: Bool = true
-    ) -> PolicyAction {
+    ) throws -> PolicyAction {
         let action = inferenceAction(
-            observation: MLXArray(observation), deterministic: deterministic)
+            observation: try policyInput(MLXArray(observation), for: policy.observationSpace),
+            deterministic: deterministic)
         return .continuous(action.reshaped([-1]).asArray(Float.self))
     }
 
@@ -420,7 +427,7 @@ public actor TD3: QueuedAgent {
         deterministic: Bool = true
     ) throws -> [PolicyAction] {
         guard !observations.isEmpty else { return [] }
-        let batch = try MLXValueCodec.encodeBatch(observations)
+        let batch = try policyInput(observations, for: policy.observationSpace)
         let actions = inferenceAction(observation: batch, deterministic: deterministic)
         let values = actions.reshaped([-1]).asArray(Float.self)
         guard values.count.isMultiple(of: observations.count) else {
@@ -452,9 +459,9 @@ public actor TD3: QueuedAgent {
         return action
     }
 
-    func actionValues(observation: [Float], deterministic: Bool) -> [Float] {
+    func actionValues(observation: [Float], deterministic: Bool) throws -> [Float] {
         guard
-            case .continuous(let values) = act(
+            case .continuous(let values) = try act(
                 observation: observation, deterministic: deterministic)
         else {
             preconditionFailure("TD3 produces continuous actions.")
@@ -480,11 +487,16 @@ public actor TD3: QueuedAgent {
     /// Attaches an environment to the agent.
     ///
     /// - Parameter env: The environment to attach.
+    /// - Throws: ``GymnazoError`` when the environment's spaces don't fit the agent, or while training
+    ///   or evaluation is running.
     public func setEnv(_ environment: sending any Env) throws {
         guard !isSessionRunning else {
             throw GymnazoError.invalidState(
                 "Cannot replace an environment during training or evaluation.")
         }
+        try requireMatchingSpaces(
+            of: environment, observationSpace: policy.observationSpace,
+            actionSpace: policy.actionSpace)
         env = environment
     }
 

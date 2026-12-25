@@ -289,13 +289,13 @@ struct MLXRegressionTests {
         var sacActions: [PolicyAction] = []
         var ppoActions: [PolicyAction] = []
         for _ in 0..<3 {
-            let sacAction = await firstSAC.act(observation: observation, deterministic: false)
-            let sameSACAction = await secondSAC.act(observation: observation, deterministic: false)
+            let sacAction = try await firstSAC.act(observation: observation, deterministic: false)
+            let sameSACAction = try await secondSAC.act(observation: observation, deterministic: false)
             #expect(sacAction == sameSACAction)
             sacActions.append(sacAction)
 
-            let ppoAction = await firstPPO.act(observation: observation, deterministic: false)
-            let samePPOAction = await secondPPO.act(observation: observation, deterministic: false)
+            let ppoAction = try await firstPPO.act(observation: observation, deterministic: false)
+            let samePPOAction = try await secondPPO.act(observation: observation, deterministic: false)
             #expect(ppoAction == samePPOAction)
             ppoActions.append(ppoAction)
         }
@@ -315,7 +315,7 @@ struct MLXRegressionTests {
         )
         let frame = MLX.uniform(0.0..<1.0, [36, 36, 1], key: MLX.key(8)).materialized()
         let frameValue = try TensorValue(floats(frame), shape: frame.shape)
-        let discrete = await dqn.act(observation: frame).item(Int32.self)
+        let discrete = try await dqn.act(observation: frame).item(Int32.self)
         let typedDiscrete = try await dqn.act(observations: [frameValue])
         #expect(typedDiscrete == [.discrete(Int(discrete))])
 
@@ -324,14 +324,14 @@ struct MLXRegressionTests {
         let sac = try SAC(observationSpace: vectorSpace, actionSpace: torque, seed: 7)
         let td3 = try TD3(observationSpace: vectorSpace, actionSpace: torque, seed: 7)
         let typed = [
-            await ppo.act(observation: floats(vector)),
-            await sac.act(observation: floats(vector)),
-            await td3.act(observation: floats(vector)),
+            try await ppo.act(observation: floats(vector)),
+            try await sac.act(observation: floats(vector)),
+            try await td3.act(observation: floats(vector)),
         ]
         let materialized = [
-            await ppo.act(observation: vector),
-            await sac.act(observation: vector),
-            await td3.act(observation: vector),
+            try await ppo.act(observation: vector),
+            try await sac.act(observation: vector),
+            try await td3.act(observation: vector),
         ]
         #expect(typed == materialized.map { .continuous(floats($0)) })
     }

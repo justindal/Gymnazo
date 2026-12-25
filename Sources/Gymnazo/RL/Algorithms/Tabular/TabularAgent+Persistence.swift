@@ -67,7 +67,7 @@ extension TabularAgent {
                     "Tabular checkpoints need a Discrete or Tuple(Discrete...) observation space "
                         + "and a Discrete action space.")
             }
-            let states = TabularAgent.stateSpaceInfo(from: env.observationSpace)
+            let states = try TabularAgent.stateSpaceInfo(from: env.observationSpace)
             guard states.numStates == nStates, environmentActions == nActions else {
                 throw PersistenceError.invalidCheckpoint(
                     "The checkpoint's Q-table is \(nStates)×\(nActions), but the environment has "
@@ -99,7 +99,7 @@ extension TabularAgent {
         if let s = checkpoint.stateStrides, !s.isEmpty {
             savedStrides = s
         } else if let env {
-            savedStrides = TabularAgent.stateSpaceInfo(from: env.observationSpace).strides
+            savedStrides = try TabularAgent.stateSpaceInfo(from: env.observationSpace).strides
         } else {
             savedStrides = []
         }

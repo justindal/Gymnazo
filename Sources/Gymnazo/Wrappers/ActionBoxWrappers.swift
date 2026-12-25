@@ -10,7 +10,7 @@ public final class ClipAction: ActionWrapper {
                 actual: String(describing: type(of: env.actionSpace))
             )
         }
-        let clippedLow = MLX.maximum(action, space.low)
+        let clippedLow = MLX.maximum(action.withoutFloat64, space.low)
         let clipped = MLX.minimum(clippedLow, space.high)
         return clipped
     }
@@ -76,7 +76,7 @@ public final class RescaleAction: ActionWrapper {
         let srcHighArr = MLXArray(srcHigh).asType(space.dtype ?? .float32)
         let spanSrc = srcHighArr - srcLowArr
         let spanTgt = space.high - space.low
-        let scaled = space.low + (action - srcLowArr) * spanTgt / spanSrc
+        let scaled = space.low + (action.withoutFloat64 - srcLowArr) * spanTgt / spanSrc
         let clippedLow = MLX.maximum(scaled, space.low)
         let clipped = MLX.minimum(clippedLow, space.high)
         return clipped

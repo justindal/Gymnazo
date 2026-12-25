@@ -331,7 +331,7 @@ struct TD3Tests {
         let observationValues = try envForBounds.reset(seed: 999).obs
             .reshaped([-1])
             .asArray(Float.self)
-        let actionValues = await td3.actionValues(
+        let actionValues = try await td3.actionValues(
             observation: observationValues,
             deterministic: false
         )

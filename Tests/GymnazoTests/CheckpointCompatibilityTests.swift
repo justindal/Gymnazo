@@ -101,7 +101,7 @@ struct CheckpointCompatibilityTests {
     func tabularRejectsAMismatchedStateSpace() async throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let agent = TabularAgent(env: try await Gymnazo.make("FrozenLake"), updateRule: .qLearning)
+        let agent = try TabularAgent(env: try await Gymnazo.make("FrozenLake"), updateRule: .qLearning)
         try await agent.save(to: directory)
         _ = try TabularAgent.load(from: directory, env: try await Gymnazo.make("FrozenLake"))
 
@@ -119,7 +119,7 @@ struct CheckpointCompatibilityTests {
     func tabularRejectsReorderedTupleSizes() async throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let agent = TabularAgent(env: TupleStateEnvironment(2, 3), updateRule: .qLearning)
+        let agent = try TabularAgent(env: TupleStateEnvironment(2, 3), updateRule: .qLearning)
         try await agent.save(to: directory)
         _ = try TabularAgent.load(from: directory, env: TupleStateEnvironment(2, 3))
 
