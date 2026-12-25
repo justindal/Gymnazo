@@ -328,6 +328,8 @@ data for DQN, SAC, or TD3 requires an unchanged replay layout.
 during DQN, PPO, SAC, and TD3 training. PPO also reports its entropy coefficient
 as `train/ent_coef` in training metrics.
 
+[`Examples/CartPoleTrainer`](Examples/CartPoleTrainer) is a small iOS app that trains an agent, draws it while it learns and charts its scores.
+
 See the [Reinforcement Learning guide](https://swiftpackageindex.com/justindal/Gymnazo/main/documentation/gymnazo/reinforcement-learning) for detailed usage, configuration, and callbacks.
 
 DQN, PPO, SAC and TD3 can also read observations with a network you write yourself. See the [custom networks guide](https://swiftpackageindex.com/justindal/Gymnazo/main/documentation/gymnazo/custom-networks).

@@ -12,6 +12,7 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 - `evaluate(on:)` on every agent takes a separate environment, typed or not, so evaluation no longer replaces the training environment
 - `learn(copies:totalTimesteps:make:)` trains DQN, PPO, SAC and TD3 on several copies of any `Env`, and `learn(environments:)` takes environments from `makeValue`
 - `.custom("name")` as the `featuresExtractor` trains DQN, PPO, SAC and TD3 with your own network, registered with `FeaturesExtractorRegistry`
+- an example ios app in `Examples/CartPoleTrainer` trains ppo on cartpole and shows it playing while it learns
 
 ### Breaking
 
