@@ -42,12 +42,19 @@ final class DQNPolicy: Module, Policy {
 
         let featureDim = extractor.featuresDim
 
-        self.qNet = MLPFactory.make(
+        let network = MLPFactory.make(
             inputDim: featureDim,
-            outputDim: nActions,
+            outputDim: config.dueling ? 0 : nActions,
             hiddenLayers: config.netArch,
             activation: { config.activation.make() }
         )
+        if config.dueling {
+            let head = DuelingHead(
+                inputDim: config.netArch.last ?? featureDim, nActions: nActions)
+            self.qNet = Sequential(layers: network.layers + [head])
+        } else {
+            self.qNet = network
+        }
 
         super.init()
         if var initializationKey {
@@ -134,5 +141,25 @@ final class DQNPolicy: Module, Policy {
         let features = extractFeatures(obs: observation, featuresExtractor: dictExtractor)
         let qValues = qNet(features)
         return MLX.argMax(qValues, axis: -1)
+    }
+}
+
+/// The last layer of a dueling Q-network, which adds a state value to each action's advantage.
+///
+/// The advantages are centered on their mean, because the Q-values alone don't determine how much
+/// of them belongs to the state.
+final class DuelingHead: Module, UnaryLayer {
+    let value: Linear
+    let advantage: Linear
+
+    init(inputDim: Int, nActions: Int) {
+        self.value = Linear(inputDim, 1)
+        self.advantage = Linear(inputDim, nActions)
+        super.init()
+    }
+
+    func callAsFunction(_ x: MLXArray) -> MLXArray {
+        let advantages = advantage(x)
+        return value(x) + advantages - MLX.mean(advantages, axis: -1, keepDims: true)
     }
 }

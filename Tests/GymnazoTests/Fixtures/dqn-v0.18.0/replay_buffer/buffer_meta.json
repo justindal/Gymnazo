@@ -1,0 +1,11 @@
+{
+  "bufferSize" : 16,
+  "count" : 16,
+  "handleTimeoutTermination" : true,
+  "isFull" : true,
+  "numEnvs" : 1,
+  "optimizeMemoryUsage" : false,
+  "position" : 8,
+  "requestedBufferSize" : 16,
+  "seed" : 43
+}

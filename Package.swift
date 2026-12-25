@@ -62,7 +62,8 @@ let package = Package(
         ),
         .testTarget(
             name: "GymnazoTests",
-            dependencies: ["Gymnazo"]
+            dependencies: ["Gymnazo"],
+            exclude: ["Fixtures"]
         ),
         .testTarget(
             name: "GymnazoRealityKitTests",
