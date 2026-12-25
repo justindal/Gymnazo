@@ -18,7 +18,7 @@ Gymnazo is a reinforcement learning toolkit written in Swift for Apple platforms
 - Apple Silicon (M-series or A-series chips)
 - Swift 6.0+
 
-MLX doesn't run in the iOS Simulator, so run environments and agents that use `MLXArray` on a Mac or a device. In the Simulator, `Gymnazo.make` and the agents throw `GymnazoError.unsupportedPlatform`, but creating a `Box` yourself stops the process. Typed environments such as `CartPoleValueEnvironment` also run in the Simulator.
+MLX doesn't run in the iOS Simulator, so run environments and agents that use `MLXArray` on a Mac or a device. In the Simulator, `Gymnazo.make` and the agents throw `GymnazoError.unsupportedPlatform`, but creating a `Box` yourself stops the process. Typed environments such as `CartPoleValueEnvironment` also run in the Simulator. To train there anyway, see [Training in the iOS Simulator](#training-in-the-ios-simulator).
 
 ## Installation
 
@@ -293,6 +293,40 @@ as `train/ent_coef` in training metrics.
 See the [Reinforcement Learning guide](https://swiftpackageindex.com/justindal/Gymnazo/main/documentation/gymnazo/reinforcement-learning) for detailed usage, configuration, and callbacks.
 
 For typed policy inference and collection, see the [typed value boundary guide](https://swiftpackageindex.com/justindal/Gymnazo/main/documentation/gymnazo/typed-value-boundary).
+
+## Training in the iOS Simulator
+
+With a small change to MLX, agents train in the Simulator on the CPU. That is enough to work on an app's screens, but slow: 2,000 steps of DQN on CartPole take about 35 seconds in a Debug build on an M4 Pro.
+
+1. Clone the mlx-swift version that your project uses next to your project:
+
+   ```sh
+   git clone --branch 0.33.1 --recurse-submodules https://github.com/ml-explore/mlx-swift
+   ```
+
+2. In `mlx-swift/Source/Cmlx/mlx/mlx/backend/metal/allocator.cpp`, add `#include <TargetConditionals.h>` and leave out the shared heap in the Simulator:
+
+   ```cpp
+   #if !TARGET_OS_SIMULATOR
+     heap_ = NS::TransferPtr(device_->newHeap(heap_desc));
+     residency_sets_.insert(heap_.get());
+   #endif
+   ```
+
+3. Drag the `mlx-swift` folder into your Xcode project, or add `.package(path: "../mlx-swift")` to your `Package.swift`. It then replaces the downloaded copy.
+4. In Product > Scheme > Edit Scheme > Run > Arguments, add the environment variable `MLX_METAL_GPU_ARCH` with the value `applegpu_g16p`. MLX can't read the name of the Simulator's GPU. The variable also stops Gymnazo from throwing `unsupportedPlatform`.
+5. Turn MLX's compilation off and do everything that uses `MLXArray` on the CPU:
+
+```swift
+import Gymnazo
+import MLX
+
+compile(enable: false)
+try await Device.withDefaultDevice(.cpu) { @Sendable in
+    let model = try DQN(env: try await Gymnazo.make("CartPole"))
+    try await model.learn(totalTimesteps: 2_000, callbacks: nil)
+}
+```
 
 ## TODO
 - [ ] add end-to-end training lifecycle coverage for all bundled algorithms
