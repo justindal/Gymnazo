@@ -471,7 +471,6 @@ public actor DQN: QueuedAgent {
     }
 
     func endSession() {
-        buffer?.finishPendingWrites()
         isSessionRunning = false
     }
 

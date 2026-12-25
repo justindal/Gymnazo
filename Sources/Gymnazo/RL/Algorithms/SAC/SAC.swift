@@ -911,7 +911,6 @@ public actor SAC: QueuedAgent {
     }
 
     func endSession() {
-        buffer?.finishPendingWrites()
         isSessionRunning = false
     }
 
