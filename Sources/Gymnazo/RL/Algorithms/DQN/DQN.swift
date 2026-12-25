@@ -466,7 +466,9 @@ public actor DQN: QueuedAgent {
         self.stepsSinceTargetUpdate = timesteps % config.targetUpdateInterval
     }
 
+    /// Creates the replay buffer if there is none, and starts a run in it.
     func setupBuffer(numEnvs: Int = 1) throws {
+        defer { buffer?.beginRun(numEnvs: numEnvs) }
         guard buffer == nil else { return }
         let bufferConfig = ReplayBuffer.Configuration(
             bufferSize: config.bufferSize,

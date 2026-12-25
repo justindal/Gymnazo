@@ -106,6 +106,7 @@ public struct ReplayBuffer: Buffer {
     var timeoutValues: [Bool]
     /// `nil` until a transition comes with a mask, so other environments need no memory for it.
     var nextActionMasks: ReplayActionMasks?
+    var runs: ReplayRuns
 
     var observations: MLXArray { observationColumn.prefix(bufferSize) }
     var nextObservations: MLXArray? { nextObservationColumn?.prefix(bufferSize) }
@@ -183,6 +184,7 @@ public struct ReplayBuffer: Buffer {
         rewardValues = Array(repeating: 0, count: rows)
         doneValues = Array(repeating: false, count: rows)
         timeoutValues = doneValues
+        runs = ReplayRuns(numEnvs: numEnvs)
         self.randomGenerator = SeededGenerator(
             seed: resolved.config.seed ?? UInt64.random(in: 0...UInt64.max))
     }
@@ -196,10 +198,31 @@ public struct ReplayBuffer: Buffer {
         doneValues = Array(repeating: false, count: bufferSize)
         timeoutValues = doneValues
         nextActionMasks = nil
+        runs = ReplayRuns(numEnvs: numEnvs)
 
         position = 0
         isBufferFull = false
         randomGenerator = SeededGenerator(seed: config.seed ?? UInt64.random(in: 0...UInt64.max))
+    }
+
+    /// Starts a new run, in which `numEnvs` environments take turns.
+    ///
+    /// Call this after resetting the environments. The transitions before it may belong to an
+    /// episode that never ended.
+    mutating func beginRun(numEnvs: Int) {
+        runs.begin(numEnvs: numEnvs)
+    }
+
+    /// Makes room for the first transition of a run.
+    ///
+    /// With `optimizeMemoryUsage`, the row to write already holds the next observation of the last
+    /// transition. If that transition didn't end its episode, the row is kept as it is.
+    mutating func prepareToWrite() {
+        guard config.optimizeMemoryUsage, runs.isBetweenRuns else { return }
+        guard !doneValues[previousIndex(position)] else { return }
+        runs.writeLastObservation()
+        position = (position + 1) % bufferSize
+        if position == 0 { isBufferFull = true }
     }
 
     /// Adds one transition.
@@ -237,6 +260,7 @@ public struct ReplayBuffer: Buffer {
         let storedReward = reward.asType(.float32, stream: .cpu)
         try MLXEval.evaluate(storedObs, storedNextObs, storedAction, storedReward)
 
+        prepareToWrite()
         observationColumn.write(storedObs, rows: 0..<1, at: position)
         actionColumn.write(storedAction, rows: 0..<1, at: position)
         rewardValues[position] = storedReward.item(Float.self)
@@ -251,6 +275,7 @@ public struct ReplayBuffer: Buffer {
         }
 
         position = (position + 1) % bufferSize
+        runs.write(1, capacity: bufferSize)
         if position == 0 { isBufferFull = true }
     }
 
@@ -348,14 +373,17 @@ public struct ReplayBuffer: Buffer {
     }
 
     private func isEpisodeStart(_ index: Int) -> Bool {
-        if !isBufferFull {
-            if index == 0 { return true }
-            return doneValues[index - 1]
-        }
         let oldestValidIndex = config.optimizeMemoryUsage ? (position + 1) % bufferSize : position
-        if index == oldestValidIndex { return true }
-        let previous = previousIndex(index)
-        return doneValues[previous]
+        if isBufferFull, index == oldestValidIndex { return true }
+        let transition = transition(at: index)
+        return transition == runs.run(of: transition).transitions.lowerBound
+            || doneValues[previousIndex(index)]
+    }
+
+    /// The number of the transition in a row, as ``ReplayRuns`` counts them.
+    private func transition(at index: Int) -> Int {
+        let newest = previousIndex(position)
+        return runs.written - 1 - (newest - index + bufferSize) % bufferSize
     }
 
     private static func storageObservationShape(
@@ -400,42 +428,25 @@ public struct ReplayBuffer: Buffer {
         batchSize: Int,
         generator: inout SeededGenerator
     ) throws -> [Int] {
-        var indices: [Int] = []
-        indices.reserveCapacity(batchSize)
-
-        if !config.optimizeMemoryUsage || !isBufferFull {
-            let upper = count
-            indices.append(
-                contentsOf: try randomIndices(
-                    batchSize: batchSize,
-                    upperBound: upper,
-                    generator: &generator
-                ))
-            return indices
-        }
-
-        let upper = bufferSize - 1
-        for idx in try randomIndices(
-            batchSize: batchSize,
-            upperBound: upper,
-            generator: &generator
-        ) {
-            var idx = idx
-            if idx >= position { idx += 1 }
-            indices.append(idx)
+        var indices = (0..<batchSize).map { _ in randomIndex(using: &generator) }
+        if runs.hasRowsWithoutTransition {
+            // The newest row always holds a transition, so this ends.
+            for position in indices.indices {
+                while runs.run(of: transition(at: indices[position])).numEnvs == 0 {
+                    indices[position] = randomIndex(using: &generator)
+                }
+            }
         }
         return indices
     }
 
-    private func randomIndices(
-        batchSize: Int,
-        upperBound: Int,
-        generator: inout SeededGenerator
-    ) throws -> [Int] {
-        precondition(upperBound > 0)
-        return (0..<batchSize).map { _ in
-            min(Int(generator.uniform(in: 0...1) * Float(upperBound)), upperBound - 1)
-        }
+    private func randomIndex(using generator: inout SeededGenerator) -> Int {
+        // With `optimizeMemoryUsage`, a full buffer has no next observation for the oldest row.
+        let skipsOldest = config.optimizeMemoryUsage && isBufferFull
+        let upperBound = skipsOldest ? bufferSize - 1 : count
+        let index = min(
+            Int(generator.uniform(in: 0...1) * Float(upperBound)), upperBound - 1)
+        return skipsOldest && index >= position ? index + 1 : index
     }
 
     private func toStoredObservation(_ obs: MLXArray) -> MLXArray {

@@ -40,6 +40,7 @@ extension ReplayBuffer {
         let batchRewards = storedRewards.asArray(Float.self)
         let batchDones = zip(terminations, truncations).map { $0 || $1 }
         let batchTimeouts = zip(terminations, truncations).map { !$0 && $1 }
+        prepareToWrite()
         let skipped = max(0, batchCount - bufferSize)
         if batchCount >= bufferSize - position { isBufferFull = true }
         position = (position + skipped) % bufferSize
@@ -67,5 +68,6 @@ extension ReplayBuffer {
             position = (position + length) % bufferSize
             start += length
         }
+        runs.write(batchCount, capacity: bufferSize)
     }
 }
