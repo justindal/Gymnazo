@@ -64,16 +64,21 @@ private func requireComputable(_ observation: MLXArray) throws {
     }
 }
 
-/// Returns `observation` in a shape that a policy for `space` accepts.
+/// Returns `observation` in the shape and data type that a policy for `space` accepts.
+///
+/// Image policies scale `uint8` pixels to 0 to 1, so pixels given as `Float` become `uint8` too.
 ///
 /// - Parameter observation: One observation, flat or in the shape of `space`, or a batch of them
 ///   with a leading dimension.
 func policyInput(_ observation: MLXArray, for space: any Space) throws -> MLXArray {
     try requireComputable(observation)
     let shape = space.shape ?? []
-    if observation.size > 0 && Array(observation.shape.dropFirst()) == shape { return observation }
+    if observation.size > 0 && Array(observation.shape.dropFirst()) == shape {
+        return pixels(observation, for: space)
+    }
     try requireObservation(observation, in: space)
-    return observation.shape == shape ? observation : observation.reshaped(shape)
+    return pixels(
+        observation.shape == shape ? observation : observation.reshaped(shape), for: space)
 }
 
 /// Encodes typed observations as a policy batch with a leading dimension.
@@ -84,7 +89,13 @@ func policyInput(_ observations: [TensorValue<Float>], for space: any Space) thr
         throw GymnazoError.invalidState(
             "Expected observations with shape \(shape), got \(wrong.shape).")
     }
-    return try MLXValueCodec.encodeBatch(observations).reshaped([observations.count] + shape)
+    let batch = try MLXValueCodec.encodeBatch(observations)
+    return pixels(batch.reshaped([observations.count] + shape), for: space)
+}
+
+private func pixels(_ observation: MLXArray, for space: any Space) -> MLXArray {
+    guard space.dtype == .uint8, observation.dtype != .uint8 else { return observation }
+    return MLX.clip(observation, min: 0, max: 255).asType(.uint8)
 }
 
 extension DQN {
