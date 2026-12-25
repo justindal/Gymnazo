@@ -30,6 +30,7 @@ Add `https://github.com/justindal/Gymnazo.git` as a package dependency and add G
 
 Add Gymnazo to your `Package.swift`:
 
+<!-- example: skip -->
 ```swift
 dependencies: [
     .package(url: "https://github.com/justindal/Gymnazo.git", from: "0.16.1")
@@ -38,6 +39,7 @@ dependencies: [
 
 Then add it to your target:
 
+<!-- example: skip -->
 ```swift
 .target(
     name: "App",
@@ -234,6 +236,10 @@ env.close()                           // finishes the open video
 
 MetroRunner and CarRacing also have live 3D views for SwiftUI, drawn with RealityKit. They are in a separate library, so apps that don't use them don't link RealityKit. Add the `GymnazoRealityKit` product to your target, then pass a new snapshot after every step:
 
+<!-- example
+import Gymnazo
+let env = try MetroRunner()
+-->
 ```swift
 import GymnazoRealityKit
 

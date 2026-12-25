@@ -39,6 +39,10 @@ The session's `callback` receives a ``PlayTransition`` after every step, with th
 
 ``PlayPlot`` keeps the last `horizon` values computed from each step, like Gymnasium's `PlayPlot`, and ``PlayPlotView`` charts them:
 
+<!-- example
+import SwiftUI
+let keys: [Set<Character>: MLXArray] = [["a"]: MLXArray(Int32(0))]
+-->
 ```swift
 let plot = PlayPlot(horizon: 200, names: ["reward"]) { [$0.reward] }
 let session = try PlaySession(

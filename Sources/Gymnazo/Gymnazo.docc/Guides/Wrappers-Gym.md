@@ -158,6 +158,10 @@ statsEnv.episodeCount  // Total episodes completed
 
 When an episode ends, the statistics are also added to the step's info dictionary under the `"episode"` key:
 
+<!-- example
+import Gymnazo
+var env = try await Gymnazo.make("CartPole")
+-->
 ```swift
 import MLX
 
@@ -290,6 +294,9 @@ pendulum = try pendulum.actionsDiscretized(bins: 9)  // Discrete(n: 9)
 
 ``RecordVideo``, ``HumanRendering``, ``AddRenderObservation`` and ``RenderCollection`` need an environment created with `renderMode: .rgbArray`. See <doc:Rendering-and-Video>.
 
+<!-- example
+let folder = URL.temporaryDirectory.appending(path: "videos")
+-->
 ```swift
 var env = try CartPole(renderMode: .rgbArray)
     .recordingVideo(to: folder, episodeTrigger: { $0 % 100 == 0 })
@@ -319,6 +326,9 @@ Order matters! In this example:
 
 Every `Env` has an `Env/unwrapped` property that returns the base environment:
 
+<!-- example
+var env = try await Gymnazo.make("CartPole")
+-->
 ```swift
 let baseEnv = env.unwrapped  // Returns the innermost, unwrapped environment
 ```
