@@ -93,6 +93,12 @@ public struct DQNConfig: Sendable, Codable {
     /// The learning target then leaves out the other actions as well. This has no effect in an
     /// environment that reports no mask.
     public let usesActionMasks: Bool
+    /// The number of steps of rewards that the learning target adds up before it estimates the rest.
+    ///
+    /// Larger values pass rewards back faster, but also learn from the random moves on the way. The
+    /// target uses fewer steps when the episode ends first. See
+    /// [Rainbow](https://arxiv.org/abs/1710.02298).
+    public let nSteps: Int
 
     /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
@@ -112,7 +118,8 @@ public struct DQNConfig: Sendable, Codable {
         handleTimeoutTermination: Bool = true,
         replayFrameStack: ReplayBuffer.Configuration.FrameStackConfig? = nil,
         doubleQ: Bool = false,
-        usesActionMasks: Bool = true
+        usesActionMasks: Bool = true,
+        nSteps: Int = 1
     ) {
         self.bufferSize = bufferSize
         self.learningStarts = learningStarts
@@ -131,6 +138,7 @@ public struct DQNConfig: Sendable, Codable {
         self.replayFrameStack = replayFrameStack
         self.doubleQ = doubleQ
         self.usesActionMasks = usesActionMasks
+        self.nSteps = nSteps
     }
 
     /// Decodes a configuration. Settings that an older checkpoint lacks get their default.
@@ -157,7 +165,8 @@ public struct DQNConfig: Sendable, Codable {
                 ReplayBuffer.Configuration.FrameStackConfig.self, forKey: .replayFrameStack),
             doubleQ: try container.decodeIfPresent(Bool.self, forKey: .doubleQ) ?? false,
             usesActionMasks: try container.decodeIfPresent(Bool.self, forKey: .usesActionMasks)
-                ?? true
+                ?? true,
+            nSteps: try container.decodeIfPresent(Int.self, forKey: .nSteps) ?? 1
         )
     }
 
@@ -170,6 +179,7 @@ public struct DQNConfig: Sendable, Codable {
         try requireSetting((0...1).contains(tau), "tau must be between 0 and 1, got \(tau).")
         try requireSetting(
             (0...1).contains(gamma), "gamma must be between 0 and 1, got \(gamma).")
+        try requireSetting(nSteps > 0, "nSteps must be positive, got \(nSteps).")
         if case .fixed(let steps) = gradientSteps {
             try requireSetting(
                 steps > 0,

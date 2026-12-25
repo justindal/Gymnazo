@@ -13,14 +13,18 @@ enum DQNMath {
         return initial + progress * (final - initial)
     }
 
+    /// The learning targets, with shape `[batch, 1]`. `discounts` replaces `gamma` with one
+    /// discount for each transition.
     static func target(
         rewards: MLXArray,
         dones: MLXArray,
         nextQ: MLXArray,
-        gamma: Float
+        gamma: Float,
+        discounts: MLXArray? = nil
     ) -> MLXArray {
-        rewards.expandedDimensions(axis: -1)
-            + (1 - dones.expandedDimensions(axis: -1)) * gamma * nextQ
+        let discount = discounts?.expandedDimensions(axis: -1) ?? MLXArray(gamma)
+        return rewards.expandedDimensions(axis: -1)
+            + (1 - dones.expandedDimensions(axis: -1)) * discount * nextQ
     }
 
     /// The value of the best next action, with shape `[batch, 1]`.
