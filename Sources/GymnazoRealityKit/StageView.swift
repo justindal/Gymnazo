@@ -1,3 +1,4 @@
+import MetalKit
 import RealityKit
 import SwiftUI
 
@@ -10,29 +11,45 @@ protocol Stage: AnyObject, Sendable {
 
     /// Holds everything in the scene, including its lights and camera.
     var root: Entity { get }
+    var camera: PerspectiveCamera { get }
     func show(_ snapshot: Snapshot)
 }
 
 /// A live view of a ``Stage``.
-struct StageView<Content: Stage>: View {
-    /// SwiftUI creates a new default value on every update, so the stage is only built when used.
+///
+/// It draws only when it has a new snapshot. `RealityView` draws all the time, which slows
+/// training on the same GPU.
+struct StageView<Content: Stage> {
+    let snapshot: Content.Snapshot
+
     @MainActor
-    private final class Storage {
-        lazy var stage = Content()
+    func makeCoordinator() -> StageRenderer<Content> {
+        StageRenderer()
     }
 
-    let snapshot: Content.Snapshot
-    @State private var storage = Storage()
-
-    var body: some View {
-        RealityView { content in
-            content.camera = .virtual
-            // The default surroundings are bright enough to wash out the colors.
-            if let outdoors = EnvironmentResource.outdoors { content.environment = .skybox(outdoors) }
-            content.add(storage.stage.root)
-            storage.stage.show(snapshot)
-        } update: { _ in
-            storage.stage.show(snapshot)
-        }
+    @MainActor
+    private func makeView(_ renderer: StageRenderer<Content>) -> MTKView {
+        let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
+        renderer.attach(to: view)
+        renderer.show(snapshot, in: view)
+        return view
     }
 }
+
+#if os(macOS)
+    extension StageView: NSViewRepresentable {
+        func makeNSView(context: Context) -> MTKView { makeView(context.coordinator) }
+
+        func updateNSView(_ view: MTKView, context: Context) {
+            context.coordinator.show(snapshot, in: view)
+        }
+    }
+#else
+    extension StageView: UIViewRepresentable {
+        func makeUIView(context: Context) -> MTKView { makeView(context.coordinator) }
+
+        func updateUIView(_ view: MTKView, context: Context) {
+            context.coordinator.show(snapshot, in: view)
+        }
+    }
+#endif
