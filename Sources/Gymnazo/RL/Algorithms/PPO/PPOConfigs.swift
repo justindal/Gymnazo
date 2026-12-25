@@ -1,19 +1,23 @@
 import Foundation
 
 /// Hyper-parameter configuration for ``PPO``.
+///
+/// Creating or loading a ``PPO`` agent throws ``GymnazoError/invalidConfiguration(_:)`` when a
+/// setting is out of range.
 public struct PPOConfig: Sendable, Codable, Equatable {
     /// Number of environment steps to collect per rollout before each update.
     public let nSteps: Int
-    /// Mini-batch size used when iterating over the rollout buffer.
+    /// Mini-batch size used when iterating over the rollout buffer. At least 2 with
+    /// ``normalizeAdvantage``.
     ///
     /// A rollout holds ``nSteps`` transitions per environment. A larger batch size uses all of them
     /// in one batch.
     public let batchSize: Int
     /// Number of optimization epochs per rollout.
     public let nEpochs: Int
-    /// Discount factor. Clamped to `[0, 1]`.
+    /// Discount factor, from 0 to 1.
     public let gamma: Double
-    /// GAE lambda for advantage estimation. Clamped to `[0, 1]`.
+    /// GAE lambda for advantage estimation, from 0 to 1.
     public let gaeLambda: Double
     /// PPO clipping coefficient for the surrogate objective.
     public let clipRange: Double
@@ -51,34 +55,55 @@ public struct PPOConfig: Sendable, Codable, Equatable {
         useSDE: Bool = false,
         sdeSampleFreq: Int = -1
     ) {
-        let safeNSteps = max(1, nSteps)
-        var safeBatchSize = max(1, batchSize)
-        if normalizeAdvantage && safeBatchSize < 2 {
-            safeBatchSize = 2
-        }
-
-        self.nSteps = safeNSteps
-        self.batchSize = safeBatchSize
-        self.nEpochs = max(1, nEpochs)
-        self.gamma = min(max(gamma, 0.0), 1.0)
-        self.gaeLambda = min(max(gaeLambda, 0.0), 1.0)
-        self.clipRange = max(0.0, clipRange)
-        if let clipRangeVf {
-            self.clipRangeVf = clipRangeVf > 0.0 ? clipRangeVf : nil
-        } else {
-            self.clipRangeVf = nil
-        }
+        self.nSteps = nSteps
+        self.batchSize = batchSize
+        self.nEpochs = nEpochs
+        self.gamma = gamma
+        self.gaeLambda = gaeLambda
+        self.clipRange = clipRange
+        self.clipRangeVf = clipRangeVf
         self.normalizeAdvantage = normalizeAdvantage
-        self.entCoef = max(0.0, entCoef)
-        self.vfCoef = max(0.0, vfCoef)
-        self.maxGradNorm = max(0.0, maxGradNorm)
-        if let targetKL {
-            self.targetKL = targetKL > 0.0 ? targetKL : nil
-        } else {
-            self.targetKL = nil
-        }
+        self.entCoef = entCoef
+        self.vfCoef = vfCoef
+        self.maxGradNorm = maxGradNorm
+        self.targetKL = targetKL
         self.useSDE = useSDE
-        self.sdeSampleFreq = useSDE ? (sdeSampleFreq > 0 ? sdeSampleFreq : -1) : -1
+        self.sdeSampleFreq = sdeSampleFreq
+    }
+
+    /// Throws when a setting would stop the process or keep the agent from training.
+    func validate() throws {
+        try requireSetting(nSteps > 0, "nSteps must be positive, got \(nSteps).")
+        try requireSetting(batchSize > 0, "batchSize must be positive, got \(batchSize).")
+        try requireSetting(
+            batchSize > 1 || !normalizeAdvantage,
+            "normalizeAdvantage needs a batchSize above 1. Turn it off to use a batchSize of 1.")
+        try requireSetting(nEpochs > 0, "nEpochs must be positive, got \(nEpochs).")
+        try requireSetting(
+            (0...1).contains(gamma), "gamma must be between 0 and 1, got \(gamma).")
+        try requireSetting(
+            (0...1).contains(gaeLambda), "gaeLambda must be between 0 and 1, got \(gaeLambda).")
+        try requireSetting(clipRange >= 0, "clipRange can't be negative, got \(clipRange).")
+        if let clipRangeVf {
+            try requireSetting(
+                clipRangeVf > 0,
+                "clipRangeVf must be positive, got \(clipRangeVf). Use nil to turn clipping off.")
+        }
+        try requireSetting(entCoef >= 0, "entCoef can't be negative, got \(entCoef).")
+        try requireSetting(vfCoef >= 0, "vfCoef can't be negative, got \(vfCoef).")
+        try requireSetting(
+            maxGradNorm >= 0,
+            "maxGradNorm can't be negative, got \(maxGradNorm). Use 0 to turn clipping off.")
+        if let targetKL {
+            try requireSetting(
+                targetKL > 0,
+                "targetKL must be positive, got \(targetKL). Use nil to turn early stopping off.")
+        }
+        if useSDE {
+            try requireSetting(
+                sdeSampleFreq > 0 || sdeSampleFreq == -1,
+                "sdeSampleFreq must be positive or -1, got \(sdeSampleFreq).")
+        }
     }
 }
 

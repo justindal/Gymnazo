@@ -84,6 +84,7 @@ public actor DQN: QueuedAgent {
             config: policyConfig,
             initializationSeed: seed
         )
+        try config.validate()
 
         self.env = env
         self.config = config
@@ -121,6 +122,7 @@ public actor DQN: QueuedAgent {
             config: policyConfig,
             initializationSeed: seed
         )
+        try config.validate()
 
         self.env = env
         self.config = config

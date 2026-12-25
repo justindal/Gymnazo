@@ -64,6 +64,7 @@ extension PPO {
         }
 
         let config = overrideConfig ?? checkpoint.ppoConfig ?? PPOConfig()
+        try config.validate()
         let policyConfig = checkpoint.ppoPolicyConfig ?? PPOPolicyConfig()
         let learningRate =
             overrideLearningRate ?? checkpoint.learningRateSchedule?.makeSchedule()
