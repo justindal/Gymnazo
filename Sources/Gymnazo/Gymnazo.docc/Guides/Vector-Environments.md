@@ -395,16 +395,14 @@ func trainWithVectorEnv() async throws {
     let env = try await Gymnazo.makeVec("CartPole", numEnvs: numEnvs)
 
     var observations = try env.reset(seed: 42).observations
-    var key = MLX.key(0)
-    let actionSpace = env.singleActionSpace as! Discrete
+    var generator = SeededGenerator(seed: 0)
+    let actionSpace = env.singleActionSpace
 
     for step in 0..<10000 {
         // Sample random actions for all environments
         var actions: [MLXArray] = []
         for _ in 0..<numEnvs {
-            let (newKey, sampleKey) = MLX.split(key: key)
-            key = newKey
-            actions.append(actionSpace.sample(key: sampleKey))
+            actions.append(actionSpace.sample(using: &generator))
         }
 
         // Step all environments

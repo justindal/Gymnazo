@@ -63,21 +63,18 @@ Interact with environments using the standard `reset()` and `step(_:)` methods:
 
 ```swift
 import Gymnazo
-import MLX
 
 var env = try await Gymnazo.make("CartPole")
 let reset = try env.reset()
 var observation = reset.obs
-var key = MLX.key(42)
+var generator = SeededGenerator(seed: 42)
 
 var totalReward = 0.0
 var done = false
 
 while !done {
     // Sample a random action (returns MLXArray)
-    let (newKey, actionKey) = MLX.split(key: key)
-    key = newKey
-    let action = env.actionSpace.sample(key: actionKey)
+    let action = env.actionSpace.sample(using: &generator)
 
     // Take a step
     let step = try env.step(action)
