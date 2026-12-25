@@ -12,55 +12,9 @@
         }
 
         public var body: some View {
-            Canvas { context, size in
-                let scaleX = size.width
-                let scaleY = size.height
-
-                context.fill(
-                    Path(CGRect(origin: .zero, size: size)),
-                    with: .color(Color(red: 0.48, green: 0.78, blue: 0.9))
-                )
-
-                for pipe in snapshot.pipes {
-                    let x = CGFloat(pipe.x - FlappyBirdModel.pipeWidth / 2) * scaleX
-                    let width = CGFloat(FlappyBirdModel.pipeWidth) * scaleX
-                    let gapBottom = CGFloat(pipe.gapY - FlappyBirdModel.gapHeight / 2)
-                    let gapTop = CGFloat(pipe.gapY + FlappyBirdModel.gapHeight / 2)
-                    let upperHeight = (1 - gapTop) * scaleY
-                    let lowerY = (1 - gapBottom) * scaleY
-
-                    context.fill(
-                        Path(CGRect(x: x, y: 0, width: width, height: upperHeight)),
-                        with: .color(.green)
-                    )
-                    context.fill(
-                        Path(CGRect(x: x, y: lowerY, width: width, height: size.height - lowerY)),
-                        with: .color(.green)
-                    )
-                }
-
-                let birdSize = CGSize(
-                    width: CGFloat(FlappyBirdModel.birdWidth) * scaleX,
-                    height: CGFloat(FlappyBirdModel.birdHeight) * scaleY
-                )
-                let birdOrigin = CGPoint(
-                    x: CGFloat(FlappyBirdModel.birdX) * scaleX - birdSize.width / 2,
-                    y: (1 - CGFloat(snapshot.birdY)) * scaleY - birdSize.height / 2
-                )
-                context.fill(
-                    Path(ellipseIn: CGRect(origin: birdOrigin, size: birdSize)),
-                    with: .color(.yellow)
-                )
-
-                context.draw(
-                    Text("Score: \(snapshot.score)")
-                        .font(.headline)
-                        .foregroundStyle(.primary),
-                    at: CGPoint(x: 16, y: 16),
-                    anchor: .topLeading
-                )
+            PosterCanvas(size: Poster.wide) { canvas in
+                Poster.draw(flappyBird: snapshot, on: canvas)
             }
-            .aspectRatio(3 / 2, contentMode: .fit)
             .accessibilityLabel("Flappy Bird environment, score \(snapshot.score)")
         }
     }

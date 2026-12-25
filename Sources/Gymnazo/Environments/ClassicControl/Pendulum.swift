@@ -246,89 +246,17 @@ public struct Pendulum: Env {
     public struct PendulumView: View {
         let snapshot: PendulumSnapshot?
 
-        private let viewSize: CGFloat = 400
-        private let pendulumLength: CGFloat = 150
-        private let bobRadius: CGFloat = 20
-        private let pivotRadius: CGFloat = 8
-
         /// Creates a view of `snapshot`, or of an empty scene when it is `nil`.
         public init(snapshot: PendulumSnapshot?) {
             self.snapshot = snapshot
         }
 
         public var body: some View {
-            Canvas { context, size in
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-
-                let rangePath = Path(
-                    ellipseIn: CGRect(
-                        x: center.x - pendulumLength,
-                        y: center.y - pendulumLength,
-                        width: pendulumLength * 2,
-                        height: pendulumLength * 2
-                    ))
-                context.stroke(rangePath, with: .color(.gray.opacity(0.3)), lineWidth: 1)
-
-                let theta = CGFloat(snapshot?.theta ?? Float.pi)
-
-                let bobX = center.x + pendulumLength * sin(theta)
-                let bobY = center.y - pendulumLength * cos(theta)
-                let bobCenter = CGPoint(x: bobX, y: bobY)
-
-                var rodPath = Path()
-                rodPath.move(to: center)
-                rodPath.addLine(to: bobCenter)
-                context.stroke(
-                    rodPath, with: .color(.brown), style: StrokeStyle(lineWidth: 6, lineCap: .round)
-                )
-
-                let bobRect = CGRect(
-                    x: bobCenter.x - bobRadius,
-                    y: bobCenter.y - bobRadius,
-                    width: bobRadius * 2,
-                    height: bobRadius * 2
-                )
-                context.fill(Path(ellipseIn: bobRect), with: .color(.red))
-                context.stroke(Path(ellipseIn: bobRect), with: .color(.gray), lineWidth: 2)
-
-                let pivotRect = CGRect(
-                    x: center.x - pivotRadius,
-                    y: center.y - pivotRadius,
-                    width: pivotRadius * 2,
-                    height: pivotRadius * 2
-                )
-                context.fill(Path(ellipseIn: pivotRect), with: .color(.gray))
-
-                if let torque = snapshot?.torque {
-                    let indicatorY = size.height - 30
-                    let indicatorWidth = CGFloat(abs(torque) / 2.0) * 100
-                    let indicatorColor: Color = torque > 0 ? .green : .orange
-
-                    let indicatorRect = CGRect(
-                        x: center.x - indicatorWidth / 2,
-                        y: indicatorY - 5,
-                        width: indicatorWidth,
-                        height: 10
-                    )
-                    context.fill(
-                        Path(roundedRect: indicatorRect, cornerRadius: 3),
-                        with: .color(indicatorColor))
-
-                    var arrowPath = Path()
-                    if torque > 0 {
-                        arrowPath.move(to: CGPoint(x: center.x + indicatorWidth / 2, y: indicatorY))
-                        arrowPath.addLine(
-                            to: CGPoint(x: center.x + indicatorWidth / 2 + 10, y: indicatorY))
-                    } else {
-                        arrowPath.move(to: CGPoint(x: center.x - indicatorWidth / 2, y: indicatorY))
-                        arrowPath.addLine(
-                            to: CGPoint(x: center.x - indicatorWidth / 2 - 10, y: indicatorY))
-                    }
-                    context.stroke(arrowPath, with: .color(indicatorColor), lineWidth: 3)
-                }
+            PosterCanvas(size: Poster.square) { canvas in
+                Poster.draw(pendulum: snapshot, on: canvas)
             }
-            .frame(width: viewSize, height: viewSize)
-            .background(Color.white)
+            .frame(width: Poster.square.width, height: Poster.square.height)
+            .accessibilityLabel("Pendulum environment")
         }
     }
 

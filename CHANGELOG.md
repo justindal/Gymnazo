@@ -2,6 +2,15 @@
 
 Changes in each release, newest first. Gymnazo follows semantic versioning; before 1.0, a minor release can change the public API.
 
+## Unreleased
+
+- feat: redraw the live views of 15 environments in a flat poster style. `rgb_array` frames and observations are unchanged
+
+### Behavior changes
+
+- `MountainCarView` and `AcrobotView` keep the proportions of their drawing instead of stretching to fill the space they are given
+- `MountainCarScene`, `AcrobotScene` and `LunarLanderScene` are deprecated, because the views no longer draw with SpriteKit
+
 ## [v0.17.0](https://github.com/justindal/Gymnazo/compare/v0.16.2...v0.17.0) (2026-12-25)
 
 - feat: add optional mujoco package with inverted pendulum ([#86](https://github.com/justindal/Gymnazo/pull/86))

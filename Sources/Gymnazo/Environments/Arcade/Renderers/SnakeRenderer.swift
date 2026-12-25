@@ -12,59 +12,10 @@
         }
 
         public var body: some View {
-            Canvas { context, size in
-                let cellWidth = size.width / CGFloat(snapshot.columns)
-                let cellHeight = size.height / CGFloat(snapshot.rows)
-
-                context.fill(
-                    Path(CGRect(origin: .zero, size: size)),
-                    with: .color(Color(red: 0.06, green: 0.08, blue: 0.07))
-                )
-
-                for (index, cell) in snapshot.body.enumerated() {
-                    let rect = cellRect(
-                        cell,
-                        cellWidth: cellWidth,
-                        cellHeight: cellHeight
-                    ).insetBy(dx: 1.5, dy: 1.5)
-                    context.fill(
-                        Path(roundedRect: rect, cornerRadius: 4),
-                        with: .color(index == 0 ? .mint : .green)
-                    )
-                }
-
-                if let food = snapshot.food {
-                    let rect = cellRect(
-                        food,
-                        cellWidth: cellWidth,
-                        cellHeight: cellHeight
-                    ).insetBy(dx: cellWidth * 0.18, dy: cellHeight * 0.18)
-                    context.fill(Path(ellipseIn: rect), with: .color(.red))
-                }
-
-                context.draw(
-                    Text("Score: \(snapshot.score)")
-                        .font(.headline)
-                        .foregroundStyle(.white),
-                    at: CGPoint(x: 12, y: 12),
-                    anchor: .topLeading
-                )
+            PosterCanvas(size: Poster.square) { canvas in
+                Poster.draw(snake: snapshot, on: canvas)
             }
-            .aspectRatio(1, contentMode: .fit)
             .accessibilityLabel("Snake environment, score \(snapshot.score)")
-        }
-
-        private func cellRect(
-            _ cell: SnakeCell,
-            cellWidth: CGFloat,
-            cellHeight: CGFloat
-        ) -> CGRect {
-            CGRect(
-                x: CGFloat(cell.x) * cellWidth,
-                y: CGFloat(snapshot.rows - 1 - cell.y) * cellHeight,
-                width: cellWidth,
-                height: cellHeight
-            )
         }
     }
 #endif

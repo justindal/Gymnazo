@@ -363,7 +363,6 @@ public struct AcrobotSnapshot: Sendable, Equatable {
     /// A SwiftUI view that draws an Acrobot snapshot.
     public struct AcrobotView: View {
         let snapshot: AcrobotSnapshot
-        @State private var scene = AcrobotScene()
 
         /// Creates a view of `snapshot`.
         public init(snapshot: AcrobotSnapshot) {
@@ -371,27 +370,15 @@ public struct AcrobotSnapshot: Sendable, Equatable {
         }
 
         public var body: some View {
-            if #available(iOS 17.0, macOS 14.0, *) {
-                GeometryReader { geometry in
-                    SpriteView(scene: scene)
-                        .onChange(of: snapshot) {
-                            scene.updateSnapshot(snapshot)
-                        }
-                        .onChange(of: geometry.size) {
-                            scene.resize(to: geometry.size)
-                        }
-                        .onAppear {
-                            scene.resize(to: geometry.size)
-                            scene.updateSnapshot(snapshot)
-                        }
-                }
-            } else {
-                SwiftUI.Text("Unsupported")
+            PosterCanvas(size: Poster.acrobotSize) { canvas in
+                Poster.draw(acrobot: snapshot, on: canvas)
             }
+            .accessibilityLabel("Acrobot environment")
         }
     }
 
-    /// The SpriteKit scene behind ``AcrobotView``.
+    /// A SpriteKit scene that draws an Acrobot snapshot.
+    @available(*, deprecated, message: "Use AcrobotView, which no longer draws with SpriteKit.")
     public class AcrobotScene: SKScene {
         var snapshot: AcrobotSnapshot = .zero
 

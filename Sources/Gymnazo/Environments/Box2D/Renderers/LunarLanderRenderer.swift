@@ -8,7 +8,6 @@
     /// A SwiftUI view that draws a LunarLander snapshot.
     public struct LunarLanderView: View {
         let snapshot: LunarLanderSnapshot
-        @State private var scene = LunarLanderScene()
 
         /// Creates a view of `snapshot`.
         public init(snapshot: LunarLanderSnapshot) {
@@ -16,26 +15,15 @@
         }
 
         public var body: some View {
-            if #available(iOS 17.0, macOS 14.0, tvOS 17.0, *) {
-                GeometryReader { geometry in
-                    SpriteView(scene: scene)
-                        .onChange(of: snapshot) {
-                            scene.updateSnapshot(snapshot)
-                        }
-                        .onAppear {
-                            scene.size = geometry.size
-                            scene.updateSnapshot(snapshot)
-                        }
-                }
-                .aspectRatio(600 / 400, contentMode: .fit)
-            } else {
-                SwiftUI.Text("LunarLander rendering requires iOS 17+ / macOS 14+")
-                    .foregroundColor(.secondary)
+            PosterCanvas(size: Poster.wide) { canvas in
+                Poster.draw(lunarLander: snapshot, on: canvas)
             }
+            .accessibilityLabel("LunarLander environment")
         }
     }
 
-    /// The SpriteKit scene behind ``LunarLanderView``.
+    /// A SpriteKit scene that draws a LunarLander snapshot.
+    @available(*, deprecated, message: "Use LunarLanderView, which no longer draws with SpriteKit.")
     public class LunarLanderScene: SKScene {
         private var snapshot: LunarLanderSnapshot = .zero
 

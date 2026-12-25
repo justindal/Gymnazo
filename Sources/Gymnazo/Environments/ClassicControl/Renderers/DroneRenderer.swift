@@ -83,17 +83,9 @@
         }
 
         public var body: some View {
-            let frame = DroneRenderer.frameSize
-            Canvas { context, size in
-                context.scaleBy(x: size.width / frame.width, y: size.height / frame.height)
-                context.withCGContext { cgContext in
-                    DroneRenderer.draw(
-                        snapshot,
-                        on: FrameCanvas(context: cgContext, size: frame, origin: .topLeft)
-                    )
-                }
+            PosterCanvas(size: Poster.droneSize) { canvas in
+                Poster.draw(drone: snapshot, on: canvas)
             }
-            .aspectRatio(1, contentMode: .fit)
             .accessibilityLabel("Drone environment")
         }
     }

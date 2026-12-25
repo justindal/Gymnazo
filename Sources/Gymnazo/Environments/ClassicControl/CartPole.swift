@@ -1,9 +1,5 @@
 import Foundation
 import MLX
-import SpriteKit
-#if canImport(_SpriteKit_SwiftUI)
-    import _SpriteKit_SwiftUI
-#endif
 
 #if canImport(SwiftUI)
     import SwiftUI
@@ -279,7 +275,8 @@ public struct CartPole: Env {
                 return nil
             #endif
         case .rgbArray:
-            return .frame(ClassicControlImageRenderer.image(cartPole: currentSnapshot, poleLength: length))
+            return .frame(
+                ClassicControlImageRenderer.image(cartPole: currentSnapshot, poleLength: length))
         case .ansi, .statePixels, .rgbArrayList, .depthArray, .depthArrayList:
             return nil
         }
@@ -307,11 +304,10 @@ public struct CartPoleSnapshot: Sendable, Equatable {
     public static let zero = CartPoleSnapshot(x: 0, theta: 0, x_threshold: 2.4)
 }
 
-#if canImport(SwiftUI) && canImport(SpriteKit)
+#if canImport(SwiftUI)
     /// A SwiftUI view that draws a CartPole snapshot.
     public struct CartPoleView: View {
         let snapshot: CartPoleSnapshot
-        @State private var scene = CartPoleScene()
 
         /// Creates a view of `snapshot`.
         public init(snapshot: CartPoleSnapshot) {
@@ -319,82 +315,11 @@ public struct CartPoleSnapshot: Sendable, Equatable {
         }
 
         public var body: some View {
-            if #available(iOS 17.0, *) {
-                SpriteView(scene: scene)
-                    .frame(minWidth: 400, minHeight: 300)
-                    .onChange(of: snapshot) {
-                        scene.updateSnapshot(snapshot)
-                    }
-                    .onAppear {
-                        scene.updateSnapshot(snapshot)
-                    }
-            } else {
+            PosterCanvas(size: Poster.wide) { canvas in
+                Poster.draw(cartPole: snapshot, on: canvas)
             }
-        }
-    }
-
-    class CartPoleScene: SKScene {
-        var snapshot: CartPoleSnapshot = .zero
-
-        private let cart = SKShapeNode(rectOf: CGSize(width: 50, height: 30))
-        private let pole = SKShapeNode(rectOf: CGSize(width: 10, height: 100))
-        private let axle = SKShapeNode(circleOfRadius: 5)
-        private let track = SKShapeNode(rectOf: CGSize(width: 600, height: 2))
-
-        override init(size: CGSize = CGSize(width: 600, height: 400)) {
-            super.init(size: size)
-            self.scaleMode = .aspectFit
-            self.backgroundColor = .white
-        }
-
-        required init?(coder aDecoder: NSCoder) {
-            return nil
-        }
-
-        func updateSnapshot(_ newSnapshot: CartPoleSnapshot) {
-            self.snapshot = newSnapshot
-            updatePositions()
-        }
-
-        override func didMove(to view: SKView) {
-            setupScene()
-            updatePositions()
-        }
-
-        private func setupScene() {
-            track.fillColor = .black
-            track.strokeColor = .black
-            track.position = CGPoint(x: size.width / 2, y: 100)
-            addChild(track)
-
-            cart.fillColor = .black
-            cart.strokeColor = .black
-            addChild(cart)
-
-            pole.fillColor = .brown
-            pole.strokeColor = .brown
-            let polePath = CGMutablePath()
-            polePath.addRect(CGRect(x: -5, y: 0, width: 10, height: 100))
-            pole.path = polePath
-            addChild(pole)
-
-            axle.fillColor = .cyan
-            axle.strokeColor = .cyan
-            addChild(axle)
-        }
-
-        private func updatePositions() {
-            let worldWidth = Float(snapshot.x_threshold * 2)
-            let scale = Float(size.width) / worldWidth
-
-            let cartX = Float(size.width) / 2 + snapshot.x * scale
-            let cartY: Float = 100
-
-            cart.position = CGPoint(x: Double(cartX), y: Double(cartY))
-            pole.position = CGPoint(x: Double(cartX), y: Double(cartY))
-            axle.position = CGPoint(x: Double(cartX), y: Double(cartY))
-
-            pole.zRotation = CGFloat(-snapshot.theta)
+            .frame(minWidth: 400, minHeight: 300)
+            .accessibilityLabel("CartPole environment")
         }
     }
 #endif

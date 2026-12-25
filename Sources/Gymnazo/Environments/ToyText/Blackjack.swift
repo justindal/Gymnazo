@@ -407,18 +407,14 @@ public final class Blackjack: Env {
         }
 
         public var body: some View {
-            Canvas { context, size in
-                context.withCGContext { cgContext in
-                    ToyTextImageRenderer.draw(
-                        blackjack: snapshot,
-                        on: FrameCanvas(context: cgContext, size: size, origin: .topLeft)
-                    )
-                }
+            PosterCanvas(size: ToyTextImageRenderer.blackjackSize) { canvas in
+                Poster.draw(blackjack: snapshot, on: canvas)
             }
             .frame(
                 width: ToyTextImageRenderer.blackjackSize.width,
                 height: ToyTextImageRenderer.blackjackSize.height
             )
+            .accessibilityLabel("Blackjack environment")
         }
     }
 #endif

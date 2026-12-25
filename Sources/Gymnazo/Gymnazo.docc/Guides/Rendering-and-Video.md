@@ -17,7 +17,9 @@ let pixels = frame?.toMLXArray()         // [400, 600, 3] uint8
 
 `render_mode` accepts a ``RenderMode`` or Gymnasium's string (`"human"`, `"rgb_array"`, `"ansi"`).
 
-Frame sizes follow Gymnasium where the environment exists there: 600 × 400 for CartPole, MountainCar and LunarLander, and 500 × 500 for Acrobot and Pendulum. Toy text frames reuse Gymnazo's SwiftUI layouts, so their sizes differ from Gymnasium's sprite renders. The SwiftUI views and the `rgb_array` frames share the same drawing code.
+Frame sizes follow Gymnasium where the environment exists there: 600 × 400 for CartPole, MountainCar and LunarLander, and 500 × 500 for Acrobot and Pendulum. Toy text frames have sizes of their own, which differ from Gymnasium's sprite renders.
+
+The SwiftUI views, such as ``CartPoleView``, are for people to watch and have their own drawings. They look different from the `rgb_array` frames, which stay plain so that recordings and pixel observations don't change when a view does. ``CarRacingView`` is the exception: it shares its drawing with the frames.
 
 ## Recording Video
 
