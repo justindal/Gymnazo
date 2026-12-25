@@ -51,8 +51,15 @@ public actor DQN: QueuedAgent {
     private(set) var isSessionRunning = false
     var callbackRunner: CallbackRunner?
     var gradientRounds = GradientRounds()
+    private var priorityUpdates: [PriorityUpdate] = []
     private var explorationGenerator: SeededGenerator
     private var compiledStep: (([MLXArray]) -> [MLXArray])?
+
+    /// The errors of a gradient step, which become the priorities of its transitions.
+    private struct PriorityUpdate {
+        let transitions: [Int]
+        let errors: MLXArray
+    }
 
     /// Creates a DQN agent bound to an environment.
     ///
@@ -468,7 +475,10 @@ public actor DQN: QueuedAgent {
 
     /// Creates the replay buffer if there is none, and starts a run in it.
     func setupBuffer(numEnvs: Int = 1) throws {
-        defer { buffer?.beginRun(numEnvs: numEnvs) }
+        defer {
+            buffer?.beginRun(numEnvs: numEnvs)
+            buffer?.prioritize(config.prioritizedReplay)
+        }
         guard buffer == nil else { return }
         let bufferConfig = ReplayBuffer.Configuration(
             bufferSize: config.bufferSize,
@@ -491,6 +501,7 @@ public actor DQN: QueuedAgent {
         }
         isSessionRunning = true
         gradientRounds = GradientRounds()
+        priorityUpdates = []
     }
 
     func endSession() {
@@ -549,7 +560,7 @@ public actor DQN: QueuedAgent {
         batchSize: Int,
         callbacks: LearnCallbacks?
     ) async throws -> Bool {
-        guard var buf = buffer, buf.count >= batchSize else { return false }
+        guard let count = buffer?.count, count >= batchSize else { return false }
 
         await callbacks?.onPhase?(compiledStep == nil ? .compiling : .updating)
         callbackRunner?.collectionEnded()
@@ -557,6 +568,8 @@ public actor DQN: QueuedAgent {
         optimizer.learningRate = lr
 
         let step = buildCompiledStep()
+        let beta =
+            config.prioritizedReplay?.beta(progressRemaining: progressRemaining) ?? 1
 
         var lossArrays: [MLXArray] = []
         var tdArrays: [MLXArray] = []
@@ -567,14 +580,23 @@ public actor DQN: QueuedAgent {
 
         for _ in 0..<gradientSteps {
             try Task.checkCancellation()
-            let batch = try buf.sample(
-                batchSize, steps: config.nSteps, gamma: Float(config.gamma))
+            // Sampling from a copy of the buffer would copy all of its priorities.
+            guard
+                let batch = try buffer?.sample(
+                    batchSize, steps: config.nSteps, gamma: Float(config.gamma), beta: beta)
+            else { break }
 
             var inputs = [batch.obs, batch.actions, batch.nextObs, batch.rewards, batch.dones]
             if let discounts = batch.discounts { inputs.append(discounts) }
+            if let weights = batch.weights { inputs.append(weights) }
             if config.usesActionMasks, let masks = batch.nextActionMasks { inputs.append(masks) }
             let values = step(inputs)
             try gradientRounds.start([values, policy, optimizer], loss: values[0])
+            if config.prioritizedReplay != nil {
+                priorityUpdates.append(
+                    PriorityUpdate(transitions: batch.transitions, errors: values[3]))
+                applyPriorityUpdates(keeping: GradientRounds.maxRunningSteps)
+            }
 
             lossArrays.append(values[0])
             tdArrays.append(values[1])
@@ -582,7 +604,6 @@ public actor DQN: QueuedAgent {
 
             self.gradientSteps += 1
         }
-        buffer = buf
 
         await callbacks?.onPhase?(.collecting)
         callbackRunner?.collectionStarted()
@@ -600,6 +621,22 @@ public actor DQN: QueuedAgent {
         return true
     }
 
+    /// Applies the errors of all but the latest `count` gradient steps.
+    ///
+    /// Reading the errors of a step waits for it. Keeping as many as may still be running costs no
+    /// time, and always keeping the same number makes training repeatable.
+    private func applyPriorityUpdates(keeping count: Int) {
+        while priorityUpdates.count > count {
+            let update = priorityUpdates.removeFirst()
+            buffer?.updatePriorities(
+                of: update.transitions, errors: update.errors.asArray(Float.self))
+        }
+    }
+
+    func gradientStepsFinished() {
+        applyPriorityUpdates(keeping: 0)
+    }
+
     private func buildCompiledStep() -> ([MLXArray]) -> [MLXArray] {
         if let step = compiledStep { return step }
 
@@ -607,16 +644,19 @@ public actor DQN: QueuedAgent {
         let maxGradNorm = config.maxGradNorm.map { Float($0) }
         let doubleQ = config.doubleQ
         let hasDiscounts = config.nSteps > 1
+        let hasWeights = config.prioritizedReplay != nil
         let p = policy
         let t = targetPolicy
         let opt = optimizer
 
         let qNetVG = valueAndGrad(model: p) {
             (model: DQNPolicy, args: [MLXArray]) -> [MLXArray] in
-            let (loss, meanAbsTD, meanQ) = DQN.qNetLossAndMetrics(
-                model, obs: args[0], actions: args[1], targetQ: args[2]
+            let (loss, absTD, meanQ) = DQN.qNetLossAndMetrics(
+                model, obs: args[0], actions: args[1], targetQ: args[2],
+                weights: hasWeights ? args[3] : nil
             )
-            return [loss, MLX.stopGradient(meanAbsTD), MLX.stopGradient(meanQ)]
+            let metrics = [MLX.mean(absTD), meanQ] + (hasWeights ? [absTD] : [])
+            return [loss] + metrics.map { MLX.stopGradient($0) }
         }
 
         t.setTrainingMode(false)
@@ -630,6 +670,7 @@ public actor DQN: QueuedAgent {
             let dones = args[4]
             var optional = args.dropFirst(5)
             let discounts = hasDiscounts ? optional.popFirst() : nil
+            let weights = hasWeights ? optional.popFirst() : nil
             let nextActionMasks = optional.popFirst()
 
             let targetQValues = DQN.computeTargetQ(
@@ -639,7 +680,8 @@ public actor DQN: QueuedAgent {
             )
             let detachedTargetQ = MLX.stopGradient(targetQValues)
 
-            var (values, grads) = qNetVG(p, [obs, actions, detachedTargetQ])
+            var (values, grads) = qNetVG(
+                p, [obs, actions, detachedTargetQ] + (weights.map { [$0] } ?? []))
 
             if let maxGradNorm {
                 grads = DQN.clipGradients(grads, maxNorm: maxGradNorm)
@@ -695,15 +737,13 @@ public actor DQN: QueuedAgent {
         _ qNet: DQNPolicy,
         obs: MLXArray,
         actions: MLXArray,
-        targetQ: MLXArray
-    ) -> (loss: MLXArray, tdError: MLXArray, meanQ: MLXArray) {
+        targetQ: MLXArray,
+        weights: MLXArray?
+    ) -> (loss: MLXArray, absTD: MLXArray, meanQ: MLXArray) {
         let qValues = qNet(obs: obs)
         let selectedQ = DQNMath.selectedQ(qValues, actions: actions)
-        let td = selectedQ - targetQ
-        let loss = DQNMath.loss(selectedQ: selectedQ, targetQ: targetQ)
-        let meanAbsTD = MLX.mean(MLX.abs(td))
-        let meanQ = MLX.mean(qValues)
-        return (loss, meanAbsTD, meanQ)
+        let loss = DQNMath.loss(selectedQ: selectedQ, targetQ: targetQ, weights: weights)
+        return (loss, MLX.abs(selectedQ - targetQ), MLX.mean(qValues))
     }
 
     private static func clipGradients(_ gradients: ModuleParameters, maxNorm: Float)

@@ -10,6 +10,7 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 - feat: follow action masks in dqn
 - fix: keep episodes apart in the replay buffer when training stops and resumes
 - feat: add n-step returns to dqn, off by default
+- feat: add prioritized replay to dqn, off by default
 - feat: add falling blocks environment
 - feat: add minesweeper environment
 - feat: follow action masks in ppo

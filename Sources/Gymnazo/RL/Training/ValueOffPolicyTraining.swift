@@ -23,12 +23,15 @@ protocol ValueOffPolicyTraining: VectorLearner {
     func resetValueNoise(dones: [Bool])
     /// Called after each frame, before any training, with the number of new transitions.
     func collectedTransitions(_ count: Int) throws
+    /// Called at the end of training, after the last gradient step.
+    func gradientStepsFinished()
     func trainValues(gradientSteps: Int, batchSize: Int, callbacks: LearnCallbacks?) async throws
         -> Bool
 }
 
 extension ValueOffPolicyTraining {
     func collectedTransitions(_ count: Int) throws {}
+    func gradientStepsFinished() {}
 
     func reportTraining(_ metrics: [String: Double]?, callbacks: LearnCallbacks?) async {
         guard let metrics else { return }
@@ -38,7 +41,9 @@ extension ValueOffPolicyTraining {
 
     /// Waits for the gradient steps that are still running and reports the last round.
     func finishGradientRounds(callbacks: LearnCallbacks?) async throws {
-        await reportTraining(try gradientRounds.finish(), callbacks: callbacks)
+        let metrics = try gradientRounds.finish()
+        gradientStepsFinished()
+        await reportTraining(metrics, callbacks: callbacks)
     }
 
     func train<Vector: TrainingVector>(

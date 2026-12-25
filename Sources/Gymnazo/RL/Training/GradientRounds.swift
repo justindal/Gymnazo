@@ -6,7 +6,7 @@ import MLX
 /// round's metrics waits as well, so each round is reported when the next one has been started.
 struct GradientRounds {
     /// Two steps keep the GPU busy. More would hold their memory for no gain.
-    private static let maxRunningSteps = 2
+    static let maxRunningSteps = 2
 
     private var runningLosses: [MLXArray] = []
     private var unreported: (() -> [String: Double])?
