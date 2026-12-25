@@ -350,27 +350,15 @@ private func flattenToBox(space: any Space, sample: Any) throws -> MLXArray {
                 actual: sample
             )
         }
-        let nvec = multiDiscrete.nvec.asType(.int32).asArray(Int32.self).map { Int($0) }
-        let xs = x.asType(.int32).reshaped([-1]).asArray(Int32.self).map { Int($0) }
-        guard xs.count == nvec.count else {
+        let count = multiDiscrete.nvec.size
+        guard x.size == count else {
             throw GymnazoError.invalidSampleCount(
                 operation: "flattenToBox.multiDiscrete",
-                expected: nvec.count,
-                actual: xs.count
+                expected: count,
+                actual: x.size
             )
         }
-
-        var out: [Float] = []
-        out.reserveCapacity(nvec.reduce(0, +))
-
-        for i in 0..<nvec.count {
-            let n = nvec[i]
-            let v = xs[i]
-            for j in 0..<n {
-                out.append(j == v ? 1 : 0)
-            }
-        }
-        return MLXArray(out).asType(.float32)
+        return oneHot(x, space: multiDiscrete, rows: 1).reshaped([-1])
     }
 
     if space is MultiBinary {
@@ -504,25 +492,7 @@ private func unflattenFromBox(space: any Space, flat: MLXArray) throws -> Any {
     }
 
     if let multiDiscrete = space as? MultiDiscrete {
-        let nvec = multiDiscrete.nvec.asType(.int32).asArray(Int32.self).map { Int($0) }
-        let vals = flat.asType(.float32).reshaped([-1]).asArray(Float.self)
-        var out: [Int32] = []
-        out.reserveCapacity(nvec.count)
-        var offset = 0
-        for n in nvec {
-            var best = 0
-            var bestV = -Float.infinity
-            for j in 0..<n {
-                let v = vals[offset + j]
-                if v > bestV {
-                    bestV = v
-                    best = j
-                }
-            }
-            out.append(Int32(best))
-            offset += n
-        }
-        return MLXArray(out).asType(.int32)
+        return categories(flat, space: multiDiscrete, rows: 1).reshaped(multiDiscrete.nvec.shape)
     }
 
     if let multiBinary = space as? MultiBinary {
@@ -621,28 +591,7 @@ private func flattenSequence(space: any Space, sample: SequenceSample) throws ->
     }
 
     if let md = elementSpace as? MultiDiscrete {
-        let nvec = md.nvec.asType(.int32).asArray(Int32.self).map { Int($0) }
-        let cols = nvec.count
-        let total = nvec.reduce(0, +)
-
-        let xs = sample.values.asType(.int32).reshaped([seq.maxLength * cols]).asArray(Int32.self)
-            .map { Int($0) }
-        var out = [Float](repeating: 0, count: seq.maxLength * total)
-
-        for i in 0..<seq.maxLength {
-            var outOffset = i * total
-            let inOffset = i * cols
-            for j in 0..<cols {
-                let n = nvec[j]
-                let v = xs[inOffset + j]
-                if v >= 0 && v < n {
-                    out[outOffset + v] = 1
-                }
-                outOffset += n
-            }
-        }
-
-        let values = MLXArray(out).asType(.float32).reshaped([seq.maxLength, total])
+        let values = oneHot(sample.values, space: md, rows: seq.maxLength)
         return SequenceSample(values: values, mask: sample.mask)
     }
 
@@ -675,39 +624,54 @@ private func unflattenSequence(space: any AnySequenceSpace, flattened: SequenceS
     }
 
     if let md = elementSpace as? MultiDiscrete {
-        let nvec = md.nvec.asType(.int32).asArray(Int32.self).map { Int($0) }
-        let cols = nvec.count
-        let total = nvec.reduce(0, +)
-
-        let vals = flattened.values.asType(.float32).reshaped([space.maxLength * total]).asArray(
-            Float.self)
-        var out: [Int32] = []
-        out.reserveCapacity(space.maxLength * cols)
-
-        for i in 0..<space.maxLength {
-            var offset = i * total
-            for n in nvec {
-                var best = 0
-                var bestV = -Float.infinity
-                for j in 0..<n {
-                    let v = vals[offset + j]
-                    if v > bestV {
-                        bestV = v
-                        best = j
-                    }
-                }
-                out.append(Int32(best))
-                offset += n
-            }
-        }
-
-        let values = MLXArray(out).asType(.int32).reshaped([space.maxLength, cols])
+        let values = categories(flattened.values, space: md, rows: space.maxLength)
         return SequenceSample(values: values, mask: flattened.mask)
     }
 
     let elementShape = elementSpace.shape ?? []
     let values = flattened.values.asType(.float32).reshaped([space.maxLength] + elementShape)
     return SequenceSample(values: values, mask: flattened.mask)
+}
+
+/// One-hot encodes samples of `space`, giving `[rows, sum of nvec]`.
+///
+/// A value outside its range gets all zeros.
+private func oneHot(_ samples: MLXArray, space: MultiDiscrete, rows: Int) -> MLXArray {
+    let counts = space.nvec.asType(.int32).asArray(Int32.self).map(Int.init)
+    let starts = space.start.asType(.int32).asArray(Int32.self).map(Int.init)
+    let values = samples.asType(.int32).reshaped([-1]).asArray(Int32.self).map(Int.init)
+    let width = counts.reduce(0, +)
+    var encoded = [Float](repeating: 0, count: rows * width)
+    var offset = 0
+    for row in 0..<rows {
+        for column in counts.indices {
+            let index = values[row * counts.count + column] - starts[column]
+            if index >= 0 && index < counts[column] { encoded[offset + index] = 1 }
+            offset += counts[column]
+        }
+    }
+    return MLXArray(encoded).reshaped([rows, width])
+}
+
+/// Undoes ``oneHot(_:space:rows:)`` by taking the largest entry of each group.
+private func categories(_ encoded: MLXArray, space: MultiDiscrete, rows: Int) -> MLXArray {
+    let counts = space.nvec.asType(.int32).asArray(Int32.self).map(Int.init)
+    let starts = space.start.asType(.int32).asArray(Int32.self)
+    let values = encoded.asType(.float32).reshaped([-1]).asArray(Float.self)
+    var samples: [Int32] = []
+    samples.reserveCapacity(rows * counts.count)
+    var offset = 0
+    for _ in 0..<rows {
+        for column in counts.indices {
+            var best = 0
+            for index in 0..<counts[column] where values[offset + index] > values[offset + best] {
+                best = index
+            }
+            samples.append(starts[column] + Int32(best))
+            offset += counts[column]
+        }
+    }
+    return MLXArray(samples).reshaped([rows, counts.count])
 }
 
 private func flattenGraph(space: any Space, sample: GraphSample) throws -> GraphSample {
@@ -785,27 +749,7 @@ private func flattenGraphValues(space: any TensorSpace, values: MLXArray, count:
     }
 
     if let md = space as? MultiDiscrete {
-        let nvec = md.nvec.asType(.int32).asArray(Int32.self).map { Int($0) }
-        let cols = nvec.count
-        let total = nvec.reduce(0, +)
-
-        let xs = values.asType(.int32).reshaped([count * cols]).asArray(Int32.self).map { Int($0) }
-        var out = [Float](repeating: 0, count: count * total)
-
-        for i in 0..<count {
-            var outOffset = i * total
-            let inOffset = i * cols
-            for j in 0..<cols {
-                let n = nvec[j]
-                let v = xs[inOffset + j]
-                if v >= 0 && v < n {
-                    out[outOffset + v] = 1
-                }
-                outOffset += n
-            }
-        }
-
-        return MLXArray(out).asType(.float32).reshaped([count, total])
+        return oneHot(values, space: md, rows: count)
     }
 
     let elementShape = space.shape ?? []
@@ -844,32 +788,7 @@ private func unflattenGraphValues(space: any TensorSpace, values: MLXArray, coun
     }
 
     if let md = space as? MultiDiscrete {
-        let nvec = md.nvec.asType(.int32).asArray(Int32.self).map { Int($0) }
-        let cols = nvec.count
-        let total = nvec.reduce(0, +)
-
-        let vals = values.asType(.float32).reshaped([count * total]).asArray(Float.self)
-        var out: [Int32] = []
-        out.reserveCapacity(count * cols)
-
-        for i in 0..<count {
-            var offset = i * total
-            for n in nvec {
-                var best = 0
-                var bestV = -Float.infinity
-                for j in 0..<n {
-                    let v = vals[offset + j]
-                    if v > bestV {
-                        bestV = v
-                        best = j
-                    }
-                }
-                out.append(Int32(best))
-                offset += n
-            }
-        }
-
-        return MLXArray(out).asType(.int32).reshaped([count, cols])
+        return categories(values, space: md, rows: count)
     }
 
     let elementShape = space.shape ?? []
