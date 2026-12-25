@@ -215,7 +215,7 @@ var env = try await Gymnazo.make(
 )
 ```
 
-See the [documentation](https://swiftpackageindex.com/justindal/gymnazo/main/documentation/gymnazo/creating-environments#Registering-a-custom-environment) to learn more about the included environments and how to register custom environments.
+See the [documentation](https://swiftpackageindex.com/justindal/gymnazo/main/documentation/gymnazo/creating-environments#Writing-your-own-environment) to learn more about the included environments and how to register custom environments.
 
 ## Rendering & Video
 

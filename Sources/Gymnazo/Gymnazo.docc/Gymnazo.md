@@ -76,6 +76,7 @@ Gymnazo provides a collection of environments and utilities for developing and t
 ### Typed Values
 
 - ``ValueEnvironment``
+- ``ValueEnvAdapter``
 - ``ValueSpace``
 - ``SpaceValue``
 - ``AnyValueEnvironment``
