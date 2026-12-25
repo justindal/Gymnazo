@@ -33,7 +33,7 @@ Add Gymnazo to your `Package.swift`:
 <!-- example: skip -->
 ```swift
 dependencies: [
-    .package(url: "https://github.com/justindal/Gymnazo.git", from: "0.17.0")
+    .package(url: "https://github.com/justindal/Gymnazo.git", from: "0.18.0")
 ]
 ```
 
