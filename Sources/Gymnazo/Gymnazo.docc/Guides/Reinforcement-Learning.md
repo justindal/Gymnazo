@@ -74,6 +74,8 @@ Creating or loading a DQN or PPO agent throws ``GymnazoError/invalidConfiguratio
 
 `Discrete` and `MultiDiscrete` observations, such as FrozenLake's, are one-hot encoded before they reach the network. This applies to every deep RL algorithm.
 
+To replace the layers that read observations with your own, see <doc:Custom-Networks>.
+
 Agents count discrete actions from 0, so an action space with another `start` throws. Use a space that starts at 0, and add the start in your environment's `step`.
 
 `Dict`, `Tuple` and `OneOf` observations have to be flattened to one vector first, or creating the agent throws. ``TabularAgent`` takes a `Tuple` of `Discrete` spaces as it is:
@@ -431,6 +433,7 @@ await evaluationEnvs.setUpdateRunningMean(false)
 - ``Model``
 - ``Policy``
 - ``FeaturesExtractor``
+- ``FeaturesExtractorRegistry``
 - ``Distribution``
 
 ### Networks
@@ -440,6 +443,7 @@ await evaluationEnvs.setUpdateRunningMean(false)
 - ``CombinedExtractor``
 - ``MLPExtractor``
 - ``NetArch``
+- ``FeaturesExtractorConfig``
 
 ### Buffers
 

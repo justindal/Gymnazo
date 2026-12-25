@@ -17,6 +17,7 @@ Gymnazo provides a collection of environments and utilities for developing and t
 - <doc:Core-Concepts>
 - <doc:Creating-Environments>
 - <doc:Reinforcement-Learning>
+- <doc:Custom-Networks>
 - <doc:Spaces>
 - <doc:Typed-Value-Boundary>
 - <doc:Wrappers-Gym>
