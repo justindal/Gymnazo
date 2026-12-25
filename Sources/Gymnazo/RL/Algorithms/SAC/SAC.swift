@@ -401,63 +401,8 @@ public actor SAC: QueuedAgent {
         deterministic: Bool = true,
         callbacks: EvaluateCallbacks? = nil
     ) async throws -> EvaluationResult {
-        try beginSession()
-        defer { endSession() }
-        guard var environment = env else {
-            throw GymnazoError.invalidState(
-                "SAC.evaluate requires an environment."
-            )
-        }
-
-        shouldContinue = true
-        var recorder = EvaluationRecorder()
-        for _ in 0..<episodes {
-            try Task.checkCancellation()
-            var obs = try environment.reset().obs
-            try requireObservation(obs, in: policy.observationSpace)
-            var done = false
-            var episodeReward: Double = 0
-            var episodeLength: Int = 0
-            var episodeSuccess: Bool?
-
-            while !done {
-                try Task.checkCancellation()
-                await runWaitingCalls()
-                guard shouldContinue else {
-                    self.env = environment
-                    return recorder.result
-                }
-                let action = inferenceAction(observation: obs, deterministic: deterministic)
-                let step = try environment.step(action)
-                episodeReward += step.reward
-                episodeLength += 1
-                done = step.terminated || step.truncated
-                obs = try requireObservation(step.obs, in: policy.observationSpace)
-                episodeSuccess = step.info["is_success"]?.bool ?? episodeSuccess
-
-                if let onSnapshot = callbacks?.onSnapshot {
-                    if let output = try? environment.render() {
-                        if case .other(let snapshot) = output {
-                            await onSnapshot(snapshot)
-                        }
-                    }
-                }
-
-                if let onStep = callbacks?.onStep {
-                    if !(await onStep()) {
-                        self.env = environment
-                        return recorder.result
-                    }
-                }
-            }
-
-            recorder.append(
-                reward: episodeReward, length: episodeLength, success: episodeSuccess)
-            await callbacks?.onEpisodeEnd?(episodeReward, episodeLength)
-        }
-
-        self.env = environment
-        return recorder.result
+        try await evaluateAttachedEnvironment(
+            episodes: episodes, deterministic: deterministic, callbacks: callbacks)
     }
 
     /// Returns an action for the given observation.
@@ -546,10 +491,14 @@ public actor SAC: QueuedAgent {
             throw GymnazoError.invalidState(
                 "Cannot replace an environment during training or evaluation.")
         }
+        try checkSpaces(of: environment)
+        env = environment
+    }
+
+    func checkSpaces(of environment: any Env) throws {
         try requireMatchingSpaces(
             of: environment, observationSpace: policy.observationSpace,
             actionSpace: policy.actionSpace)
-        env = environment
     }
 
     func restore(
