@@ -40,6 +40,7 @@ Gymnazo provides chainable extension methods for applying wrappers beyond what `
 
 ```swift
 import Gymnazo
+import MLX
 
 // Start with make() for default wrappers, then add extras
 var env = try await Gymnazo.make("MountainCarContinuous")
@@ -182,8 +183,8 @@ import MLX
 var env: any Env = OrderEnforcing(env: CartPole())
 let action = MLXArray(0)
 
-// This will trigger an assertion failure:
-// env.step(action)  // Error: reset() not called
+// Without a reset first, this throws GymnazoError.stepBeforeReset:
+// try env.step(action)
 
 let _ = try env.reset()
 let _ = try env.step(action)  // OK
@@ -235,12 +236,14 @@ Set `updateRunningMean` to `false` to freeze the statistics for evaluation. Read
 Clips continuous actions to the action space bounds:
 
 ```swift
+import Gymnazo
 import MLX
 
 var env: any Env = ClipAction(env: MountainCarContinuous())
+_ = try env.reset()
 
 // Actions outside [-1, 1] are automatically clipped
-let clippedStep = try env.step(MLXArray([2.0]))  // Clipped to 1.0
+let clippedStep = try env.step(MLXArray([2.0] as [Float]))  // Clipped to 1.0
 ```
 
 ### RescaleAction
@@ -379,7 +382,7 @@ Applies a custom function to each reward.
 ```swift
 import Gymnazo
 
-var env: any Env = try CartPole().rewardsTransformed { $0 * 2 }
+var env: any Env = CartPole().rewardsTransformed { $0 * 2 }
 ```
 
 ### NormalizeReward

@@ -49,6 +49,13 @@ let model = try DQN(
 
 `Discrete` and `MultiDiscrete` observations, such as FrozenLake's, are one-hot encoded before they reach the network. This applies to every deep RL algorithm.
 
+`Dict`, `Tuple` and `OneOf` observations have to be flattened to one vector first, or creating the agent throws. ``TabularAgent`` takes a `Tuple` of `Discrete` spaces as it is:
+
+```swift
+let blackjack = try await Gymnazo.make("Blackjack").observationsFlattened()
+let model = try DQN(env: blackjack)
+```
+
 ## SAC (Soft Actor-Critic)
 
 ``SAC`` is an off-policy algorithm for continuous action spaces. It maximizes both reward and entropy for robust exploration.
@@ -149,9 +156,9 @@ let model = try TD3(
 ```swift
 import Gymnazo
 
-let env = try await Gymnazo.make("FrozenLake", options: ["isSlippery": false])
+let env = try await Gymnazo.make("FrozenLake", options: ["is_slippery": false])
 
-let agent = TabularAgent(
+let agent = try TabularAgent(
     env: env,
     updateRule: .qLearning,
     config: TabularConfig(
@@ -253,13 +260,18 @@ try await model.save(to: saveURL)
 ### Loading
 
 ```swift
-let model = try DQN.load(from: saveURL, env: env)
+let dqn = try await DQN.load(from: saveURL, env: env)
+```
 
-// For deep RL, optionally skip the replay buffer
-let model = try SAC.load(from: saveURL, includeBuffer: false)
-let model = try PPO.load(from: saveURL, env: env)
+``SAC`` and ``PPO`` checkpoints can be loaded without an environment. Algorithms with a replay buffer can skip it:
 
-// Tabular agents
+```swift
+let sac = try await SAC.load(from: saveURL, includeBuffer: false)
+```
+
+Loading a ``TabularAgent`` doesn't need `await`:
+
+```swift
 let agent = try TabularAgent.load(from: saveURL, env: env)
 ```
 
@@ -268,7 +280,7 @@ Loading throws ``PersistenceError`` when the checkpoint does not fit `env`, such
 ### Resuming Training
 
 ```swift
-var model = try DQN.load(from: saveURL, env: env)
+let model = try await DQN.load(from: saveURL, env: env)
 try await model.learn(totalTimesteps: 50_000, callbacks: nil, resetProgress: false)
 ```
 

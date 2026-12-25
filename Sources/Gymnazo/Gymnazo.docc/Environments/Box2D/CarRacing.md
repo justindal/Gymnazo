@@ -59,7 +59,7 @@ The episode finishes when all the tiles are visited. The car can also go outside
 ```swift
 import Gymnazo
 
-let env = await Gymnazo.make("CarRacing", options: [
+let env = try await Gymnazo.make("CarRacing", options: [
     "render_mode": "rgb_array",
     "lap_complete_percent": 0.95,
     "domain_randomize": false
@@ -74,7 +74,7 @@ For discrete actions, use `CarRacingDiscrete` instead:
 ```swift
 import Gymnazo
 
-let env = await Gymnazo.make("CarRacingDiscrete", options: [
+let env = try await Gymnazo.make("CarRacingDiscrete", options: [
     "render_mode": "rgb_array"
 ])
 ```
@@ -87,13 +87,13 @@ Passing the option `options["randomize"] = true` will change the current colour 
 var env = CarRacing(domainRandomize: true)
 
 // Normal reset - changes colour scheme by default
-let obs1 = env.reset()
+let obs1 = try env.reset()
 
 // Reset with colour scheme change
-let obs2 = env.reset(options: ["randomize": true])
+let obs2 = try env.reset(options: ["randomize": true])
 
 // Reset with no colour scheme change
-let obs3 = env.reset(options: ["randomize": false])
+let obs3 = try env.reset(options: ["randomize": false])
 ```
 
 ## Version History

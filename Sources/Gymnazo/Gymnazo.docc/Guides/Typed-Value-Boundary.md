@@ -21,7 +21,7 @@ let step = try await environment.step(.discrete(0))
 
 print(reset.observation)
 print(step.reward, step.terminated, step.truncated)
-try await environment.close()
+await environment.close()
 ```
 
 ``AnyValueEnvironment`` owns the underlying environment actor and validates actions and observations against its ``AnyValueSpace`` contracts. Episode limits preserve terminal observations and add `TimeLimit.truncated` to the typed info dictionary.
@@ -98,7 +98,7 @@ With the ``Env`` API, materialize an observation to hand it to an agent. A `Mate
 
 ```swift
 let reset = try env.reset(seed: 42)
-let action = await agent.act(observation: reset.obs.materialized())
+let action = try await agent.act(observation: reset.obs.materialized())
 let step = try env.step(action)
 ```
 
