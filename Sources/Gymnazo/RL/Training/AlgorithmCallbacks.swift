@@ -25,6 +25,7 @@ extension DQN: CallbackTraining {
         defer { finishCallbacks() }
         try await learn(
             totalTimesteps: totalTimesteps, callbacks: events, resetProgress: resetProgress)
+        try callbackRunner?.throwCallbackError()
     }
 
     /// Trains while running callback objects and logging metrics.
@@ -57,6 +58,7 @@ extension DQN: CallbackTraining {
         try await learn(
             environments: environments, totalTimesteps: totalTimesteps,
             callbacks: events, resetProgress: resetProgress)
+        try callbackRunner?.throwCallbackError()
     }
 }
 
@@ -87,6 +89,7 @@ extension PPO: CallbackTraining {
         defer { finishCallbacks() }
         try await learn(
             totalTimesteps: totalTimesteps, callbacks: events, resetProgress: resetProgress)
+        try callbackRunner?.throwCallbackError()
     }
 
     /// Trains while running callback objects and logging metrics.
@@ -119,6 +122,7 @@ extension PPO: CallbackTraining {
         try await learn(
             environments: environments, totalTimesteps: totalTimesteps,
             callbacks: events, resetProgress: resetProgress)
+        try callbackRunner?.throwCallbackError()
     }
 }
 
@@ -149,6 +153,7 @@ extension SAC: CallbackTraining {
         defer { finishCallbacks() }
         try await learn(
             totalTimesteps: totalTimesteps, callbacks: events, resetProgress: resetProgress)
+        try callbackRunner?.throwCallbackError()
     }
 
     /// Trains while running callback objects and logging metrics.
@@ -181,6 +186,7 @@ extension SAC: CallbackTraining {
         try await learn(
             environments: environments, totalTimesteps: totalTimesteps,
             callbacks: events, resetProgress: resetProgress)
+        try callbackRunner?.throwCallbackError()
     }
 }
 
@@ -211,6 +217,7 @@ extension TD3: CallbackTraining {
         defer { finishCallbacks() }
         try await learn(
             totalTimesteps: totalTimesteps, callbacks: events, resetProgress: resetProgress)
+        try callbackRunner?.throwCallbackError()
     }
 
     /// Trains while running callback objects and logging metrics.
@@ -243,6 +250,7 @@ extension TD3: CallbackTraining {
         try await learn(
             environments: environments, totalTimesteps: totalTimesteps,
             callbacks: events, resetProgress: resetProgress)
+        try callbackRunner?.throwCallbackError()
     }
 }
 
@@ -273,5 +281,6 @@ extension TabularAgent: CallbackTraining {
         defer { finishCallbacks() }
         try await learn(
             totalTimesteps: totalTimesteps, callbacks: events, resetProgress: resetProgress)
+        try callbackRunner?.throwCallbackError()
     }
 }
