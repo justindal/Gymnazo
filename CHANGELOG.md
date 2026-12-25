@@ -2,21 +2,21 @@
 
 Changes in each release, newest first. Gymnazo follows semantic versioning; before 1.0, a minor release can change the public API.
 
-## Unreleased
+## [v0.18.0](https://github.com/justindal/Gymnazo/compare/v0.17.0...v0.18.0) (2026-12-25)
 
-- feat: redraw the live views of 15 environments in a flat poster style. `rgb_array` frames and observations are unchanged
-- metrics have typed names: `metrics[.loss]` finds the loss of every algorithm that reports one, and loggers accept the same names. strings still work
-- `space.sample(using:)` draws random actions from a generator such as `SeededGenerator`, so there is no key to split. it also takes a mask or probabilities
-- `learn(environments:)` works when the agent's observation space is a `uint8` box. DQN, SAC and TD3 threw, and PPO trained on unscaled pixels, so image agents that PPO trained this way need retraining
-- `ValueEnvAdapter` makes a typed environment usable wherever an `Env` is accepted, and `renderValue(mode:)` lets a typed environment draw itself
-- `Gymnazo.registerValue(id:entryPoint:)` registers a typed environment for both `make` and `makeValue`
-- `evaluate(on:)` on every agent takes a separate environment, typed or not, so evaluation no longer replaces the training environment
-- `learn(copies:totalTimesteps:make:)` trains DQN, PPO, SAC and TD3 on several copies of any `Env`, and `learn(environments:)` takes environments from `makeValue`
-- `.custom("name")` as the `featuresExtractor` trains DQN, PPO, SAC and TD3 with your own network, registered with `FeaturesExtractorRegistry`
-- an example ios app in `Examples/CartPoleTrainer` trains ppo on cartpole and shows it playing while it learns
-- `PPO` answers `act` while it updates its networks, so an app that shows the agent playing during training no longer freezes
-- the api reference is grouped by task, and every public type is on the page of its guide or environment. environment types such as `CartPole` have their own page again, next to the article about them
-- the 3d views draw only when they get a new snapshot, so training on the same gpu runs faster while they are visible
+- feat: add typed metric names ([#100](https://github.com/justindal/Gymnazo/pull/100))
+- feat: sample spaces with a random number generator ([#101](https://github.com/justindal/Gymnazo/pull/101))
+- feat!: train agents with your own features extractor ([#102](https://github.com/justindal/Gymnazo/pull/102))
+- fix: scale pixels when training on typed environments ([#103](https://github.com/justindal/Gymnazo/pull/103))
+- feat: use typed environments as an env ([#104](https://github.com/justindal/Gymnazo/pull/104))
+- feat: evaluate agents on a separate environment ([#105](https://github.com/justindal/Gymnazo/pull/105))
+- feat: train on several copies of any environment ([#106](https://github.com/justindal/Gymnazo/pull/106))
+- docs: start the environment guide with your own environment ([#107](https://github.com/justindal/Gymnazo/pull/107))
+- feat: add example ios app that trains cartpole ([#108](https://github.com/justindal/Gymnazo/pull/108))
+- feat: redraw the live views in a poster style ([#109](https://github.com/justindal/Gymnazo/pull/109))
+- fix: answer ppo calls between gradient steps ([#110](https://github.com/justindal/Gymnazo/pull/110))
+- refactor!: make types that only the algorithms use internal ([#111](https://github.com/justindal/Gymnazo/pull/111))
+- perf: draw 3d views only when the snapshot changes ([#112](https://github.com/justindal/Gymnazo/pull/112))
 
 ### Breaking
 
@@ -27,7 +27,27 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 
 ### Behavior changes
 
+- image agents that ppo trained with `learn(environments:)` on your own `uint8` environment have to be trained again, because they learned from pixels that weren't scaled. dqn, sac and td3 threw an error there, and no built-in environment is affected
 - `MountainCarView` and `AcrobotView` keep the proportions of their drawing instead of stretching to fill the space they are given
+
+### Highlights
+
+- write an environment once and use it everywhere: `ValueEnvAdapter` turns a typed environment into an `Env`, `Gymnazo.registerValue(id:entryPoint:)` registers it for both `make` and `makeValue`, and `renderValue(mode:)` lets it draw itself
+- `learn(copies:totalTimesteps:make:)` trains dqn, ppo, sac and td3 on several copies of any `Env`, and `learn(environments:)` also takes environments from `makeValue`
+- `evaluate(on:)` on every agent takes a separate environment, typed or not, so evaluation no longer replaces the training environment
+- `.custom("name")` as the `featuresExtractor` trains dqn, ppo, sac and td3 with your own network, registered with `FeaturesExtractorRegistry`. saving and loading work by that name
+- the live views of 15 environments have a flat poster style. `rgb_array` frames and observations are unchanged
+- the 3d views draw only when they get a new snapshot, so training on the same gpu runs faster while they are visible
+- `PPO` answers `act` while it updates its networks, so an app that shows the agent playing during training no longer freezes
+- metrics have typed names: `metrics[.loss]` finds the loss of every algorithm that reports one, and loggers accept the same names. strings still work
+- `space.sample(using:)` draws random actions from a generator such as `SeededGenerator`, so there is no key to split. it also takes a mask or probabilities
+- an example ios app in `Examples/CartPoleTrainer` trains ppo on cartpole and shows it playing while it learns
+- the custom environment guide follows one environment from its first version to registration, a new guide covers custom networks, and the api reference is grouped by task
+
+### Known issues
+
+- the 3d views and the mujoco package build for ios but have not been run on an iphone
+- training is still slower than it could be, because mlx-swift 0.33.1 leaves mlx's debug checks on in release builds; see the 0.16.1 notes for timings. mlx-swift has fixed this on its main branch but not released it yet
 
 ## [v0.17.0](https://github.com/justindal/Gymnazo/compare/v0.16.2...v0.17.0) (2026-12-25)
 
