@@ -2,38 +2,55 @@
 
 Changes in each release, newest first. Gymnazo follows semantic versioning; before 1.0, a minor release can change the public API.
 
-## Unreleased
+## [v0.17.0](https://github.com/justindal/Gymnazo/compare/v0.16.2...v0.17.0) (2026-12-25)
+
+- feat: add optional mujoco package with inverted pendulum ([#86](https://github.com/justindal/Gymnazo/pull/86))
+- fix!: broken examples and crashes on invalid input ([#88](https://github.com/justindal/Gymnazo/pull/88))
+- feat: add optional 3d views for metrorunner and carracing ([#89](https://github.com/justindal/Gymnazo/pull/89))
+- feat: load dqn and td3 agents without an environment ([#90](https://github.com/justindal/Gymnazo/pull/90))
+- perf: queue gradient steps and keep replay data in ordinary memory ([#91](https://github.com/justindal/Gymnazo/pull/91))
+- fix: train and save the image layers of dqn ([#92](https://github.com/justindal/Gymnazo/pull/92))
+- fix!: throw on invalid dqn and ppo settings ([#93](https://github.com/justindal/Gymnazo/pull/93))
+- feat: give errors readable messages and throw in the ios simulator ([#94](https://github.com/justindal/Gymnazo/pull/94))
+- fix: report evaluation, checkpoint and logger errors ([#95](https://github.com/justindal/Gymnazo/pull/95))
+- fix!: check every observation and throw from buffer initializers ([#96](https://github.com/justindal/Gymnazo/pull/96))
+- ci: compile every documented example ([#97](https://github.com/justindal/Gymnazo/pull/97))
+- docs: use tested settings and list scores ([#98](https://github.com/justindal/Gymnazo/pull/98))
 
 ### Breaking
 
-- `act(observation:)` and `act(observations:)` throw on `DQN`, `PPO`, `SAC` and `TD3`, and so do `TabularAgent.init(env:)` and `TabularAgent.stateSpaceInfo(from:)`. Add `try` to existing calls
-- dqn agents trained on images have to be trained again, because their image layers were never trained or saved. `DQN.load` throws for those checkpoints
-- `onTrain` reports a training round when the next one has started, and the last round before `learn` returns
-- `DQN` and `PPO` throw for settings that can't work, such as a batch size of 0, instead of adjusting them
-- `RolloutBuffer.init` throws. Add `try` to existing calls
+- `act(observation:)` and `act(observations:)` throw on `DQN`, `PPO`, `SAC` and `TD3`, and so do `TabularAgent.init(env:)`, `TabularAgent.stateSpaceInfo(from:)` and `RolloutBuffer.init`, so call sites need `try`
+- dqn agents trained on images have to be trained again, because their image layers were never trained or saved. `DQN.load` throws for those checkpoints; other dqn agents are not affected
+- `DQNConfig` and `PPOConfig` no longer adjust values that can't work, such as a batch size of 0. creating or loading the agent throws instead
 - agents throw when a `Discrete` or `MultiDiscrete` action space doesn't start at 0, because the environment received the wrong actions
-- `learn` throws when an evaluation in `EvalCallback` fails
+- `GymnazoError` has a new case, `unsupportedPlatform`, so a `switch` over it without a `default` needs one more case
 
-### Added
+### Behavior changes
 
-- the `GymnazoRealityKit` library has live 3d views of `MetroRunner` and `CarRacing`
-- an optional package in `MuJoCo` adds `InvertedPendulum`
-- `DQN.load` and `TD3.load` work without an environment, for checkpoints saved from this release on
-- `observationsFlattened()` works for `Dict`, `Tuple` and `OneOf` observations
-- `GymnazoError` has readable messages in `localizedDescription`
-- in the ios simulator, where mlx doesn't run, `make` and the agents throw `GymnazoError.unsupportedPlatform` instead of stopping the process
-- `Callback.error` stops training with an error, and `StandardLogger` reports files that can't be written
-- agents whose observation bounds are infinite can be saved
+- `learn` stops and throws when an evaluation in `EvalCallback` fails
+- `onTrain` reports a training round when the next one has started, and the last round before `learn` returns
+- `CheckpointCallback.savedCount` counts only checkpoints that were saved
+- dqn and td3 checkpoints from 0.16.2 and earlier still need an environment to load
 
-### Fixed
+### Highlights
 
-- mistakes such as an observation of the wrong size or a `TabularAgent` on a continuous environment throw a `GymnazoError` instead of stopping the process
-- training and evaluation check the size of every observation, not only the first
-- flattened and saved `MultiDiscrete` spaces keep their start values
-- image agents scale pixels given to `act` as `[Float]`
-- dqn, sac and td3 take 17% to 21% less time per step, and more when `onTrain` is used
-- every documented example compiles
-- the dqn and ppo examples in the readme reach the best score on CartPole, and the reinforcement learning guide lists scores and training times
+- mistakes that used to stop the process throw a `GymnazoError` with a readable message: observations of the wrong size, `Dict` and `Tuple` observations, bad settings, and environments that don't match the agent
+- `DQN.load` and `TD3.load` work without an environment, like `SAC.load` and `PPO.load`, and agents whose observation bounds are infinite can be saved
+- dqn, sac and td3 take 17% to 21% less time per step than in 0.16.2, and end with the same weights for the same seed
+- dqn trains its image layers, so image agents take longer per step: 34% with 84x84x4 frames
+- `GymnazoRealityKit`, a separate library, has live 3d views of `MetroRunner` and `CarRacing`
+- an optional package in the `MuJoCo` folder adds `InvertedPendulum`. it has to be added as a local folder after running its build script
+- in the ios simulator, `make` and the agents throw instead of stopping the process, and the readme explains how to train there with a small change to mlx
+- `observationsFlattened()` works for `Dict`, `Tuple` and `OneOf` observations, so blackjack can be trained with dqn
+- your own callbacks can stop training with an error through `Callback.error`, and `StandardLogger` reports files it can't write
+- flattened and saved `MultiDiscrete` spaces keep their start values, and image agents scale pixels given to `act` as `[Float]`
+- the readme's dqn and ppo examples reach 500 out of 500 on cartpole, and the reinforcement learning guide lists scores and training times
+- every documented example is compiled in ci, and there is a changelog and a contributing guide
+
+### Known issues
+
+- the 3d views and the mujoco package build for ios but have not been run on an iphone
+- training is still slower than it could be, because mlx-swift 0.33.1 leaves mlx's debug checks on in release builds; see the 0.16.1 notes for timings. mlx-swift has fixed this on its main branch but not released it yet
 
 ## [v0.16.2](https://github.com/justindal/Gymnazo/compare/v0.16.1...v0.16.2) (2026-12-25)
 
