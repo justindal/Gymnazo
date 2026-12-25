@@ -244,6 +244,10 @@ struct DQNTests {
             return
         }
 
+        #expect(latest[.loss] == loss)
+        #expect(latest[.tdError] == tdError)
+        #expect(latest[.meanQValue] == meanQValue)
+        #expect(latest[.learningRate] == learningRate)
         #expect(loss.isFinite)
         #expect(tdError.isFinite)
         #expect(meanQValue.isFinite)

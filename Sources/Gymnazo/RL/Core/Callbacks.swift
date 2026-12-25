@@ -27,7 +27,7 @@ public struct LearnCallbacks: Sendable {
     public typealias OnEpisodeEndCallback = @Sendable (Double, Int) async -> Void
     /// Called with the environment's render output when it is a custom snapshot.
     public typealias OnSnapshotCallback = @Sendable (any Sendable) async -> Void
-    /// Called after each update with its metrics, keyed by ``LogKey`` names.
+    /// Called after each update with its metrics. Look one up with a ``MetricKey``, such as `metrics[.loss]`.
     public typealias OnTrainCallback = @Sendable ([String: Double]) async -> Void
     /// Called when the replay buffer is allocated, with its requested and effective size.
     public typealias OnBufferAllocatedCallback =

@@ -5,6 +5,7 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 ## Unreleased
 
 - feat: redraw the live views of 15 environments in a flat poster style. `rgb_array` frames and observations are unchanged
+- metrics have typed names: `metrics[.loss]` finds the loss of every algorithm that reports one, and loggers accept the same names. strings still work
 
 ### Behavior changes
 
