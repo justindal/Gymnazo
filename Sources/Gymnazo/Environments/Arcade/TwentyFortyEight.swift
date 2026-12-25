@@ -44,6 +44,7 @@ public struct TwentyFortyEight: Env {
                 "score": InfoValue(result.score),
                 "max_tile": InfoValue(result.maxTile),
                 "game_over": InfoValue(result.terminated),
+                EnvInfoKey.actionMask: actionMaskInfo,
             ]
         )
     }
@@ -65,6 +66,7 @@ public struct TwentyFortyEight: Env {
                 "score": InfoValue(snapshot.score),
                 "max_tile": InfoValue(snapshot.maxTile),
                 "game_over": InfoValue(snapshot.isGameOver),
+                EnvInfoKey.actionMask: actionMaskInfo,
             ]
         )
     }
@@ -88,6 +90,8 @@ public struct TwentyFortyEight: Env {
             return nil
         }
     }
+
+    private var actionMaskInfo: InfoValue { .array(model.actionMask.map(InfoValue.bool)) }
 
     /// The state needed to draw the current frame.
     public var currentSnapshot: TwentyFortyEightSnapshot {

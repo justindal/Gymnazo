@@ -14,7 +14,8 @@ public final class TrainingAgent {
 
     private let environment: (any Env)?
     private let observationSpace: (any Space)?
-    private let predictAction: (MLXArray, Bool) -> MLXArray
+    private let maskedActionCount: Int?
+    private let predictAction: (MLXArray, [Bool]?, Bool) -> MLXArray
     private let saveCheckpoint: (URL) throws -> Void
 
     init(
@@ -22,13 +23,15 @@ public final class TrainingAgent {
         episodes: EpisodeMonitor,
         environment: (any Env)?,
         observationSpace: (any Space)?,
-        predict: @escaping (MLXArray, Bool) -> MLXArray,
+        maskedActionCount: Int?,
+        predict: @escaping (MLXArray, [Bool]?, Bool) -> MLXArray,
         save: @escaping (URL) throws -> Void
     ) {
         self.logger = logger
         self.episodes = episodes
         self.environment = environment
         self.observationSpace = observationSpace
+        self.maskedActionCount = maskedActionCount
         self.predictAction = predict
         self.saveCheckpoint = save
     }
@@ -37,9 +40,19 @@ public final class TrainingAgent {
     ///
     /// - Parameters:
     ///   - observation: An environment observation.
+    ///   - actionMask: Which actions are allowed, one flag per action, or `nil` for all of them.
+    ///     Agents that don't follow masks ignore it.
     ///   - deterministic: Whether to return the best known action instead of exploring.
-    public func predict(observation: MLXArray, deterministic: Bool = true) -> MLXArray {
-        predictAction(observation, deterministic)
+    /// - Precondition: `actionMask` has a flag for each action and allows at least one.
+    public func predict(
+        observation: MLXArray, actionMask: [Bool]? = nil, deterministic: Bool = true
+    ) -> MLXArray {
+        if let maskedActionCount, let actionMask {
+            precondition(
+                actionMask.count == maskedActionCount && actionMask.contains(true),
+                "An action mask needs a flag for each action and has to allow one.")
+        }
+        return predictAction(observation, actionMask, deterministic)
     }
 
     /// Runs the current policy on a separate environment.
@@ -66,8 +79,10 @@ public final class TrainingAgent {
                 env.observationSpace, agent: observationSpace, role: "observation")
         }
         return try NormalizationCheckpoint.withStatistics(of: environment, on: &env) { env in
-            try runEvaluation(env: &env, episodes: episodes, render: render) {
-                predictAction($0, deterministic)
+            try runEvaluation(
+                env: &env, episodes: episodes, render: render, maskedActionCount: maskedActionCount
+            ) { observation, actionMask in
+                predictAction(observation, actionMask, deterministic)
             }
         }
     }

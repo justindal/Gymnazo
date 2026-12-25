@@ -126,12 +126,25 @@ protocol CallbackTraining: Actor {
     var callbackRunner: CallbackRunner? { get set }
     /// The observation space of the agent's networks, or `nil` for an agent without networks.
     var networkObservationSpace: (any Space)? { get }
+    /// The number of actions when the agent follows action masks, or `nil` when it ignores them.
+    var maskedActionCount: Int? { get }
     func inferenceAction(observation: MLXArray, deterministic: Bool) -> MLXArray
+    /// Chooses an action that `actionMask` allows. Agents that ignore masks use the default.
+    func inferenceAction(
+        observation: MLXArray, actionMask: [Bool]?, deterministic: Bool
+    ) -> MLXArray
     func writeCheckpoint(to directory: URL, includeBuffer: Bool) throws
 }
 
 extension CallbackTraining {
     var networkObservationSpace: (any Space)? { nil }
+    var maskedActionCount: Int? { nil }
+
+    func inferenceAction(
+        observation: MLXArray, actionMask: [Bool]?, deterministic: Bool
+    ) -> MLXArray {
+        inferenceAction(observation: observation, deterministic: deterministic)
+    }
 
     func startCallbacks(
         _ callbacks: [any Callback], logger: (any Logger)?, logInterval: Int,
@@ -145,7 +158,10 @@ extension CallbackTraining {
             episodes: EpisodeMonitor(),
             environment: environment,
             observationSpace: networkObservationSpace,
-            predict: { self.inferenceAction(observation: $0, deterministic: $1) },
+            maskedActionCount: maskedActionCount,
+            predict: {
+                self.inferenceAction(observation: $0, actionMask: $1, deterministic: $2)
+            },
             save: { try self.writeCheckpoint(to: $0, includeBuffer: false) }
         )
         let runner = CallbackRunner(

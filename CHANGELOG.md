@@ -2,6 +2,14 @@
 
 Changes in each release, newest first. Gymnazo follows semantic versioning; before 1.0, a minor release can change the public API.
 
+## Unreleased
+
+- feat: follow action masks in q-learning and sarsa
+
+### Behavior changes
+
+- `TabularAgent` only chooses actions that the environment's `action_mask` allows, so training on taxi gives different results for the same seed. turn it off with `TabularConfig(usesActionMasks: false)`
+
 ## [v0.18.0](https://github.com/justindal/Gymnazo/compare/v0.17.0...v0.18.0) (2026-12-25)
 
 - feat: add typed metric names ([#100](https://github.com/justindal/Gymnazo/pull/100))

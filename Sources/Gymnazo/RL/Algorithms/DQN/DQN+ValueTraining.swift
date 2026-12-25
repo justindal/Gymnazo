@@ -22,7 +22,11 @@ extension DQN {
     ) async throws
     where Environment.Observation == TensorValue<Float>, Environment.Action: PolicyActionValue {
         try await learn(
-            on: { try TypedTrainingVector(environments, space: qNet.observationSpace) },
+            on: {
+                try TypedTrainingVector(
+                    environments, space: qNet.observationSpace,
+                    maskedActionCount: maskedActionCount)
+            },
             totalTimesteps: totalTimesteps, callbacks: callbacks, resetProgress: resetProgress)
     }
 }

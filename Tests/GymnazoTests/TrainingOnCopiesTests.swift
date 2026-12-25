@@ -149,7 +149,7 @@ struct TrainingOnCopiesTests {
         let space = Box(low: 0, high: 255, shape: [2, 2, 1], dtype: .uint8)
         let vector = try TypedTrainingVector([PixelEnvironment()], space: space)
         var copy = vector
-        let observations = try await copy.reset(seed: 1, isolation: nil)
+        let observations = try await copy.reset(seed: 1, isolation: nil).observations
         #expect(observations.dtype == .uint8)
         #expect(observations.shape == [1, 2, 2, 1])
     }

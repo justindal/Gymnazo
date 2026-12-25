@@ -6,10 +6,10 @@ import MLX
 protocol TrainingVector {
     var count: Int { get }
 
-    /// Returns one observation per copy, with a leading dimension.
+    /// Starts an episode in every copy.
     mutating func reset(
         seed: UInt64?, isolation: isolated (any Actor)?
-    ) async throws -> MLXArray
+    ) async throws -> TrainingStart
 
     /// Steps every copy and resets those whose episode ended.
     mutating func step(
@@ -17,6 +17,14 @@ protocol TrainingVector {
     ) async throws -> TrainingFrame
 
     mutating func close(isolation: isolated (any Actor)?) async
+}
+
+/// What a reset of every copy returned.
+struct TrainingStart {
+    /// One observation per copy, with a leading dimension.
+    let observations: MLXArray
+    /// The mask of each copy's next action, or `nil` for a copy that reports none.
+    let actionMasks: [[Bool]?]
 }
 
 /// What one step of every copy returned.
@@ -28,6 +36,10 @@ struct TrainingFrame {
     let rewards: [Double]
     let terminations: [Bool]
     let truncations: [Bool]
+    /// The masks that belong to `observations`, or `nil` for a copy that reports none.
+    let actionMasks: [[Bool]?]
+    /// The masks that belong to `nextObservations`, or `nil` for a copy that reports none.
+    let nextActionMasks: [[Bool]?]
 
     var dones: [Bool] { zip(terminations, truncations).map { $0 || $1 } }
 }
@@ -37,27 +49,33 @@ struct TypedTrainingVector<Environment: ValueEnvironment>: TrainingVector
 where Environment.Observation == TensorValue<Float>, Environment.Action: PolicyActionValue {
     private var environments: SyncValueVectorEnvironment<Environment>
     private let space: any Space
+    private let maskedActionCount: Int?
 
-    /// - Parameter space: The observation space of the agent.
-    init(_ environments: [Environment], space: any Space) throws {
+    /// - Parameters:
+    ///   - space: The observation space of the agent.
+    ///   - maskedActionCount: The number of actions when the agent follows action masks, or `nil`.
+    init(_ environments: [Environment], space: any Space, maskedActionCount: Int? = nil) throws {
         self.environments = try SyncValueVectorEnvironment(
             environments: environments, autoresetMode: .sameStep)
         self.space = space
+        self.maskedActionCount = maskedActionCount
     }
 
     var count: Int { environments.numEnvs }
 
     mutating func reset(
         seed: UInt64?, isolation: isolated (any Actor)?
-    ) async throws -> MLXArray {
-        try encode(environments.reset(seed: seed).observations)
+    ) async throws -> TrainingStart {
+        try TrainingStart(
+            environments.reset(seed: seed), maskedActionCount: maskedActionCount, encode: encode)
     }
 
     mutating func step(
         _ actions: [PolicyAction], isolation: isolated (any Actor)?
     ) async throws -> TrainingFrame {
         try TrainingFrame(
-            environments.step(actions.map(Environment.Action.policyValue)), encode: encode)
+            environments.step(actions.map(Environment.Action.policyValue)),
+            maskedActionCount: maskedActionCount, encode: encode)
     }
 
     mutating func close(isolation: isolated (any Actor)?) async {
@@ -77,27 +95,37 @@ where Environment.Observation == TensorValue<Float>, Environment.Action: PolicyA
 struct ErasedTrainingVector: TrainingVector {
     private let environments: AnyValueVectorEnvironment
     private let space: any Space
+    private let maskedActionCount: Int?
 
-    /// - Parameter space: The observation space of the agent.
-    init(_ environments: [AnyValueEnvironment], space: any Space) throws {
+    /// - Parameters:
+    ///   - space: The observation space of the agent.
+    ///   - maskedActionCount: The number of actions when the agent follows action masks, or `nil`.
+    init(
+        _ environments: [AnyValueEnvironment], space: any Space, maskedActionCount: Int? = nil
+    ) throws {
         self.environments = try AnyValueVectorEnvironment(
             environments: environments, mode: .sync, autoresetMode: .sameStep)
         self.space = space
+        self.maskedActionCount = maskedActionCount
     }
 
     var count: Int { environments.numEnvs }
 
     mutating func reset(
         seed: UInt64?, isolation: isolated (any Actor)?
-    ) async throws -> MLXArray {
-        try encode(try await environments.reset(seed: seed).observations)
+    ) async throws -> TrainingStart {
+        try TrainingStart(
+            try await environments.reset(seed: seed), maskedActionCount: maskedActionCount,
+            encode: encode)
     }
 
     mutating func step(
         _ actions: [PolicyAction], isolation: isolated (any Actor)?
     ) async throws -> TrainingFrame {
         let actions = try actions.map { try SpaceValue($0, in: environments.actionSpace.erased) }
-        return try TrainingFrame(try await environments.step(actions), encode: encode)
+        return try TrainingFrame(
+            try await environments.step(actions), maskedActionCount: maskedActionCount,
+            encode: encode)
     }
 
     mutating func close(isolation: isolated (any Actor)?) async {
@@ -129,24 +157,28 @@ struct ErasedTrainingVector: TrainingVector {
 struct EnvTrainingVector: TrainingVector {
     private var environments: [any Env]
     private let space: any Space
+    private let maskedActionCount: Int?
 
-    /// - Parameter space: The observation space of the agent.
-    init(_ environments: [any Env], space: any Space) {
+    /// - Parameters:
+    ///   - space: The observation space of the agent.
+    ///   - maskedActionCount: The number of actions when the agent follows action masks, or `nil`.
+    init(_ environments: [any Env], space: any Space, maskedActionCount: Int? = nil) {
         self.environments = environments
         self.space = space
+        self.maskedActionCount = maskedActionCount
     }
 
     var count: Int { environments.count }
 
     mutating func reset(
         seed: UInt64?, isolation: isolated (any Actor)?
-    ) async throws -> MLXArray {
-        try stack(
-            environments.indices.map { index in
-                try environments[index].reset(
-                    seed: seed.map { $0 &+ UInt64(index) }, options: nil
-                ).obs
-            })
+    ) async throws -> TrainingStart {
+        let resets = try environments.indices.map { index in
+            try environments[index].reset(seed: seed.map { $0 &+ UInt64(index) }, options: nil)
+        }
+        return TrainingStart(
+            observations: try stack(resets.map(\.obs)),
+            actionMasks: try resets.map { try mask(in: $0.info) })
     }
 
     mutating func step(
@@ -157,22 +189,31 @@ struct EnvTrainingVector: TrainingVector {
             return try environments[index].step(action)
         }
         let nextObservations = try stack(steps.map(\.obs))
+        let nextActionMasks = try steps.map { try mask(in: $0.info, terminated: $0.terminated) }
         var observations = nextObservations
+        var actionMasks = nextActionMasks
         if steps.contains(where: { $0.terminated || $0.truncated }) {
             observations = try stack(
                 steps.enumerated().map { index, step in
                     guard step.terminated || step.truncated else { return step.obs }
-                    return try environments[index].reset().obs
+                    let reset = try environments[index].reset()
+                    actionMasks[index] = try mask(in: reset.info)
+                    return reset.obs
                 })
         }
         return TrainingFrame(
             observations: observations, nextObservations: nextObservations,
             rewards: steps.map(\.reward), terminations: steps.map(\.terminated),
-            truncations: steps.map(\.truncated))
+            truncations: steps.map(\.truncated), actionMasks: actionMasks,
+            nextActionMasks: nextActionMasks)
     }
 
     mutating func close(isolation: isolated (any Actor)?) async {
         for index in environments.indices { environments[index].close() }
+    }
+
+    private func mask(in info: Info, terminated: Bool = false) throws -> [Bool]? {
+        try maskedActionCount.flatMap { try info.actionMask(count: $0, terminated: terminated) }
     }
 
     private func stack(_ observations: [MLXArray]) throws -> MLXArray {
@@ -180,17 +221,44 @@ struct EnvTrainingVector: TrainingVector {
     }
 }
 
+extension TrainingStart {
+    fileprivate init<Observation: Sendable>(
+        _ reset: ValueVectorReset<Observation>, maskedActionCount: Int?,
+        encode: ([Observation]) throws -> MLXArray
+    ) throws {
+        self.init(
+            observations: try encode(reset.observations),
+            actionMasks: try reset.infos.map { info in
+                try maskedActionCount.flatMap { try info.actionMask(count: $0) }
+            })
+    }
+}
+
 extension TrainingFrame {
     fileprivate init<Observation: Sendable>(
-        _ step: ValueVectorStep<Observation>, encode: ([Observation]) throws -> MLXArray
+        _ step: ValueVectorStep<Observation>, maskedActionCount: Int?,
+        encode: ([Observation]) throws -> MLXArray
     ) throws {
         let final = zip(step.finalObservations, step.observations).map { $0 ?? $1 }
         let nextObservations = try encode(final)
         let hasReset = step.finalObservations.contains { $0 != nil }
+        let nextActionMasks = try step.infos.indices.map { index -> [Bool]? in
+            try maskedActionCount.flatMap {
+                try (step.finalInfos[index] ?? step.infos[index]).actionMask(
+                    count: $0, terminated: step.terminations[index])
+            }
+        }
+        let actionMasks = try step.infos.indices.map { index -> [Bool]? in
+            guard let maskedActionCount, let reset = step.resetInfos[index] else {
+                return nextActionMasks[index]
+            }
+            return try reset.actionMask(count: maskedActionCount)
+        }
         self.init(
             observations: hasReset ? try encode(step.observations) : nextObservations,
             nextObservations: nextObservations, rewards: step.rewards,
-            terminations: step.terminations, truncations: step.truncations)
+            terminations: step.terminations, truncations: step.truncations,
+            actionMasks: actionMasks, nextActionMasks: nextActionMasks)
     }
 }
 

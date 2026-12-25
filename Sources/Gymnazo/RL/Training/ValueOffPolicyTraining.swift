@@ -60,7 +60,8 @@ extension ValueOffPolicyTraining {
             await callbacks?.onBufferAllocated?(info)
         }
         var obs = try await vector.reset(
-            seed: environmentSeed(randomSeed, timesteps: timesteps), isolation: self)
+            seed: environmentSeed(randomSeed, timesteps: timesteps), isolation: self
+        ).observations
         var episodeRewards = [Double](repeating: 0, count: vector.count)
         var episodeLengths = [Int](repeating: 0, count: vector.count)
         var frames = 0

@@ -54,38 +54,49 @@ func evaluatePolicy(
     deterministic: Bool = true,
     render: Bool = false
 ) throws -> EvaluationResult {
-    try runEvaluation(env: &env, episodes: nEvalEpisodes, render: render) {
-        policy.predict(observation: $0, deterministic: deterministic)
+    try runEvaluation(env: &env, episodes: nEvalEpisodes, render: render) { observation, _ in
+        policy.predict(observation: observation, deterministic: deterministic)
     }
 }
 
+/// Runs episodes with the actions that `selectAction` returns for each observation and action mask.
+///
+/// - Parameter maskedActionCount: The number of actions when the agent follows action masks, or
+///   `nil` to pass no masks on.
 func runEvaluation(
     env: inout any Env,
     episodes: Int,
     render: Bool,
-    action selectAction: (MLXArray) -> MLXArray
+    maskedActionCount: Int? = nil,
+    action selectAction: (MLXArray, [Bool]?) -> MLXArray
 ) throws -> EvaluationResult {
     let space = env.observationSpace
     func check(_ observation: MLXArray) throws -> MLXArray {
         // Packed Dict and Tuple observations have no shape to compare with.
         space.shape == nil ? observation : try requireObservation(observation, in: space)
     }
+    func mask(_ info: Info, terminated: Bool = false) throws -> [Bool]? {
+        try maskedActionCount.flatMap { try info.actionMask(count: $0, terminated: terminated) }
+    }
     var recorder = EvaluationRecorder()
     for _ in 0..<episodes {
-        var obs = try check(env.reset().obs)
+        let reset = try env.reset()
+        var obs = try check(reset.obs)
+        var actionMask = try mask(reset.info)
         var done = false
         var reward: Double = 0
         var length = 0
         var success: Bool?
 
         while !done {
-            let action = selectAction(obs)
+            let action = selectAction(obs, actionMask)
             eval(action)
             let step = try env.step(action)
             reward += step.reward
             length += 1
             done = step.terminated || step.truncated
             obs = try check(step.obs)
+            actionMask = try mask(step.info, terminated: step.terminated)
             success = step.info["is_success"]?.bool ?? success
 
             if render {

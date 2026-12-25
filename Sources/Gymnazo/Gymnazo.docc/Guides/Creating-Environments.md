@@ -46,6 +46,46 @@ struct Corridor: ValueEnvironment {
 - Take every random number from a generator that a reset with a seed replaces. The same seed then gives the same episode.
 - Observations have to be `TensorValue<Float>` for DQN, PPO, SAC and TD3. ``TabularAgent`` takes discrete ones.
 
+### Report which actions are allowed
+
+When some actions make no sense in the current state, such as a move into a wall, report an action mask from both `resetValue` and `stepValue`. It has one flag for each action:
+
+```swift
+import Gymnazo
+
+struct Ladder: ValueEnvironment {
+    let valueObservationSpace: DiscreteValueSpace
+    let valueActionSpace: DiscreteValueSpace
+    private var height = 0
+
+    init() throws {
+        valueObservationSpace = try DiscreteValueSpace(n: 5)
+        valueActionSpace = try DiscreteValueSpace(n: 2)
+    }
+
+    private var info: ValueInfo {
+        // Action 0 climbs down, which is impossible on the ground. Action 1 climbs up.
+        [EnvInfoKey.actionMask: .multiBinary([height > 0, height < 4])]
+    }
+
+    mutating func resetValue(
+        seed: UInt64?, options: ValueResetOptions?
+    ) throws -> ValueReset<Int> {
+        height = 0
+        return ValueReset(observation: height, info: info)
+    }
+
+    mutating func stepValue(_ action: Int) throws -> ValueStep<Int> {
+        height = min(max(height + (action == 1 ? 1 : -1), 0), 4)
+        return ValueStep(
+            observation: height, reward: height == 4 ? 1 : 0, terminated: height == 4,
+            truncated: false, info: info)
+    }
+}
+```
+
+``TabularAgent`` then only chooses allowed actions. Until the episode terminates, at least one action has to be allowed. Handle the other actions too, because a person or another library can still take them. An ``Env`` stores the same list in its `info`, as `.array([.bool(true), .bool(false)])` or as a tensor.
+
 ### Train and evaluate
 
 ``ValueEnvAdapter`` turns a typed environment into an ``Env``, which is what the agents and wrappers take. `learn(copies:totalTimesteps:make:)` trains on several copies at once:

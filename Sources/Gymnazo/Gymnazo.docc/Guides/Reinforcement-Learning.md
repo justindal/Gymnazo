@@ -208,6 +208,26 @@ let agent = try TabularAgent(
 try await agent.learn(totalTimesteps: 100_000, callbacks: nil)
 ```
 
+### Action masks
+
+Some environments report which actions are allowed, under ``EnvInfoKey/actionMask`` in `info`. Taxi does, for example. ``TabularAgent`` then explores, plays and learns with allowed actions only. Set `usesActionMasks` to `false` in ``TabularConfig`` to turn that off.
+
+Training and `evaluate` read the mask themselves. When you step the environment yourself, pass it on:
+
+```swift
+import Gymnazo
+
+let agent = try TabularAgent(env: try await Gymnazo.make("Taxi"), updateRule: .qLearning)
+try await agent.learn(totalTimesteps: 100_000, callbacks: nil)
+
+var taxi = try TaxiValueEnvironment()
+let start = try taxi.resetValue(seed: 1)
+let action = try await agent.act(
+    observation: .discrete(start.observation), actionMask: start.actionMask)
+```
+
+The other agents ignore masks. To report a mask from your own environment, see <doc:Creating-Environments>.
+
 ## Callbacks
 
 All algorithms accept ``LearnCallbacks`` for monitoring training progress and controlling execution. This is useful for updating UI during training.

@@ -8,12 +8,17 @@ protocol EvaluatingAgent: CallbackTraining, QueuedAgent {
     func endSession()
     /// Throws unless the agent can act in `environment`.
     func checkSpaces(of environment: any Env) throws
-    func evaluationAction(observation: MLXArray, deterministic: Bool) throws -> MLXArray
+    func evaluationAction(
+        observation: MLXArray, actionMask: [Bool]?, deterministic: Bool
+    ) throws -> MLXArray
 }
 
 extension EvaluatingAgent {
-    func evaluationAction(observation: MLXArray, deterministic: Bool) throws -> MLXArray {
-        inferenceAction(observation: observation, deterministic: deterministic)
+    func evaluationAction(
+        observation: MLXArray, actionMask: [Bool]?, deterministic: Bool
+    ) throws -> MLXArray {
+        inferenceAction(
+            observation: observation, actionMask: actionMask, deterministic: deterministic)
     }
 
     func evaluateAttachedEnvironment(
@@ -51,12 +56,17 @@ extension EvaluatingAgent {
             guard let space = networkObservationSpace else { return observation }
             return try requireObservation(observation, in: space)
         }
+        func mask(_ info: Info, terminated: Bool = false) throws -> [Bool]? {
+            try maskedActionCount.flatMap { try info.actionMask(count: $0, terminated: terminated) }
+        }
 
         shouldContinue = true
         var recorder = EvaluationRecorder()
         for _ in 0..<episodes {
             try Task.checkCancellation()
-            var obs = try check(environment.reset().obs)
+            let reset = try environment.reset()
+            var obs = try check(reset.obs)
+            var actionMask = try mask(reset.info)
             var done = false
             var reward: Double = 0
             var length = 0
@@ -66,12 +76,14 @@ extension EvaluatingAgent {
                 try Task.checkCancellation()
                 await runWaitingCalls()
                 guard shouldContinue else { return recorder.result }
-                let action = try evaluationAction(observation: obs, deterministic: deterministic)
+                let action = try evaluationAction(
+                    observation: obs, actionMask: actionMask, deterministic: deterministic)
                 let step = try environment.step(action)
                 reward += step.reward
                 length += 1
                 done = step.terminated || step.truncated
                 obs = try check(step.obs)
+                actionMask = try mask(step.info, terminated: step.terminated)
                 success = step.info["is_success"]?.bool ?? success
 
                 if let onSnapshot = callbacks?.onSnapshot,
