@@ -32,6 +32,8 @@ public struct SpaceDescriptor: Codable, Sendable, Equatable {
     public let start: Int?
     /// The sizes of a multi-discrete space.
     public let nvec: [Int]?
+    /// The starts of a multi-discrete space, or `nil` when they are all 0.
+    public let starts: [Int]?
     /// The shortest length of a text space.
     public let minLength: Int?
     /// The longest length of a text space.
@@ -53,6 +55,7 @@ public struct SpaceDescriptor: Codable, Sendable, Equatable {
         n: Int? = nil,
         start: Int? = nil,
         nvec: [Int]? = nil,
+        starts: [Int]? = nil,
         minLength: Int? = nil,
         maxLength: Int? = nil,
         charset: String? = nil,
@@ -67,6 +70,7 @@ public struct SpaceDescriptor: Codable, Sendable, Equatable {
         self.n = n
         self.start = start
         self.nvec = nvec
+        self.starts = starts
         self.minLength = minLength
         self.maxLength = maxLength
         self.charset = charset
@@ -104,7 +108,13 @@ public struct SpaceDescriptor: Codable, Sendable, Equatable {
             let nvec = multiDiscrete.nvec.asType(.int32).reshaped([-1]).asArray(Int32.self).map {
                 Int($0)
             }
-            return SpaceDescriptor(kind: .multiDiscrete, shape: nvecShape, nvec: nvec)
+            let starts = multiDiscrete.start.reshaped([-1]).asArray(Int32.self).map { Int($0) }
+            return SpaceDescriptor(
+                kind: .multiDiscrete,
+                shape: nvecShape,
+                nvec: nvec,
+                starts: starts.contains { $0 != 0 } ? starts : nil
+            )
         }
         if let multiBinary = space as? MultiBinary {
             guard let shape = multiBinary.shape else {
@@ -165,6 +175,10 @@ public struct SpaceDescriptor: Codable, Sendable, Equatable {
             guard let nvec else {
                 throw PersistenceError.invalidCheckpoint("Invalid MultiDiscrete descriptor")
             }
+            let starts = starts ?? [Int](repeating: 0, count: nvec.count)
+            guard starts.count == nvec.count else {
+                throw PersistenceError.invalidCheckpoint("Invalid MultiDiscrete descriptor starts")
+            }
             if let shape {
                 let expectedCount = shape.reduce(1, *)
                 guard expectedCount == nvec.count else {
@@ -172,10 +186,10 @@ public struct SpaceDescriptor: Codable, Sendable, Equatable {
                         "Invalid MultiDiscrete descriptor shape"
                     )
                 }
-                let nvecArray = MLXArray(nvec).reshaped(shape)
-                return MultiDiscrete(nvecArray)
+                return MultiDiscrete(
+                    MLXArray(nvec).reshaped(shape), start: MLXArray(starts).reshaped(shape))
             }
-            return MultiDiscrete(nvec)
+            return MultiDiscrete(nvec, start: starts)
         case .multiBinary:
             guard let shape else {
                 throw PersistenceError.invalidCheckpoint("Invalid MultiBinary descriptor")
