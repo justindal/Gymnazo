@@ -230,6 +230,14 @@ env.close()                           // finishes the open video
 
 `saveVideo(frames:videoFolder:...)` writes frames you already collected, like `gymnasium.utils.save_video`. See the [Rendering & Video guide](https://swiftpackageindex.com/justindal/Gymnazo/main/documentation/gymnazo/rendering-and-video).
 
+MetroRunner and CarRacing also have live 3D views for SwiftUI, drawn with RealityKit. They are in a separate library, so apps that don't use them don't link RealityKit. Add the `GymnazoRealityKit` product to your target, then pass a new snapshot after every step:
+
+```swift
+import GymnazoRealityKit
+
+MetroRunner3DView(snapshot: env.currentSnapshot)
+```
+
 ## Spaces
 
 Spaces describe valid actions/observations:
