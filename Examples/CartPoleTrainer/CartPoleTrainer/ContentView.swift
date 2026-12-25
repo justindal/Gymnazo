@@ -22,10 +22,17 @@ struct ContentView: View {
             if let frame = trainer.frame {
                 Image(decorative: frame, scale: 1)
                     .resizable()
+            } else {
+                Text("The agent plays here while it trains.")
+                    .foregroundStyle(.gray)
             }
         }
         .aspectRatio(1.5, contentMode: .fit)
         .clipShape(.rect(cornerRadius: 16))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16)
+                .strokeBorder(.separator)
+        }
         .accessibilityElement()
         .accessibilityLabel("The agent balancing a pole on a cart")
     }
