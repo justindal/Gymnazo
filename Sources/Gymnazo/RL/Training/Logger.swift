@@ -1,6 +1,6 @@
 import Foundation
 
-/// Namespaced keys for consistent logging across algorithms.
+/// Metric names as strings. ``MetricKey`` has them as typed values.
 public enum LogKey {
     /// Keys for rollout statistics.
     public enum Rollout {

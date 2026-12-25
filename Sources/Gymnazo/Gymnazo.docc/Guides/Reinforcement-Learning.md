@@ -223,7 +223,7 @@ let callbacks = LearnCallbacks(
         print("Episode finished: reward=\(reward), length=\(length)")
     },
     onTrain: { metrics in
-        if let loss = metrics["loss"] {
+        if let loss = metrics[.loss] {
             print("Loss: \(loss)")
         }
     }
@@ -231,6 +231,8 @@ let callbacks = LearnCallbacks(
 
 try await model.learn(totalTimesteps: 50_000, callbacks: callbacks)
 ```
+
+``MetricKey`` lists the metrics and which algorithms report them. Looking one up gives `nil` when the algorithm doesn't report it. Strings work too, but the names differ: `loss` for DQN and SAC, and `train/loss` for PPO.
 
 ### Callback objects and logging
 
