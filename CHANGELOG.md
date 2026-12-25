@@ -11,6 +11,12 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 - `Gymnazo.registerValue(id:entryPoint:)` registers a typed environment for both `make` and `makeValue`
 - `evaluate(on:)` on every agent takes a separate environment, typed or not, so evaluation no longer replaces the training environment
 - `learn(copies:totalTimesteps:make:)` trains DQN, PPO, SAC and TD3 on several copies of any `Env`, and `learn(environments:)` takes environments from `makeValue`
+- `.custom("name")` as the `featuresExtractor` trains DQN, PPO, SAC and TD3 with your own network, registered with `FeaturesExtractorRegistry`
+
+### Breaking
+
+- `FeaturesExtractor` requires `callAsFunction(_:)`. an extractor without it was skipped before, and the policy got the plain observation
+- `FeaturesExtractorConfig` has a new case, `custom`, so a `switch` over it without a `default` needs one more case
 
 ## [v0.17.0](https://github.com/justindal/Gymnazo/compare/v0.16.2...v0.17.0) (2026-12-25)
 
