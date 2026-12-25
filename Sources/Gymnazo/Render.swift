@@ -99,6 +99,8 @@ public struct EnvMetadata: Sendable, Codable, Equatable {
             return EnvMetadata(renderModes: [.human, .rgbArray], renderFPS: 30)
         case "Snake":
             return EnvMetadata(renderModes: [.human, .rgbArray], renderFPS: 12)
+        case "Minesweeper":
+            return EnvMetadata(renderModes: [.human, .ansi, .rgbArray], renderFPS: 4)
         case "2048":
             return EnvMetadata(renderModes: [.human, .rgbArray], renderFPS: 10)
         case "LunarLander", "LunarLanderContinuous":

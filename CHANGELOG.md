@@ -6,6 +6,7 @@ Changes in each release, newest first. Gymnazo follows semantic versioning; befo
 
 - feat: follow action masks in q-learning and sarsa
 - feat: add falling blocks environment
+- feat: add minesweeper environment
 
 ### Behavior changes
 

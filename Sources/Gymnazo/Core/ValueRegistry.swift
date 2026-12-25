@@ -310,6 +310,16 @@ public actor ValueGymnazoRegistry {
         )
         install(
             ValueEnvSpec(
+                id: "Minesweeper",
+                entryPoint: Self.minesweeperEntryPoint(id: "Minesweeper"),
+                displayName: "Minesweeper",
+                description: "Open every safe cell of a board without opening a mine.",
+                category: .arcade,
+                maxEpisodeSteps: 1_000
+            )
+        )
+        install(
+            ValueEnvSpec(
                 id: "BrickBreaker",
                 entryPoint: Self.brickBreakerEntryPoint(id: "BrickBreaker"),
                 displayName: "Brick Breaker",
@@ -431,6 +441,21 @@ public actor ValueGymnazoRegistry {
         { options in
             try EnvOptionParser.validate(options, supported: [], environment: "Snake")
             return AnyValueEnvironment(id: id, try SnakeValueEnvironment())
+        }
+    }
+
+    private static func minesweeperEntryPoint(id: String) -> ValueEnvSpec.EntryPoint {
+        { options in
+            try EnvOptionParser.validate(
+                options, supported: ["width", "height", "mines"], environment: "Minesweeper")
+            return AnyValueEnvironment(
+                id: id,
+                try MinesweeperValueEnvironment(
+                    width: try EnvOptionParser.int(options, "width", default: 5),
+                    height: try EnvOptionParser.int(options, "height", default: 5),
+                    mines: try EnvOptionParser.int(options, "mines", default: 3)
+                )
+            )
         }
     }
 

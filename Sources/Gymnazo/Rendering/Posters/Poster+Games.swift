@@ -66,6 +66,89 @@
             canvas.score(snapshot.score)
         }
 
+        // MARK: Minesweeper
+
+        private static let minesweeperTile: CGFloat = 50
+        private static let minesweeperOrigin = CGPoint(x: 20, y: 46)
+
+        static func minesweeperSize(for snapshot: MinesweeperSnapshot) -> CGSize {
+            CGSize(
+                width: CGFloat(snapshot.width) * minesweeperTile + minesweeperOrigin.x * 2,
+                height: CGFloat(snapshot.height) * minesweeperTile + minesweeperOrigin.y + 20)
+        }
+
+        static func draw(minesweeper snapshot: MinesweeperSnapshot, on canvas: FrameCanvas) {
+            canvas.background(FrameColor(hex: 0x123B47))
+            let status =
+                snapshot.isWon
+                ? "All clear" : snapshot.isGameOver ? "Boom!" : "\(snapshot.safeCellsLeft) to open"
+            canvas.text(
+                status, centeredAt: CGPoint(x: canvas.size.width / 2, y: 25), size: 18,
+                FrameColor(hex: 0xF5E9C8), bold: true)
+
+            for (index, cell) in snapshot.cells.enumerated() {
+                let tile = CGRect(
+                    x: minesweeperOrigin.x + CGFloat(index % snapshot.width) * minesweeperTile,
+                    y: minesweeperOrigin.y + CGFloat(index / snapshot.width) * minesweeperTile,
+                    width: minesweeperTile, height: minesweeperTile
+                ).insetBy(dx: 2.5, dy: 2.5)
+                let center = CGPoint(x: tile.midX, y: tile.midY)
+                switch cell {
+                case .closed:
+                    drawClosedTile(tile, on: canvas)
+                case .open(let mines):
+                    canvas.fill(roundedRect: tile, radius: 9, FrameColor(hex: 0xF5E9C8))
+                    if mines > 0 {
+                        canvas.text(
+                            "\(mines)", centeredAt: center, size: 27, mineNumberColor(mines),
+                            bold: true)
+                    }
+                case .mine where snapshot.isWon:
+                    drawClosedTile(tile, on: canvas)
+                    canvas.flag(at: center.offset(-6, 12), height: 28)
+                case .mine:
+                    drawClosedTile(tile, on: canvas)
+                    drawMine(at: center.offset(0, -2), on: canvas)
+                case .openedMine:
+                    canvas.fill(roundedRect: tile, radius: 9, red)
+                    drawMine(at: center, on: canvas)
+                }
+            }
+        }
+
+        private static func drawClosedTile(_ tile: CGRect, on canvas: FrameCanvas) {
+            canvas.fill(roundedRect: tile, radius: 9, FrameColor(hex: 0x24707C))
+            canvas.fill(
+                roundedRect: CGRect(
+                    x: tile.minX, y: tile.minY, width: tile.width, height: tile.height - 5),
+                radius: 9, FrameColor(hex: 0x43A0A8))
+        }
+
+        private static func drawMine(at center: CGPoint, on canvas: FrameCanvas) {
+            for step in 0..<4 {
+                let angle = CGFloat(step) * .pi / 4
+                let spike = CGPoint(x: cos(angle) * 15, y: sin(angle) * 15)
+                canvas.line(
+                    from: center.offset(-spike.x, -spike.y), to: center.offset(spike.x, spike.y),
+                    ink, width: 4, cap: .round)
+            }
+            canvas.fill(circle: center, radius: 11, ink)
+            canvas.fill(circle: center.offset(-3.5, -3.5), radius: 3, .white)
+        }
+
+        private static func mineNumberColor(_ mines: Int) -> FrameColor {
+            switch mines {
+            case 1: FrameColor(hex: 0x2F7FC1)
+            case 2: FrameColor(hex: 0x3F9152)
+            case 3: red
+            case 4: FrameColor(hex: 0x5A3E6B)
+            case 5: FrameColor(hex: 0xC2661C)
+            case 6: FrameColor(hex: 0x1F7F88)
+            case 7: ink
+            default: FrameColor(hex: 0x6B5B45)
+            }
+        }
+
         // MARK: FlappyBird
 
         static func draw(flappyBird snapshot: FlappyBirdSnapshot, on canvas: FrameCanvas) {
