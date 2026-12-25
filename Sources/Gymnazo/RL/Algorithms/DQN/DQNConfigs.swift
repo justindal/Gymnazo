@@ -88,6 +88,11 @@ public struct DQNConfig: Sendable, Codable {
     /// The target network does both by default, which tends to overrate actions. See
     /// [Double DQN](https://arxiv.org/abs/1509.06461).
     public let doubleQ: Bool
+    /// Whether the agent only chooses actions that the environment's ``EnvInfoKey/actionMask`` allows.
+    ///
+    /// The learning target then leaves out the other actions as well. This has no effect in an
+    /// environment that reports no mask.
+    public let usesActionMasks: Bool
 
     /// Creates a configuration. Each parameter sets the property of the same name.
     public init(
@@ -106,7 +111,8 @@ public struct DQNConfig: Sendable, Codable {
         optimizeMemoryUsage: Bool = false,
         handleTimeoutTermination: Bool = true,
         replayFrameStack: ReplayBuffer.Configuration.FrameStackConfig? = nil,
-        doubleQ: Bool = false
+        doubleQ: Bool = false,
+        usesActionMasks: Bool = true
     ) {
         self.bufferSize = bufferSize
         self.learningStarts = learningStarts
@@ -124,6 +130,7 @@ public struct DQNConfig: Sendable, Codable {
         self.handleTimeoutTermination = handleTimeoutTermination
         self.replayFrameStack = replayFrameStack
         self.doubleQ = doubleQ
+        self.usesActionMasks = usesActionMasks
     }
 
     /// Decodes a configuration. Settings that an older checkpoint lacks get their default.
@@ -148,7 +155,9 @@ public struct DQNConfig: Sendable, Codable {
                 Bool.self, forKey: .handleTimeoutTermination),
             replayFrameStack: try container.decodeIfPresent(
                 ReplayBuffer.Configuration.FrameStackConfig.self, forKey: .replayFrameStack),
-            doubleQ: try container.decodeIfPresent(Bool.self, forKey: .doubleQ) ?? false
+            doubleQ: try container.decodeIfPresent(Bool.self, forKey: .doubleQ) ?? false,
+            usesActionMasks: try container.decodeIfPresent(Bool.self, forKey: .usesActionMasks)
+                ?? true
         )
     }
 

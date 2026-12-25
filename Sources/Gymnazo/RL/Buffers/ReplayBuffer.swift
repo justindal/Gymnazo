@@ -83,6 +83,8 @@ public struct ReplayBuffer: Buffer {
         public let dones: MLXArray
         /// Whether each transition ended by truncation.
         public let timeouts: MLXArray
+        /// The actions that each next state allows, or `nil` when no transition came with a mask.
+        let nextActionMasks: MLXArray?
     }
 
     /// The buffer settings.
@@ -102,6 +104,8 @@ public struct ReplayBuffer: Buffer {
     var rewardValues: [Float]
     var doneValues: [Bool]
     var timeoutValues: [Bool]
+    /// `nil` until a transition comes with a mask, so other environments need no memory for it.
+    var nextActionMasks: ReplayActionMasks?
 
     var observations: MLXArray { observationColumn.prefix(bufferSize) }
     var nextObservations: MLXArray? { nextObservationColumn?.prefix(bufferSize) }
@@ -191,6 +195,7 @@ public struct ReplayBuffer: Buffer {
         rewardValues = Array(repeating: 0, count: bufferSize)
         doneValues = Array(repeating: false, count: bufferSize)
         timeoutValues = doneValues
+        nextActionMasks = nil
 
         position = 0
         isBufferFull = false
@@ -208,6 +213,21 @@ public struct ReplayBuffer: Buffer {
         terminated: Bool,
         truncated: Bool
     ) throws {
+        try add(
+            obs: obs, action: action, reward: reward, nextObs: nextObs, terminated: terminated,
+            truncated: truncated, nextActionMask: nil)
+    }
+
+    /// Adds one transition with the mask of its next state.
+    mutating func add(
+        obs: MLXArray,
+        action: MLXArray,
+        reward: MLXArray,
+        nextObs: MLXArray,
+        terminated: Bool,
+        truncated: Bool,
+        nextActionMask: [Bool]?
+    ) throws {
         let storedObs = toStoredObservation(obs)
         let storedNextObs = toStoredObservation(nextObs)
         try validateStoredObs(storedObs)
@@ -222,6 +242,7 @@ public struct ReplayBuffer: Buffer {
         rewardValues[position] = storedReward.item(Float.self)
         doneValues[position] = terminated || truncated
         timeoutValues[position] = truncated && !terminated
+        writeNextActionMask(nextActionMask, at: position)
 
         if config.optimizeMemoryUsage {
             observationColumn.write(storedNextObs, rows: 0..<1, at: (position + 1) % bufferSize)
@@ -231,6 +252,14 @@ public struct ReplayBuffer: Buffer {
 
         position = (position + 1) % bufferSize
         if position == 0 { isBufferFull = true }
+    }
+
+    mutating func writeNextActionMask(_ mask: [Bool]?, at row: Int) {
+        if nextActionMasks == nil {
+            guard let mask else { return }
+            nextActionMasks = ReplayActionMasks(rows: bufferSize, actionCount: mask.count)
+        }
+        nextActionMasks?.write(mask, at: row)
     }
 
     public mutating func sample(_ batchSize: Int) throws -> Sample {
@@ -293,7 +322,8 @@ public struct ReplayBuffer: Buffer {
                 indices.map {
                     doneValues[$0] && !(config.handleTimeoutTermination && timeoutValues[$0])
                 }),
-            timeouts: Self.flags(indices.map { timeoutValues[$0] })
+            timeouts: Self.flags(indices.map { timeoutValues[$0] }),
+            nextActionMasks: nextActionMasks?.gather(indices)
         )
     }
 

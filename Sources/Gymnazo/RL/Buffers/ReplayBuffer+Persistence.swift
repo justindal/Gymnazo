@@ -12,6 +12,8 @@ struct ReplayBufferMetadata: Codable {
     let isFull: Bool
     let count: Int
     let numEnvs: Int
+    /// `nil` in files from v0.18 and earlier, which have no masks.
+    let hasNextActionMasks: Bool?
 }
 
 extension ReplayBuffer: BufferPersisting {
@@ -37,6 +39,9 @@ extension ReplayBuffer: BufferPersisting {
         if let nextObservationColumn {
             try save(nextObservationColumn.prefix(n), "next_observations")
         }
+        if let nextActionMasks {
+            try save(nextActionMasks.prefix(n), "next_action_masks")
+        }
 
         let meta = ReplayBufferMetadata(
             bufferSize: config.bufferSize,
@@ -48,7 +53,8 @@ extension ReplayBuffer: BufferPersisting {
             position: position,
             isFull: isBufferFull,
             count: n,
-            numEnvs: numEnvs
+            numEnvs: numEnvs,
+            hasNextActionMasks: nextActionMasks != nil
         )
 
         let encoder = JSONEncoder()
@@ -80,6 +86,8 @@ extension ReplayBuffer: BufferPersisting {
         let loadedRewards = try loadValues("rewards", from: url)
         let loadedDones = try loadValues("dones", from: url)
         let loadedTimeouts = try loadValues("timeouts", from: url)
+        let loadedActionMasks =
+            meta.hasNextActionMasks == true ? try loadNextActionMasks(from: url) : nil
 
         if !config.optimizeMemoryUsage {
             let nextURL = url.appendingPathComponent("next_observations.safetensors")
@@ -95,6 +103,7 @@ extension ReplayBuffer: BufferPersisting {
         rewardValues = loadedRewards
         doneValues = loadedDones.map { $0 > 0.5 }
         timeoutValues = loadedTimeouts.map { $0 > 0.5 }
+        nextActionMasks = loadedActionMasks
 
         position = meta.position
         isBufferFull = meta.isFull
@@ -141,6 +150,15 @@ extension ReplayBuffer: BufferPersisting {
         }
         let values = data.asArray(Float.self).prefix(bufferSize)
         return values + Array(repeating: 0, count: bufferSize - values.count)
+    }
+
+    private func loadNextActionMasks(from url: URL) throws -> ReplayActionMasks {
+        let data = try Self.loadArray("next_action_masks", from: url)
+        guard data.dtype == .bool, data.ndim == 2, data.dim(1) == (actionSpace as? Discrete)?.n
+        else {
+            throw PersistenceError.invalidCheckpoint("next_action_masks shape mismatch")
+        }
+        return ReplayActionMasks(rows: bufferSize, prefix: data)
     }
 
     private static func loadArray(_ name: String, from url: URL) throws -> MLXArray {

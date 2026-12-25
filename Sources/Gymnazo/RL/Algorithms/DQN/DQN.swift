@@ -13,6 +13,9 @@ import MLXOptimizers
 /// try await model.learn(totalTimesteps: 100_000, callbacks: nil)
 /// let action = try await model.act(observation: [0, 0, 0, 0])
 /// ```
+///
+/// When the environment reports an ``EnvInfoKey/actionMask``, the agent only chooses and learns from
+/// allowed actions. Turn that off with ``DQNConfig/usesActionMasks``.
 public actor DQN: QueuedAgent {
     nonisolated let queue = DispatchSerialQueue(label: "Gymnazo.DQN")
     var nextWaitingCalls = DispatchTime.now()
@@ -204,10 +207,10 @@ public actor DQN: QueuedAgent {
             throw GymnazoError.invalidState("DQN.learn requires an environment.")
         }
 
-        var lastObs = try environment.reset(
-            seed: environmentSeed(randomSeed, timesteps: timesteps), options: nil
-        ).obs
-        try requireObservation(lastObs, in: policy.observationSpace)
+        let start = try environment.reset(
+            seed: environmentSeed(randomSeed, timesteps: timesteps), options: nil)
+        var lastObs = try requireObservation(start.obs, in: policy.observationSpace)
+        var actionMask = try self.actionMask(in: start.info)
         var collectedSteps = 0
         var collectedEpisodes = 0
         var stepsSinceTrain = 0
@@ -221,7 +224,8 @@ public actor DQN: QueuedAgent {
 
             updateExplorationRate()
 
-            let action = exploratoryAction().map { MLXArray([$0]) } ?? selectAction(obs: lastObs)
+            let action = inferenceAction(
+                observation: lastObs, actionMask: actionMask, deterministic: false)
             let step = try environment.step(action)
             let reward = Float(step.reward)
             let terminated = step.terminated
@@ -233,6 +237,9 @@ public actor DQN: QueuedAgent {
             let bufferNextObs =
                 step.info[EnvInfoKey.finalObservation]?.cast(MLXArray.self)
                 ?? step.obs
+            let nextActionMask = try maskedActionCount.flatMap {
+                try step.nextActionMask(count: $0)
+            }
 
             try buffer?.add(
                 obs: lastObs,
@@ -240,7 +247,8 @@ public actor DQN: QueuedAgent {
                 reward: MLXArray(reward),
                 nextObs: bufferNextObs,
                 terminated: terminated,
-                truncated: truncated
+                truncated: truncated,
+                nextActionMask: nextActionMask
             )
 
             try MLXEval.evaluate(action, bufferNextObs)
@@ -250,11 +258,13 @@ public actor DQN: QueuedAgent {
                 callbackRunner?.episodeEnded(reward: episodeReward, length: episodeLength)
                 episodeReward = 0
                 episodeLength = 0
-                lastObs = try requireObservation(
-                    environment.reset().obs, in: policy.observationSpace)
+                let reset = try environment.reset()
+                lastObs = try requireObservation(reset.obs, in: policy.observationSpace)
+                actionMask = try self.actionMask(in: reset.info)
                 collectedEpisodes += 1
             } else {
                 lastObs = try requireObservation(step.obs, in: policy.observationSpace)
+                actionMask = nextActionMask
             }
 
             timesteps += 1
@@ -323,45 +333,85 @@ public actor DQN: QueuedAgent {
 
     /// Returns the action for an observation.
     ///
+    /// - Parameters:
+    ///   - observation: The observation.
+    ///   - actionMask: Which actions are allowed, one flag per action, or `nil` for all of them.
+    ///   - deterministic: Whether to return the best known action instead of exploring.
     /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
-    ///   space.
+    ///   space, or the mask has the wrong length or allows no action.
     public func act(
         observation: [Float],
+        actionMask: [Bool]? = nil,
         deterministic: Bool = true
     ) throws -> PolicyAction {
         let action = inferenceAction(
             observation: try policyInput(MLXArray(observation), for: policy.observationSpace),
-            deterministic: deterministic)
+            actionMask: try checked(actionMask), deterministic: deterministic)
         return .discrete(Int(action.reshaped([-1]).asArray(Int32.self)[0]))
     }
 
     /// Returns one action per observation, for a batch of typed observations.
+    ///
+    /// - Parameters:
+    ///   - observations: The observations.
+    ///   - actionMasks: The mask of each observation, or `nil` to allow every action.
+    ///   - deterministic: Whether to return the best known actions instead of exploring.
+    /// - Throws: ``GymnazoError/invalidState(_:)`` when the observations or masks can't be used.
     public func act(
         observations: [TensorValue<Float>],
+        actionMasks: [[Bool]?]? = nil,
         deterministic: Bool = true
     ) throws -> [PolicyAction] {
+        let masks = try (actionMasks ?? Array(repeating: nil, count: observations.count))
+            .map(checked)
+        guard masks.count == observations.count else {
+            throw GymnazoError.invalidState(
+                "Expected \(observations.count) action masks, got \(masks.count).")
+        }
         guard !observations.isEmpty else { return [] }
         return try batchActions(
-            obs: policyInput(observations, for: policy.observationSpace), count: observations.count,
+            obs: policyInput(observations, for: policy.observationSpace), actionMasks: masks,
             deterministic: deterministic)
     }
 
-    func batchActions(obs: MLXArray, count: Int, deterministic: Bool) throws -> [PolicyAction] {
-        let greedy = selectAction(obs: obs).asArray(Int32.self)
-        guard greedy.count == count else {
+    /// Chooses one action for each row of `obs`, with one mask per row.
+    func batchActions(
+        obs: MLXArray, actionMasks: [[Bool]?], deterministic: Bool
+    ) throws -> [PolicyAction] {
+        let greedy = selectAction(
+            obs: obs, actionMasks: actionMaskRows(actionMasks, count: policy.nActions)
+        ).asArray(Int32.self)
+        guard greedy.count == actionMasks.count else {
             throw GymnazoError.invalidState("DQN returned an invalid action batch.")
         }
-        return greedy.map { action in
-            let explored = deterministic ? nil : exploratoryAction()
+        return zip(greedy, actionMasks).map { action, mask in
+            let explored = deterministic ? nil : exploratoryAction(actionMask: mask)
             return .discrete(Int(explored ?? action))
         }
     }
 
+    var maskedActionCount: Int? { config.usesActionMasks ? policy.nActions : nil }
+
     func inferenceAction(observation: MLXArray, deterministic: Bool) -> MLXArray {
-        if !deterministic, let action = exploratoryAction() {
+        inferenceAction(observation: observation, actionMask: nil, deterministic: deterministic)
+    }
+
+    func inferenceAction(
+        observation: MLXArray, actionMask: [Bool]?, deterministic: Bool
+    ) -> MLXArray {
+        if !deterministic, let action = exploratoryAction(actionMask: actionMask) {
             return MLXArray([action])
         }
-        return selectAction(obs: observation)
+        return selectAction(obs: observation, actionMasks: actionMask.map { MLXArray($0) })
+    }
+
+    func checked(_ actionMask: [Bool]?) throws -> [Bool]? {
+        try actionMask.map { try checkedActionMask($0, count: policy.nActions) }
+    }
+
+    /// The mask to follow, or `nil` when the environment reports none or the agent ignores masks.
+    private func actionMask(in info: Info) throws -> [Bool]? {
+        try maskedActionCount.flatMap { try info.actionMask(count: $0) }
     }
 
     /// Stops training or evaluation shortly after the current step.
@@ -464,16 +514,21 @@ public actor DQN: QueuedAgent {
     /// Returns a random action with probability ``epsilon``, or `nil` to take the greedy one.
     ///
     /// Every step reads this draw at once, and reading a value from MLX costs an evaluation.
-    private func exploratoryAction() -> Int32? {
+    private func exploratoryAction(actionMask: [Bool]?) -> Int32? {
         guard Double.random(in: 0..<1, using: &explorationGenerator) < explorationRate else {
             return nil
+        }
+        if let actionMask {
+            return actionMask.indices.filter { actionMask[$0] }
+                .randomElement(using: &explorationGenerator).map(Int32.init)
         }
         return Int32.random(in: 0..<Int32(policy.nActions), using: &explorationGenerator)
     }
 
-    private func selectAction(obs: MLXArray) -> MLXArray {
+    private func selectAction(obs: MLXArray, actionMasks: MLXArray?) -> MLXArray {
         policy.ensureTrainingMode(false)
-        let qValues = policy(obs: obs)
+        let qValues = DQNMath.allowedValues(
+            policy(obs: obs), actionMasks: actionMasks, stream: .cpu)
         var action = MLX.argMax(qValues, axis: -1, stream: .cpu).asType(.int32, stream: .cpu)
         if action.ndim == 0 { action = action.reshaped([1]) }
         eval(action)
@@ -512,7 +567,9 @@ public actor DQN: QueuedAgent {
             try Task.checkCancellation()
             let batch = try buf.sample(batchSize)
 
-            let values = step([batch.obs, batch.actions, batch.nextObs, batch.rewards, batch.dones])
+            var inputs = [batch.obs, batch.actions, batch.nextObs, batch.rewards, batch.dones]
+            if config.usesActionMasks, let masks = batch.nextActionMasks { inputs.append(masks) }
+            let values = step(inputs)
             try gradientRounds.start([values, policy, optimizer], loss: values[0])
 
             lossArrays.append(values[0])
@@ -568,8 +625,9 @@ public actor DQN: QueuedAgent {
             let dones = args[4]
 
             let targetQValues = DQN.computeTargetQ(
-                target: t, online: doubleQ ? p : nil, nextObs: nextObs, rewards: rewards,
-                dones: dones, gamma: gamma
+                target: t, online: doubleQ ? p : nil, nextObs: nextObs,
+                nextActionMasks: args.count > 5 ? args[5] : nil, rewards: rewards, dones: dones,
+                gamma: gamma
             )
             let detachedTargetQ = MLX.stopGradient(targetQValues)
 
@@ -590,18 +648,22 @@ public actor DQN: QueuedAgent {
 
     /// The learning target of each transition, with shape `[batch, 1]`.
     ///
-    /// - Parameter online: The network that picks the next action, or `nil` for `target` itself.
+    /// - Parameters:
+    ///   - online: The network that picks the next action, or `nil` for `target` itself.
+    ///   - nextActionMasks: The actions that each next state allows, or `nil` for all of them.
     static func computeTargetQ(
         target: DQNPolicy,
         online: DQNPolicy?,
         nextObs: MLXArray,
+        nextActionMasks: MLXArray? = nil,
         rewards: MLXArray,
         dones: MLXArray,
         gamma: Float
     ) -> MLXArray {
         let nextQ = DQNMath.nextQ(
             targetValues: target(obs: nextObs),
-            onlineValues: online.map { valuesInEvaluationMode(of: $0, obs: nextObs) })
+            onlineValues: online.map { valuesInEvaluationMode(of: $0, obs: nextObs) },
+            actionMasks: nextActionMasks)
         return DQNMath.target(
             rewards: rewards,
             dones: dones,

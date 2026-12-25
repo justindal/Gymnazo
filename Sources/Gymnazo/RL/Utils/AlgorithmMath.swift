@@ -25,12 +25,25 @@ enum DQNMath {
 
     /// The value of the best next action, with shape `[batch, 1]`.
     ///
-    /// With `onlineValues`, the action is the best one there, as in Double DQN.
-    static func nextQ(targetValues: MLXArray, onlineValues: MLXArray? = nil) -> MLXArray {
+    /// With `onlineValues`, the action is the best one there, as in Double DQN. `actionMasks` has
+    /// the shape of the values and rules out the actions where it is `false`.
+    static func nextQ(
+        targetValues: MLXArray, onlineValues: MLXArray? = nil, actionMasks: MLXArray? = nil
+    ) -> MLXArray {
         guard let onlineValues else {
-            return MLX.max(targetValues, axis: -1, keepDims: true)
+            return MLX.max(
+                allowedValues(targetValues, actionMasks: actionMasks), axis: -1, keepDims: true)
         }
-        return selectedQ(targetValues, actions: MLX.argMax(onlineValues, axis: -1))
+        let best = MLX.argMax(allowedValues(onlineValues, actionMasks: actionMasks), axis: -1)
+        return selectedQ(targetValues, actions: best)
+    }
+
+    /// The values with negative infinity for every action that the masks rule out.
+    static func allowedValues(
+        _ values: MLXArray, actionMasks: MLXArray?, stream: StreamOrDevice = .default
+    ) -> MLXArray {
+        guard let actionMasks else { return values }
+        return MLX.which(actionMasks, values, -Float.infinity, stream: stream)
     }
 
     static func selectedQ(_ values: MLXArray, actions: MLXArray) -> MLXArray {

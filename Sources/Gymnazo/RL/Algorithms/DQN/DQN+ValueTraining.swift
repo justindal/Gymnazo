@@ -44,9 +44,11 @@ extension DQN: ValueOffPolicyTraining {
     var valueExplorationRate: Double { explorationRate }
     func prepareValueCollection(numEnvs: Int) throws {}
     func resetValueNoise(dones: [Bool]) {}
-    func valueActions(obs: MLXArray, count: Int, frame: Int) throws -> ValueActionBatch {
+    func valueActions(
+        obs: MLXArray, actionMasks: [[Bool]?], frame: Int
+    ) throws -> ValueActionBatch {
         updateExplorationRate()
-        let actions = try batchActions(obs: obs, count: count, deterministic: false)
+        let actions = try batchActions(obs: obs, actionMasks: actionMasks, deterministic: false)
         let values = try actions.map { Float(try Int.policyValue(from: $0)) }
         return ValueActionBatch(actions: actions, replay: MLXArray(values, [values.count, 1]))
     }

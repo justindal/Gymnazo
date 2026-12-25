@@ -5,15 +5,19 @@ extension DQN {
     ///
     /// - Parameters:
     ///   - observation: The typed float observation.
+    ///   - actionMask: Which actions are allowed, one flag per action, or `nil` for all of them.
     ///   - deterministic: Whether to disable policy sampling.
     /// - Returns: The selected typed policy action.
     /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
-    ///   space.
+    ///   space, or the mask has the wrong length or allows no action.
     public func act(
         observation: TensorValue<Float>,
+        actionMask: [Bool]? = nil,
         deterministic: Bool = true
     ) throws -> PolicyAction {
-        try act(observation: observation.elements, deterministic: deterministic)
+        try act(
+            observation: observation.elements, actionMask: actionMask,
+            deterministic: deterministic)
     }
 
     /// Selects an action for an ``Env`` observation.
@@ -28,17 +32,19 @@ extension DQN {
     ///
     /// - Parameters:
     ///   - observation: One evaluated observation.
+    ///   - actionMask: Which actions are allowed, one flag per action, or `nil` for all of them.
     ///   - deterministic: Whether to disable policy sampling.
     /// - Returns: The selected action.
     /// - Throws: ``GymnazoError/invalidState(_:)`` when the observation does not fit the observation
-    ///   space.
+    ///   space, or the mask has the wrong length or allows no action.
     public func act(
         observation: MaterializedArray,
+        actionMask: [Bool]? = nil,
         deterministic: Bool = true
     ) throws -> MaterializedArray {
         inferenceAction(
             observation: try policyInput(observation, for: qNet.observationSpace),
-            deterministic: deterministic
+            actionMask: try checked(actionMask), deterministic: deterministic
         ).materialized()
     }
 }
@@ -268,6 +274,8 @@ where
 extension DQN {
     /// Collects typed transitions with DQN actions.
     ///
+    /// The actions follow the environments' action masks, unless ``DQNConfig/usesActionMasks`` is off.
+    ///
     /// - Parameters:
     ///   - session: Exclusive typed collection session.
     ///   - steps: Number of vector frames to collect.
@@ -285,8 +293,12 @@ extension DQN {
         Environment.Observation == TensorValue<Float>,
         Environment.Action == Int
     {
-        try await session.collectPolicy(steps: steps, seed: seed) { observations in
-            try await self.act(observations: observations, deterministic: deterministic)
+        try await session.collect(
+            steps: steps, seed: seed, maskedActionCount: maskedActionCount
+        ) { observations, actionMasks in
+            try await self.act(
+                observations: observations, actionMasks: actionMasks, deterministic: deterministic
+            ).map(Int.policyValue)
         }
     }
 }
