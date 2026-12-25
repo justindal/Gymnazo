@@ -23,39 +23,19 @@ extension ReplayBuffer: BufferPersisting {
 
         let observationCount =
             config.optimizeMemoryUsage && n < bufferSize ? n + 1 : n
-        let obsSlice =
-            observationCount == bufferSize
-            ? observations
-            : observations[0..<observationCount]
-        let actSlice = n == bufferSize ? actions : actions[0..<n]
-        let rewSlice = n == bufferSize ? rewards : rewards[0..<n]
-        let doneSlice = n == bufferSize ? dones : dones[0..<n]
-        let timeoutSlice = n == bufferSize ? timeouts : timeouts[0..<n]
-
-        try MLXEval.evaluate(obsSlice, actSlice, rewSlice, doneSlice, timeoutSlice)
-
-        try MLX.save(
-            arrays: ["data": obsSlice],
-            url: url.appendingPathComponent("observations.safetensors"))
-        try MLX.save(
-            arrays: ["data": actSlice],
-            url: url.appendingPathComponent("actions.safetensors"))
-        try MLX.save(
-            arrays: ["data": rewSlice],
-            url: url.appendingPathComponent("rewards.safetensors"))
-        try MLX.save(
-            arrays: ["data": doneSlice],
-            url: url.appendingPathComponent("dones.safetensors"))
-        try MLX.save(
-            arrays: ["data": timeoutSlice],
-            url: url.appendingPathComponent("timeouts.safetensors"))
-
-        if let nextObs = nextObservations {
-            let nextSlice = n == bufferSize ? nextObs : nextObs[0..<n]
-            try MLXEval.evaluate(nextSlice)
+        // One field at a time, so that only one of them is in memory twice.
+        func save(_ values: @autoclosure () -> MLXArray, _ name: String) throws {
             try MLX.save(
-                arrays: ["data": nextSlice],
-                url: url.appendingPathComponent("next_observations.safetensors"))
+                arrays: ["data": values()],
+                url: url.appendingPathComponent("\(name).safetensors"))
+        }
+        try save(observationColumn.prefix(observationCount), "observations")
+        try save(actionColumn.prefix(n), "actions")
+        try save(rewards[0..<n], "rewards")
+        try save(dones[0..<n], "dones")
+        try save(timeouts[0..<n], "timeouts")
+        if let nextObservationColumn {
+            try save(nextObservationColumn.prefix(n), "next_observations")
         }
 
         let meta = ReplayBufferMetadata(
@@ -93,29 +73,28 @@ extension ReplayBuffer: BufferPersisting {
             return
         }
 
-        let n = bufferSize
-
-        observations = try Self.loadAndPad("observations.safetensors", from: url, to: n)
-        actions = try Self.loadAndPad("actions.safetensors", from: url, to: n)
-        rewards = try Self.loadAndPad("rewards.safetensors", from: url, to: n)
-        dones = try Self.loadAndPad("dones.safetensors", from: url, to: n)
-        timeouts = try Self.loadAndPad("timeouts.safetensors", from: url, to: n)
+        let loadedObservations = try loadColumn(
+            "observations", from: url, rowShape: storageObsShape, dtype: storageObsDtype)
+        let loadedActions = try loadColumn(
+            "actions", from: url, rowShape: [actionDim], dtype: .float32)
+        let loadedRewards = try loadValues("rewards", from: url)
+        let loadedDones = try loadValues("dones", from: url)
+        let loadedTimeouts = try loadValues("timeouts", from: url)
 
         if !config.optimizeMemoryUsage {
             let nextURL = url.appendingPathComponent("next_observations.safetensors")
             if FileManager.default.fileExists(atPath: nextURL.path) {
-                nextObservations = try Self.loadAndPad(
-                    "next_observations.safetensors", from: url, to: n)
+                nextObservationColumn = try loadColumn(
+                    "next_observations", from: url, rowShape: storageObsShape,
+                    dtype: storageObsDtype)
             }
         }
 
-        try validateLoadedTensors()
-
-        var toEval = [observations, actions, rewards, dones, timeouts]
-        if let next = nextObservations { toEval.append(next) }
-        try MLXEval.evaluate(toEval)
-
-        doneValues = dones.asArray(Float.self).map { $0 > 0.5 }
+        observationColumn = loadedObservations
+        actionColumn = loadedActions
+        rewardValues = loadedRewards
+        doneValues = loadedDones.map { $0 > 0.5 }
+        timeoutValues = loadedTimeouts.map { $0 > 0.5 }
 
         position = meta.position
         isBufferFull = meta.isFull
@@ -134,37 +113,42 @@ extension ReplayBuffer: BufferPersisting {
         guard meta.frameStack == config.frameStack else {
             throw PersistenceError.invalidCheckpoint("frameStack mismatch")
         }
-    }
-
-    private func validateLoadedTensors() throws {
-        guard observations.shape[0] == bufferSize else {
-            throw PersistenceError.invalidCheckpoint("observations buffer dimension mismatch")
-        }
-        let expectedObsShape = [bufferSize] + storageObsShape
-        guard observations.shape == expectedObsShape else {
-            throw PersistenceError.invalidCheckpoint("observations shape mismatch")
-        }
-        guard actions.shape[0] == bufferSize else {
-            throw PersistenceError.invalidCheckpoint("actions buffer dimension mismatch")
-        }
-        if let nextObs = nextObservations {
-            guard nextObs.shape == expectedObsShape else {
-                throw PersistenceError.invalidCheckpoint("next_observations shape mismatch")
-            }
+        guard (0..<bufferSize).contains(meta.position) else {
+            throw PersistenceError.invalidCheckpoint("position out of range")
         }
     }
 
-    private static func loadAndPad(
-        _ name: String, from url: URL, to bufferSize: Int
-    ) throws -> MLXArray {
-        let fileURL = url.appendingPathComponent(name)
+    /// Reads a field and fills the rows that the file doesn't have with zeros.
+    private func loadColumn(
+        _ name: String, from url: URL, rowShape: [Int], dtype: DType
+    ) throws -> ReplayColumn {
+        let data = try Self.loadArray(name, from: url)
+        guard Array(data.shape.dropFirst()) == rowShape, data.ndim == rowShape.count + 1 else {
+            throw PersistenceError.invalidCheckpoint("\(name) shape mismatch")
+        }
+        guard data.dtype == dtype else {
+            throw PersistenceError.invalidCheckpoint("\(name) dtype mismatch")
+        }
+        var column = ReplayColumn(rows: bufferSize, rowShape: rowShape, dtype: dtype)
+        column.write(data, rows: 0..<min(data.dim(0), bufferSize), at: 0)
+        return column
+    }
+
+    private func loadValues(_ name: String, from url: URL) throws -> [Float] {
+        let data = try Self.loadArray(name, from: url)
+        guard data.ndim == 1 else {
+            throw PersistenceError.invalidCheckpoint("\(name) shape mismatch")
+        }
+        let values = data.asArray(Float.self).prefix(bufferSize)
+        return values + Array(repeating: 0, count: bufferSize - values.count)
+    }
+
+    private static func loadArray(_ name: String, from url: URL) throws -> MLXArray {
+        let fileURL = url.appendingPathComponent("\(name).safetensors")
         guard let data = try MLX.loadArrays(url: fileURL)["data"] else {
-            throw PersistenceError.invalidCheckpoint("Missing \(name)")
+            throw PersistenceError.invalidCheckpoint("Missing \(name).safetensors")
         }
-        if data.shape[0] >= bufferSize {
-            return data[0..<bufferSize]
-        }
-        let padShape = [bufferSize - data.shape[0]] + Array(data.shape.dropFirst())
-        return MLX.concatenated([data, MLX.zeros(padShape, dtype: data.dtype)], axis: 0)
+        try MLXEval.evaluate(data)
+        return data
     }
 }

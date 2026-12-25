@@ -98,20 +98,19 @@ public struct ReplayBuffer: Buffer {
     /// The requested and effective capacity.
     public let allocationInfo: ReplayBufferAllocationInfo
 
-    var observations: MLXArray
-    var nextObservations: MLXArray?
-    var actions: MLXArray
-    var rewards: MLXArray
-    var dones: MLXArray
-    var timeouts: MLXArray
+    var observationColumn: ReplayColumn
+    /// `nil` when next observations are read from the following entry.
+    var nextObservationColumn: ReplayColumn?
+    var actionColumn: ReplayColumn
+    var rewardValues: [Float]
     var doneValues: [Bool]
+    var timeoutValues: [Bool]
 
-    /// Identifies the arrays above. Two buffers share them while they hold the same object.
-    private var storage = Storage()
-    private final class Storage {}
-    /// Adds since the storage was last evaluated.
-    private var pendingAdds = 0
-    private static let maxPendingAdds = 128
+    var observations: MLXArray { observationColumn.prefix(bufferSize) }
+    var nextObservations: MLXArray? { nextObservationColumn?.prefix(bufferSize) }
+    var rewards: MLXArray { MLXArray(rewardValues) }
+    var dones: MLXArray { Self.flags(doneValues) }
+    var timeouts: MLXArray { Self.flags(timeoutValues) }
 
     var position: Int = 0
     var isBufferFull: Bool = false
@@ -178,39 +177,26 @@ public struct ReplayBuffer: Buffer {
         self.actionDim = actionDim
         self.resolvedStackAxis = resolvedAxis
 
-        let (obs, nextObs, acts, rews, dns, tos) = Self.allocateStorage(
-            bufferSize: resolved.config.bufferSize,
-            observationShape: storageObsShape,
-            observationDtype: storageObsDtype,
-            actionDim: actionDim,
-            optimizeMemory: resolved.config.optimizeMemoryUsage
-        )
-        self.observations = obs
-        self.nextObservations = nextObs
-        self.actions = acts
-        self.rewards = rews
-        self.dones = dns
-        self.timeouts = tos
-        self.doneValues = Array(repeating: false, count: resolved.config.bufferSize)
+        let rows = resolved.config.bufferSize
+        observationColumn = ReplayColumn(
+            rows: rows, rowShape: storageObsShape, dtype: storageObsDtype)
+        nextObservationColumn = resolved.config.optimizeMemoryUsage ? nil : observationColumn
+        actionColumn = ReplayColumn(rows: rows, rowShape: [actionDim], dtype: .float32)
+        rewardValues = Array(repeating: 0, count: rows)
+        doneValues = Array(repeating: false, count: rows)
+        timeoutValues = doneValues
         self.randomGenerator = SeededGenerator(
             seed: resolved.config.seed ?? UInt64.random(in: 0...UInt64.max))
     }
 
     public mutating func reset() {
-        let (obs, nextObs, acts, rews, dns, tos) = Self.allocateStorage(
-            bufferSize: config.bufferSize,
-            observationShape: storageObsShape,
-            observationDtype: storageObsDtype,
-            actionDim: actionDim,
-            optimizeMemory: config.optimizeMemoryUsage
-        )
-        observations = obs
-        nextObservations = nextObs
-        actions = acts
-        rewards = rews
-        dones = dns
-        timeouts = tos
-        doneValues = Array(repeating: false, count: config.bufferSize)
+        observationColumn = ReplayColumn(
+            rows: bufferSize, rowShape: storageObsShape, dtype: storageObsDtype)
+        nextObservationColumn = config.optimizeMemoryUsage ? nil : observationColumn
+        actionColumn = ReplayColumn(rows: bufferSize, rowShape: [actionDim], dtype: .float32)
+        rewardValues = Array(repeating: 0, count: bufferSize)
+        doneValues = Array(repeating: false, count: bufferSize)
+        timeoutValues = doneValues
 
         position = 0
         isBufferFull = false
@@ -233,57 +219,24 @@ public struct ReplayBuffer: Buffer {
         try validateStoredObs(storedObs)
         try validateStoredObs(storedNextObs)
         try validateAction(action)
-        copySharedStorage()
+        let storedAction = action.asType(.float32, stream: .cpu)
+        let storedReward = reward.asType(.float32, stream: .cpu)
+        try MLXEval.evaluate(storedObs, storedNextObs, storedAction, storedReward)
 
-        let doneValue: Float = (terminated || truncated) ? 1.0 : 0.0
-        let timeoutValue: Float = truncated && !terminated ? 1.0 : 0.0
-
-        observations[position] = storedObs
-        actions[position] = action.reshaped([-1])
-        rewards[position] = reward
-        dones[position] = MLXArray(doneValue)
-        timeouts[position] = MLXArray(timeoutValue)
+        observationColumn.write(storedObs, rows: 0..<1, at: position)
+        actionColumn.write(storedAction, rows: 0..<1, at: position)
+        rewardValues[position] = storedReward.item(Float.self)
         doneValues[position] = terminated || truncated
+        timeoutValues[position] = truncated && !terminated
 
         if config.optimizeMemoryUsage {
-            let nextPos = (position + 1) % bufferSize
-            observations[nextPos] = storedNextObs
+            observationColumn.write(storedNextObs, rows: 0..<1, at: (position + 1) % bufferSize)
         } else {
-            nextObservations![position] = storedNextObs
+            nextObservationColumn!.write(storedNextObs, rows: 0..<1, at: position)
         }
 
         position = (position + 1) % bufferSize
         if position == 0 { isBufferFull = true }
-
-        // Sampling evaluates only the arrays it reads, and nothing samples during warm-up.
-        pendingAdds += 1
-        if pendingAdds >= Self.maxPendingAdds {
-            try MLXEval.evaluate(storedArrays)
-            pendingAdds = 0
-        }
-    }
-
-    func finishPendingWrites() {
-        eval(storedArrays)
-    }
-
-    private var storedArrays: [MLXArray] {
-        [observations, actions, rewards, dones, timeouts] + [nextObservations].compactMap(\.self)
-    }
-
-    /// Gives this buffer its own arrays when a copy of it still uses the current ones.
-    ///
-    /// `MLXArray` is a class and writes change it in place, so a copied buffer would otherwise see
-    /// them. The new handles share memory until the first write, when MLX copies it.
-    mutating func copySharedStorage() {
-        guard !isKnownUniquelyReferenced(&storage) else { return }
-        storage = Storage()
-        observations = observations.reshaped(observations.shape)
-        nextObservations = nextObservations.map { $0.reshaped($0.shape) }
-        actions = actions.reshaped(actions.shape)
-        rewards = rewards.reshaped(rewards.shape)
-        dones = dones.reshaped(dones.shape)
-        timeouts = timeouts.reshaped(timeouts.shape)
     }
 
     public mutating func sample(_ batchSize: Int) throws -> Sample {
@@ -293,7 +246,7 @@ public struct ReplayBuffer: Buffer {
             batchSize: batchSize,
             generator: &randomGenerator
         )
-        return try sample(indices: rawIndices)
+        return sample(indices: rawIndices)
     }
 
     public mutating func sample(_ batchSize: Int, key: MLXArray) throws -> Sample {
@@ -309,123 +262,68 @@ public struct ReplayBuffer: Buffer {
             batchSize: batchSize,
             generator: &generator
         )
-        return try sample(indices: rawIndices)
+        return sample(indices: rawIndices)
     }
 
-    private func sample(indices rawIndices: [Int]) throws -> Sample {
-        let indices = MLXArray(rawIndices.map { Int32($0) })
-
-        let actionsBatch = actions[indices]
-        let rewardsBatch = rewards[indices]
-        var donesBatch = dones[indices]
-        let timeoutsBatch = timeouts[indices]
+    private func sample(indices: [Int]) -> Sample {
+        let batchShape = [indices.count]
+        let nextObsColumn = nextObservationColumn ?? observationColumn
+        let nextIndices =
+            config.optimizeMemoryUsage ? indices.map { ($0 + 1) % bufferSize } : indices
 
         let obsBatch: MLXArray
         let nextObsBatch: MLXArray
-        if config.frameStack == nil {
-            obsBatch = observations[indices]
-            if config.optimizeMemoryUsage {
-                let nextIndices = MLXArray(rawIndices.map { Int32(($0 + 1) % bufferSize) })
-                nextObsBatch = observations[nextIndices]
-            } else {
-                nextObsBatch = nextObservations![indices]
-            }
+        if let frameStack = config.frameStack {
+            let stackShape = [indices.count, frameStack.size]
+            let frames = indices.map { stackedFrames(endingAt: $0, frameStack: frameStack) }
+            let stacks = observationColumn.gather(frames.flatMap(\.self), leadingShape: stackShape)
+            let recentFrames = observationColumn.gather(
+                frames.flatMap { $0.dropFirst() },
+                leadingShape: [indices.count, frameStack.size - 1])
+            let nextFrames = nextObsColumn.gather(nextIndices, leadingShape: [indices.count, 1])
+            let nextStacks = MLX.concatenated([recentFrames, nextFrames], axis: 1)
+            // Moving the axis, unlike swapping it, keeps the frame's own axes in order.
+            obsBatch = stacks.movedAxis(source: 1, destination: resolvedStackAxis + 1)
+            nextObsBatch = nextStacks.movedAxis(source: 1, destination: resolvedStackAxis + 1)
         } else {
-            (obsBatch, nextObsBatch) = try sampleFrameStacks(rawIndices: rawIndices)
-        }
-
-        if config.handleTimeoutTermination {
-            donesBatch = donesBatch * (1.0 - timeoutsBatch)
+            obsBatch = observationColumn.gather(indices, leadingShape: batchShape)
+            nextObsBatch = nextObsColumn.gather(nextIndices, leadingShape: batchShape)
         }
 
         return Sample(
             obs: obsBatch,
-            actions: actionsBatch,
-            rewards: rewardsBatch,
+            actions: actionColumn.gather(indices, leadingShape: batchShape),
+            rewards: MLXArray(indices.map { rewardValues[$0] }),
             nextObs: nextObsBatch,
-            dones: donesBatch,
-            timeouts: timeoutsBatch
+            dones: Self.flags(
+                indices.map {
+                    doneValues[$0] && !(config.handleTimeoutTermination && timeoutValues[$0])
+                }),
+            timeouts: Self.flags(indices.map { timeoutValues[$0] })
         )
     }
 
-    private func sampleFrameStacks(rawIndices: [Int]) throws -> (MLXArray, MLXArray) {
-        let frameStack = config.frameStack!
-        let stackSize = frameStack.size
-        let batchCount = rawIndices.count
-        let frameShape = storageObsShape
-        let isZeroPad = frameStack.padding == .zero
-
-        var allFrameIndices: [Int32] = []
-        allFrameIndices.reserveCapacity(batchCount * stackSize)
-        var padMask: [Float]? = isZeroPad ? [] : nil
-        padMask?.reserveCapacity(batchCount * stackSize)
-        var nextFrameIndices: [Int32] = []
-        nextFrameIndices.reserveCapacity(batchCount)
-
-        for index in rawIndices {
-            var frameIdxForSample: [Int] = []
-            frameIdxForSample.reserveCapacity(stackSize)
-            var padCount = 0
-
-            var cursor = index
-            frameIdxForSample.append(cursor)
-
-            while frameIdxForSample.count < stackSize {
-                if isEpisodeStartCPU(cursor) {
-                    padCount = stackSize - frameIdxForSample.count
-                    let padIdx = frameIdxForSample[frameIdxForSample.count - 1]
-                    while frameIdxForSample.count < stackSize {
-                        frameIdxForSample.append(padIdx)
-                    }
-                    break
-                }
-                cursor = previousIndex(cursor)
-                frameIdxForSample.append(cursor)
-            }
-
-            frameIdxForSample.reverse()
-            allFrameIndices.append(contentsOf: frameIdxForSample.map { Int32($0) })
-
-            if isZeroPad {
-                for i in 0..<stackSize {
-                    padMask!.append(i < padCount ? 0.0 : 1.0)
-                }
-            }
-
-            if config.optimizeMemoryUsage {
-                nextFrameIndices.append(Int32((index + 1) % bufferSize))
-            } else {
-                nextFrameIndices.append(Int32(index))
-            }
+    /// Returns the rows of the frame stack that ends at `index`, oldest first, with `nil` for a
+    /// frame of zeros.
+    private func stackedFrames(
+        endingAt index: Int, frameStack: Configuration.FrameStackConfig
+    ) -> [Int?] {
+        var oldest = index
+        var frames: [Int?] = [index]
+        while frames.count < frameStack.size, !isEpisodeStart(oldest) {
+            oldest = previousIndex(oldest)
+            frames.append(oldest)
         }
-
-        let gatherIndices = MLXArray(allFrameIndices)
-        var allFrames = observations[gatherIndices]
-
-        if let mask = padMask {
-            let maskShape = [batchCount * stackSize] + Array(repeating: 1, count: frameShape.count)
-            // The mask takes the frames' type, because models only divide uint8 images by 255.
-            let maskArr = MLXArray(mask).reshaped(maskShape).asType(allFrames.dtype)
-            allFrames = allFrames * maskArr
-        }
-
-        let batchedFrames = allFrames.reshaped([batchCount, stackSize] + frameShape)
-        let nextIndicesArr = MLXArray(nextFrameIndices)
-        let nextFrames =
-            config.optimizeMemoryUsage
-            ? observations[nextIndicesArr] : nextObservations![nextIndicesArr]
-        let nextBatchedFrames = MLX.concatenated(
-            [batchedFrames[0..., 1..<stackSize], nextFrames.expandedDimensions(axis: 1)], axis: 1)
-
-        // Moving the axis, unlike swapping it, keeps the frame's own axes in order.
-        let obsBatch = batchedFrames.movedAxis(source: 1, destination: resolvedStackAxis + 1)
-        let nextObsBatch = nextBatchedFrames.movedAxis(
-            source: 1, destination: resolvedStackAxis + 1)
-
-        return (obsBatch, nextObsBatch)
+        let padding = frameStack.padding == .zero ? nil : oldest
+        while frames.count < frameStack.size { frames.append(padding) }
+        return frames.reversed()
     }
 
-    private func isEpisodeStartCPU(_ index: Int) -> Bool {
+    private static func flags(_ values: [Bool]) -> MLXArray {
+        MLXArray(values.map { $0 ? Float(1) : 0 })
+    }
+
+    private func isEpisodeStart(_ index: Int) -> Bool {
         if !isBufferFull {
             if index == 0 { return true }
             return doneValues[index - 1]
@@ -453,25 +351,6 @@ public struct ReplayBuffer: Buffer {
         return result
     }
 
-    private static func allocateStorage(
-        bufferSize: Int,
-        observationShape: [Int],
-        observationDtype: DType,
-        actionDim: Int,
-        optimizeMemory: Bool
-    ) -> (MLXArray, MLXArray?, MLXArray, MLXArray, MLXArray, MLXArray) {
-        let obs = MLX.zeros([bufferSize] + observationShape, dtype: observationDtype)
-        let nextObs =
-            optimizeMemory
-            ? nil : MLX.zeros([bufferSize] + observationShape, dtype: observationDtype)
-        let acts = MLX.zeros([bufferSize, actionDim])
-        let rews = MLX.zeros([bufferSize])
-        let dns = MLX.zeros([bufferSize])
-        let tos = MLX.zeros([bufferSize])
-
-        return (obs, nextObs, acts, rews, dns, tos)
-    }
-
     private func validateStoredObs(_ obs: MLXArray) throws {
         guard obs.shape == storageObsShape else {
             throw GymnazoError.invalidConfiguration(
@@ -486,10 +365,9 @@ public struct ReplayBuffer: Buffer {
     }
 
     private func validateAction(_ action: MLXArray) throws {
-        let flat = action.reshaped([-1])
-        guard flat.size == actionDim else {
+        guard action.size == actionDim else {
             throw GymnazoError.invalidAction(
-                "Expected action dimension \(actionDim), got \(flat.size)"
+                "Expected action dimension \(actionDim), got \(action.size)"
             )
         }
     }
@@ -538,7 +416,7 @@ public struct ReplayBuffer: Buffer {
 
     private func toStoredObservation(_ obs: MLXArray) -> MLXArray {
         guard let frameStack = config.frameStack else { return obs }
-        return obs.take(MLXArray(Int32(frameStack.size - 1)), axis: resolvedStackAxis)
+        return obs.take(MLXArray(Int32(frameStack.size - 1)), axis: resolvedStackAxis, stream: .cpu)
     }
 
     private func previousIndex(_ index: Int) -> Int {

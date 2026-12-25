@@ -846,7 +846,6 @@ public actor TD3: QueuedAgent {
     }
 
     func endSession() {
-        buffer?.finishPendingWrites()
         isSessionRunning = false
     }
 

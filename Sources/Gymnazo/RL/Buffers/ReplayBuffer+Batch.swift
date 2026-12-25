@@ -15,8 +15,8 @@ extension ReplayBuffer {
         let nextObservationBatch: MLXArray
         if let frameStack = config.frameStack {
             let index = MLXArray(Int32(frameStack.size - 1))
-            observationBatch = obs.take(index, axis: resolvedStackAxis + 1)
-            nextObservationBatch = nextObs.take(index, axis: resolvedStackAxis + 1)
+            observationBatch = obs.take(index, axis: resolvedStackAxis + 1, stream: .cpu)
+            nextObservationBatch = nextObs.take(index, axis: resolvedStackAxis + 1, stream: .cpu)
         } else {
             observationBatch = obs
             nextObservationBatch = nextObs
@@ -32,10 +32,12 @@ extension ReplayBuffer {
             throw GymnazoError.invalidConfiguration(
                 "Replay batch dimensions or dtypes are invalid.")
         }
-        copySharedStorage()
+        let storedActions = actionBatch.asType(.float32, stream: .cpu)
+        let storedRewards = rewardBatch.asType(.float32, stream: .cpu)
+        try MLXEval.evaluate(observationBatch, nextObservationBatch, storedActions, storedRewards)
+        let batchRewards = storedRewards.asArray(Float.self)
         let batchDones = zip(terminations, truncations).map { $0 || $1 }
-        let doneBatch = MLXArray(batchDones.map { $0 ? Float(1) : 0 })
-        let timeoutBatch = MLXArray(zip(terminations, truncations).map { !$0 && $1 ? Float(1) : 0 })
+        let batchTimeouts = zip(terminations, truncations).map { !$0 && $1 }
         let skipped = max(0, batchCount - bufferSize)
         if batchCount >= bufferSize - position { isBufferFull = true }
         position = (position + skipped) % bufferSize
@@ -44,25 +46,21 @@ extension ReplayBuffer {
             let length = min(batchCount - start, bufferSize - position)
             let source = start..<(start + length)
             let destination = position..<(position + length)
-            observations[destination] = observationBatch[source]
-            actions[destination] = actionBatch[source]
-            rewards[destination] = rewardBatch[source]
-            dones[destination] = doneBatch[source]
-            timeouts[destination] = timeoutBatch[source]
+            observationColumn.write(observationBatch, rows: source, at: position)
+            actionColumn.write(storedActions, rows: source, at: position)
+            rewardValues.replaceSubrange(destination, with: batchRewards[source])
             doneValues.replaceSubrange(destination, with: batchDones[source])
+            timeoutValues.replaceSubrange(destination, with: batchTimeouts[source])
             if config.optimizeMemoryUsage {
-                observations[(position + length) % bufferSize] =
-                    nextObservationBatch[start + length - 1]
+                let last = start + length - 1
+                observationColumn.write(
+                    nextObservationBatch, rows: last..<(last + 1),
+                    at: (position + length) % bufferSize)
             } else {
-                nextObservations![destination] = nextObservationBatch[source]
+                nextObservationColumn!.write(nextObservationBatch, rows: source, at: position)
             }
             position = (position + length) % bufferSize
             start += length
-        }
-        if let nextObservations {
-            try checkedEval(observations, nextObservations, actions, rewards, dones, timeouts)
-        } else {
-            try checkedEval(observations, actions, rewards, dones, timeouts)
         }
     }
 }
