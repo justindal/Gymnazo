@@ -1,3 +1,4 @@
+import Foundation
 import MLX
 import Testing
 
@@ -31,8 +32,77 @@ extension PPO {
     }
 }
 
+extension DQN {
+    fileprivate func extractorParameterValues(target: Bool = false) -> [Float] {
+        let network = target ? qNetTarget : qNet
+        let arrays = network.featuresExtractor.parameters().flattened()
+            .sorted { $0.0 < $1.0 }.map(\.1)
+        eval(arrays)
+        return arrays.flatMap { $0.asArray(Float.self) }
+    }
+
+    fileprivate func saveWithoutExtractor(to directory: URL) throws {
+        try writeCheckpoint(to: directory, includeBuffer: false)
+        let url = directory.appendingPathComponent(CheckpointFiles.policy)
+        let weights = try MLX.loadArrays(url: url)
+            .filter { !$0.key.hasPrefix("featuresExtractor.") }
+        eval(Array(weights.values))
+        try MLX.save(arrays: weights, url: url)
+    }
+}
+
 @Suite("CNN training", .serialized)
 struct CNNTrainingTests {
+    private func imageDQN() throws -> DQN {
+        try DQN(
+            env: ImageTrainingEnvironment(),
+            policyConfig: DQNPolicyConfig(
+                netArch: [16], featuresExtractor: .natureCNN(featuresDim: 16)),
+            config: DQNConfig(
+                bufferSize: 8, learningStarts: 0, batchSize: 2, tau: 1, targetUpdateInterval: 6),
+            seed: 43
+        )
+    }
+
+    @Test
+    @MainActor
+    func dqnTrainsItsFeaturesExtractorAndCopiesItToTheTarget() async throws {
+        let dqn = try imageDQN()
+        let before = await dqn.extractorParameterValues()
+        #expect(!before.isEmpty)
+        #expect(await dqn.extractorParameterValues(target: true) == before)
+
+        try await dqn.learn(totalTimesteps: 5, callbacks: nil)
+        #expect(await dqn.extractorParameterValues() != before)
+        #expect(await dqn.extractorParameterValues(target: true) == before)
+
+        let repeated = try imageDQN()
+        try await repeated.learn(totalTimesteps: 5, callbacks: nil)
+        #expect(await repeated.policyParameterValues() == dqn.policyParameterValues())
+    }
+
+    @Test
+    @MainActor
+    func dqnCheckpointsIncludeTheFeaturesExtractor() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let dqn = try imageDQN()
+        try await dqn.learn(totalTimesteps: 5, callbacks: nil)
+        try await dqn.save(to: directory)
+
+        let loaded = try await DQN.load(from: directory, env: ImageTrainingEnvironment())
+        #expect(await loaded.extractorParameterValues() == dqn.extractorParameterValues())
+        #expect(
+            await loaded.extractorParameterValues(target: true)
+                == dqn.extractorParameterValues(target: true))
+
+        try await dqn.saveWithoutExtractor(to: directory)
+        await #expect(throws: PersistenceError.self) {
+            _ = try await DQN.load(from: directory, env: ImageTrainingEnvironment())
+        }
+    }
+
     @Test
     @MainActor
     func dqnAndPPOCompileCNNUpdatesAcrossMultipleSteps() async throws {

@@ -52,6 +52,25 @@ extension DQN {
         if let env { try NormalizationCheckpoint.restore(env, from: directory) }
     }
 
+    /// Throws for checkpoints of image agents from v0.16.2 and earlier.
+    ///
+    /// Those versions neither trained nor saved the features extractor, so the loaded agent would
+    /// choose actions from random features.
+    private static func checkFeaturesExtractorWeights(
+        of policy: DQNPolicy, in directory: URL
+    ) throws {
+        let saved = try MLX.loadArrays(
+            url: directory.appendingPathComponent(CheckpointFiles.policy))
+        let hasEveryWeight = policy.parameters().flattened().allSatisfy { key, _ in
+            !key.hasPrefix("featuresExtractor.") || saved[key] != nil
+        }
+        guard hasEveryWeight else {
+            throw PersistenceError.invalidCheckpoint(
+                "The checkpoint has no features extractor weights. Gymnazo v0.16.2 and earlier did not train or save them for DQN, so train the agent again."
+            )
+        }
+    }
+
     /// Loads learned weights and counters, optionally replacing learning settings.
     /// Optimizer state is restored when the checkpoint has it. Policy architecture is retained.
     /// Statistics saved from normalization wrappers replace those of the matching wrappers in `env`.
@@ -109,6 +128,7 @@ extension DQN {
             config: policyConfig
         )
 
+        try checkFeaturesExtractorWeights(of: networks.qNet, in: directory)
         try networks.qNet.loadWeights(
             from: directory.appendingPathComponent(CheckpointFiles.policy))
         try networks.qNetTarget.loadWeights(
