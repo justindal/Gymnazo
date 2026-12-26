@@ -2,6 +2,10 @@
 
 Changes in each release, newest first. Gymnazo follows semantic versioning; before 1.0, a minor release can change the public API.
 
+## Unreleased
+
+- fix: keep lunar lander observations inside the observation space ([#124](https://github.com/justindal/Gymnazo/pull/124))
+
 ## [v0.19.0](https://github.com/justindal/Gymnazo/compare/v0.18.0...v0.19.0) (2026-12-26)
 
 - feat: add double and dueling dqn ([#114](https://github.com/justindal/Gymnazo/pull/114))

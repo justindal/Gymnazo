@@ -73,6 +73,33 @@ struct Box2DValueEnvironmentTests {
         }
     }
 
+    /// Holding the main engine flies the lander off the top of the screen.
+    @Test(arguments: [0, 1, 2, 3])
+    func lunarLanderStaysInsideItsObservationSpace(action: Int) async throws {
+        let env = try await Gymnazo.makeValue("LunarLander")
+        for seed in UInt64(0)..<5 {
+            _ = try await env.reset(seed: seed)
+            var finished = false
+            while !finished {
+                let step = try await env.step(.discrete(action))
+                finished = step.terminated || step.truncated
+            }
+        }
+    }
+
+    @Test(arguments: [[0, 0], [1, 0], [1, 1], [1, -1], [-1, 1]] as [[Float]])
+    func lunarLanderContinuousStaysInsideItsObservationSpace(action: [Float]) async throws {
+        let env = try await Gymnazo.makeValue("LunarLanderContinuous")
+        for seed in UInt64(0)..<5 {
+            _ = try await env.reset(seed: seed)
+            var finished = false
+            while !finished {
+                let step = try await env.step(.floatTensor(try TensorValue(action, shape: [2])))
+                finished = step.terminated || step.truncated
+            }
+        }
+    }
+
     @Test
     func carRacingUsesTypedPixelAndActionBoundaries() async throws {
         let continuous = try await Gymnazo.makeValue("CarRacing")
