@@ -285,6 +285,7 @@ pendulum = try pendulum.actionsDiscretized(bins: 9)  // Discrete(n: 9)
 
 - ``StickyAction`` repeats the previous action with probability `repeatActionProbability`, optionally for a random number of steps. Its generator is reseeded on a seeded reset.
 - ``RepeatAction`` repeats every action `numRepeats` times and sums the rewards. ``MaxAndSkipObservation`` does the same and also returns the element-wise max of the last two observations.
+- ``StickyAction``, ``RepeatAction``, ``MaxAndSkipObservation``, ``FrameSkip`` and ``TransformAction`` can send an action that the environment's action mask forbids, because the mask only covers the action the agent picks. The environment still has to handle such actions.
 - ``DelayObservation`` returns zeros for the first `delay` observations of each episode.
 - ``TimeAwareObservation`` reads the episode length from the spec set by `make(...)` or from a ``TimeLimit`` in the chain. For ``Dict`` and ``Tuple`` spaces it adds a `time` entry; for other spaces it flattens the observation and appends the time, like Gymnasium's default `flatten=True`.
 - ``FilterObservation`` keeps keys of a ``Dict`` or indices of a ``Tuple`` observation. On the `Env` path these observations are flat arrays (dictionary entries in sorted key order), and the filter keeps that layout.
