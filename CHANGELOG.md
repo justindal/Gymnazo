@@ -2,9 +2,23 @@
 
 Changes in each release, newest first. Gymnazo follows semantic versioning; before 1.0, a minor release can change the public API.
 
-## Unreleased
+## [v0.19.1](https://github.com/justindal/Gymnazo/compare/v0.19.0...v0.19.1) (2026-12-26)
 
 - fix: keep lunar lander observations inside the observation space ([#124](https://github.com/justindal/Gymnazo/pull/124))
+
+### Behavior changes
+
+- `LunarLander` and `LunarLanderContinuous` hold each observation value at the nearest limit of the observation space, so training can give different results for the same seed when the lander flies outside those limits. rewards and the observation space are unchanged
+
+### Highlights
+
+- lunar lander from `Gymnazo.makeValue` no longer throws "The observation is outside the observation space of LunarLander" when the lander flies off the top of the screen, which could stop an evaluation partway
+- checkpoints from 0.19.0 still load
+
+### Known issues
+
+- the 3d views and the mujoco package build for ios but have not been run on an iphone
+- training is still slower than it could be, because mlx-swift 0.33.1 leaves mlx's debug checks on in release builds; see the 0.16.1 notes for timings. mlx-swift has fixed this on its main branch but not released it yet
 
 ## [v0.19.0](https://github.com/justindal/Gymnazo/compare/v0.18.0...v0.19.0) (2026-12-26)
 
