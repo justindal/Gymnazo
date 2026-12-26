@@ -2,24 +2,39 @@
 
 Changes in each release, newest first. Gymnazo follows semantic versioning; before 1.0, a minor release can change the public API.
 
-## Unreleased
+## [v0.19.0](https://github.com/justindal/Gymnazo/compare/v0.18.0...v0.19.0) (2026-12-26)
 
-- fix: train and evaluate ppo on continuous-action environments from `make`
-- feat: follow action masks in q-learning and sarsa
-- feat: add double and dueling dqn, both off by default
-- feat: follow action masks in dqn
-- fix: keep episodes apart in the replay buffer when training stops and resumes
-- feat: add n-step returns to dqn, off by default
-- feat: add prioritized replay to dqn, off by default
-- feat: add falling blocks environment
-- feat: add minesweeper environment
-- feat: follow action masks in ppo
+- feat: add double and dueling dqn ([#114](https://github.com/justindal/Gymnazo/pull/114))
+- feat: follow action masks in tabular agents and evaluation ([#115](https://github.com/justindal/Gymnazo/pull/115))
+- feat: add falling blocks environment ([#116](https://github.com/justindal/Gymnazo/pull/116))
+- feat: add minesweeper environment ([#117](https://github.com/justindal/Gymnazo/pull/117))
+- feat: follow action masks in ppo ([#118](https://github.com/justindal/Gymnazo/pull/118))
+- fix: train and evaluate ppo on continuous-action environments ([#119](https://github.com/justindal/Gymnazo/pull/119))
+- feat: follow action masks in dqn ([#120](https://github.com/justindal/Gymnazo/pull/120))
+- feat: add n-step returns to dqn ([#121](https://github.com/justindal/Gymnazo/pull/121))
+- feat: add prioritized replay to dqn ([#122](https://github.com/justindal/Gymnazo/pull/122))
+- docs: recommend dqn settings from a benchmark ([#123](https://github.com/justindal/Gymnazo/pull/123))
 
 ### Behavior changes
 
-- `TabularAgent` only chooses actions that the environment's `action_mask` allows, so training on taxi gives different results for the same seed. turn it off with `TabularConfig(usesActionMasks: false)`
-- `PPO` does the same for environments with discrete actions, so training on taxi and 2048 gives different results for the same seed. it throws when an environment with other actions reports an `action_mask`. turn both off with `PPOConfig(usesActionMasks: false)`
-- `DQN` does the same, so training on taxi and 2048 gives different results for the same seed. turn it off with `DQNConfig(usesActionMasks: false)`
+- dqn, ppo, q-learning and sarsa only choose actions that the environment's `action_mask` allows, so training on taxi and 2048 gives different results for the same seed. environments that report no mask train as before. turn it off with `usesActionMasks: false` in `DQNConfig`, `PPOConfig` or `TabularConfig`
+- `PPO` throws when an environment whose actions are not `Discrete` reports an `action_mask`
+
+### Highlights
+
+- agents follow action masks in training, `evaluate`, `EvalCallback` and `act(observation:actionMask:)`. without a mask, an agent can get stuck repeating a move that does nothing
+- your own environments report a mask under `EnvInfoKey.actionMask`, and `actionMask` on a step or reset reads it. 2048 reports one now, like taxi
+- `Minesweeper` and `FallingBlocks` are new environments with small boards by default, live views and masks
+- dqn has four new settings, all off by default: `nSteps`, `prioritizedReplay` and `doubleQ` in `DQNConfig`, and `dueling` in `DQNPolicyConfig`
+- a benchmark of those settings is in the reinforcement learning guide. `nSteps: 3` scored clearly higher on lunarlander and 2048 and lower on minesweeper, and no setting was better everywhere
+- `PPO` trains and evaluates on continuous-action environments from `make`
+- dqn, sac and td3 no longer mix two episodes in the replay buffer when training stops and resumes
+- checkpoints from 0.18.0 still load, and dqn trains the same weights as 0.18.0 for the same seed when the environment has no mask and the new settings are off
+
+### Known issues
+
+- the 3d views and the mujoco package build for ios but have not been run on an iphone
+- training is still slower than it could be, because mlx-swift 0.33.1 leaves mlx's debug checks on in release builds; see the 0.16.1 notes for timings. mlx-swift has fixed this on its main branch but not released it yet
 
 ## [v0.18.0](https://github.com/justindal/Gymnazo/compare/v0.17.0...v0.18.0) (2026-12-25)
 
