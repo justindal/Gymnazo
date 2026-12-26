@@ -74,20 +74,39 @@ Creating or loading a DQN or PPO agent throws ``GymnazoError/invalidConfiguratio
 
 `Discrete` and `MultiDiscrete` observations, such as FrozenLake's, are one-hot encoded before they reach the network. This applies to every deep RL algorithm.
 
-Four well-known changes to DQN are available as settings. All are off by default, and none is better on every environment, so compare them on yours:
+Four well-known changes to DQN are available as settings. All are off by default, and none is better on every environment. Try three-step returns first:
 
 ```swift
 let model = try DQN(
     env: try await Gymnazo.make("LunarLander"),
-    policyConfig: DQNPolicyConfig(dueling: true),
-    config: DQNConfig(doubleQ: true, nSteps: 3, prioritizedReplay: PrioritizedReplay())
+    config: DQNConfig(nSteps: 3)
 )
 ```
 
-- [Double DQN](https://arxiv.org/abs/1509.06461), `doubleQ`: the Q-network picks the next action and the target network scores it. DQN lets the target network do both, which tends to overrate actions.
-- [Dueling networks](https://arxiv.org/abs/1511.06581), `dueling`: the network estimates how good a state is apart from how much better each action is, which helps where most actions make little difference.
 - [N-step returns](https://arxiv.org/abs/1710.02298), `nSteps`: the learning target adds up the rewards of the next few steps before it estimates the rest, which passes late rewards back faster. Those steps include the random moves of exploration, so large values can teach the agent wrong values.
-- [Prioritized replay](https://arxiv.org/abs/1511.05952), `prioritizedReplay`: training repeats the transitions with the largest errors more often, which helps where few of them matter. See ``PrioritizedReplay`` for its settings.
+- [Prioritized replay](https://arxiv.org/abs/1511.05952), `prioritizedReplay: PrioritizedReplay()`: training repeats the transitions with the largest errors more often, which helps where few of them matter. See ``PrioritizedReplay`` for its settings.
+- [Double DQN](https://arxiv.org/abs/1509.06461), `doubleQ`: the Q-network picks the next action and the target network scores it. DQN lets the target network do both, which tends to overrate actions.
+- [Dueling networks](https://arxiv.org/abs/1511.06581), `dueling` in ``DQNPolicyConfig``: the network estimates how good a state is apart from how much better each action is, which helps where most actions make little difference.
+
+This is how they did on four environments, as the average of ten seeds:
+
+| Setting | CartPole | LunarLander | 2048 | Minesweeper, games won |
+|---------|----------|-------------|------|------------------------|
+| None | 364 | 87 | 1761 | 68% |
+| `nSteps: 3` | 442 | **142** | **2158** | 58% (worse) |
+| Prioritized replay | 402 | -34 (worse) | **2206** | 68% |
+| `doubleQ` | 309 | 66 | 1845 | **71%** |
+| `dueling` | 376 | 66 | 1977 | 67% |
+| All four | 425 | 106 | **2139** | 58% (worse) |
+
+Bold results are better than no setting, and those marked as worse are worse, by more than the seeds explain (permutation test, p < 0.05 after correcting for the five comparisons on each environment). The other differences can be chance.
+
+- `nSteps: 3` helped on LunarLander and 2048. On CartPole it reached high scores earlier, but the scores at the end were not clearly better. It hurt on Minesweeper.
+- Prioritized replay helped on 2048 and hurt on LunarLander, so compare it with and without on your environment.
+- `doubleQ` helped a little on Minesweeper only, and `dueling` was not clearly better anywhere.
+- All four together scored no higher than `nSteps: 3` alone.
+
+Each score is the average over the second half of training, from evaluations every tenth of the run. CartPole trained for 50,000 steps with the settings above, and LunarLander for 100,000 with those of RL Baselines3 Zoo. 2048 and Minesweeper trained for 100,000 steps with settings that were not tuned. All networks had two layers of 256 units.
 
 To replace the layers that read observations with your own, see <doc:Custom-Networks>.
 
