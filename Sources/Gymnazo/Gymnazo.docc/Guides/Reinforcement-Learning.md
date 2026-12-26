@@ -225,7 +225,7 @@ try await agent.learn(totalTimesteps: 100_000, callbacks: nil)
 
 ## Action masks
 
-Some environments report which actions are allowed, under ``EnvInfoKey/actionMask`` in `info`. Taxi and 2048 do, for example. ``DQN``, ``PPO`` and ``TabularAgent`` then explore, play and learn with allowed actions only. Without a mask, an agent can get stuck repeating a move that does nothing.
+Some environments report which actions are allowed, under ``EnvInfoKey/actionMask`` in `info`. Taxi, 2048, Minesweeper and Falling Blocks do, for example. ``DQN``, ``PPO`` and ``TabularAgent`` then explore, play and learn with allowed actions only. Without a mask, an agent can get stuck repeating a move that does nothing.
 
 To turn masks off, set `usesActionMasks` to `false` in ``DQNConfig``, ``PPOConfig`` or ``TabularConfig``.
 
@@ -243,6 +243,8 @@ let action = try await agent.act(observation: start.observation, actionMask: sta
 ```
 
 For a batch of observations, pass `actionMasks`. ``PPO`` only follows masks of a ``Discrete`` action space, and throws when another one reports a mask. ``SAC`` and ``TD3`` have continuous actions, which have no masks.
+
+Wrappers that repeat or change actions, such as ``StickyAction``, can still send a forbidden one.
 
 To report a mask from your own environment, see <doc:Creating-Environments>.
 
