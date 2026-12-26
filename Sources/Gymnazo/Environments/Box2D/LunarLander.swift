@@ -272,29 +272,7 @@ public struct LunarLander: Env {
 
         self.actionSpace = Discrete(n: 4)
 
-        let low = MLXArray(
-            [
-                -2.5,
-                -2.5,
-                -10.0,
-                -10.0,
-                -2 * Float.pi,
-                -10.0,
-                0.0,
-                0.0,
-            ] as [Float32])
-        let high = MLXArray(
-            [
-                2.5,
-                2.5,
-                10.0,
-                10.0,
-                2 * Float.pi,
-                10.0,
-                1.0,
-                1.0,
-            ] as [Float32])
-        self.observationSpace = Box(low: low, high: high, dtype: .float32)
+        self.observationSpace = LunarLanderObservation.space
     }
 
     private func toInt(_ action: MLXArray) -> Int {
@@ -431,7 +409,7 @@ public struct LunarLander: Env {
         }
 
         return ValueStep(
-            observation: try TensorValue(stateArray, shape: [8]),
+            observation: try LunarLanderObservation.bounded(stateArray),
             reward: Double(reward),
             terminated: terminated,
             truncated: false,
@@ -539,7 +517,7 @@ public struct LunarLander: Env {
         let values = try observationValues()
         prevShaping = computeShaping(from: values)
 
-        return ValueReset(observation: try TensorValue(values, shape: [8]))
+        return ValueReset(observation: try LunarLanderObservation.bounded(values))
     }
 
     @discardableResult
